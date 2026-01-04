@@ -26,6 +26,15 @@ try:
 except ImportError:
     TELEGRAM_AVAILABLE = False
     logger.warning("python-telegram-bot not installed")
+    # Create dummy types for type hints when telegram not available
+    Update = Any
+    Bot = Any
+    class ContextTypes:
+        DEFAULT_TYPE = Any
+    Application = Any
+    CommandHandler = Any
+    MessageHandler = Any
+    filters = None
 
 
 class AlertLevel(Enum):

@@ -17,7 +17,14 @@ from typing import Dict, List, Optional, Any
 import json
 import numpy as np
 
-import MetaTrader5 as mt5
+# Try to import MetaTrader5 (Windows only)
+try:
+    import MetaTrader5 as mt5
+    MT5_AVAILABLE = True
+except ImportError:
+    mt5 = None
+    MT5_AVAILABLE = False
+
 import schedule
 
 from core import (

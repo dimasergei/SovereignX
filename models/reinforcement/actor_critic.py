@@ -28,122 +28,129 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from models.base import BaseModel, ModelPrediction
 
 
-class ActorCriticNetwork(nn.Module):
-    """
-    Combined Actor-Critic network with shared feature extractor.
-    
-    Outputs both policy (action distribution) and value estimate.
-    """
-    
-    def __init__(
-        self,
-        state_dim: int,
-        action_dim: int,
-        hidden_dims: List[int] = [256, 128],
-        continuous: bool = True
-    ):
-        super().__init__()
-        
-        self.continuous = continuous
-        self.action_dim = action_dim
-        
-        # Shared feature extractor
-        layers = []
-        prev_dim = state_dim
-        
-        for hidden_dim in hidden_dims[:-1]:
-            layers.extend([
-                nn.Linear(prev_dim, hidden_dim),
-                nn.ReLU(),
-                nn.Dropout(0.1)
-            ])
-            prev_dim = hidden_dim
-        
-        self.shared = nn.Sequential(*layers)
-        
-        # Separate heads
-        self.actor_head = nn.Sequential(
-            nn.Linear(prev_dim, hidden_dims[-1]),
-            nn.ReLU()
-        )
-        
-        self.critic_head = nn.Sequential(
-            nn.Linear(prev_dim, hidden_dims[-1]),
-            nn.ReLU()
-        )
-        
-        if continuous:
-            self.mean = nn.Linear(hidden_dims[-1], action_dim)
-            self.log_std = nn.Parameter(torch.zeros(action_dim))
-        else:
-            self.action_probs = nn.Linear(hidden_dims[-1], action_dim)
-        
-        self.value = nn.Linear(hidden_dims[-1], 1)
-        
-        self._init_weights()
-    
-    def _init_weights(self):
-        for m in self.modules():
-            if isinstance(m, nn.Linear):
-                nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
-                nn.init.constant_(m.bias, 0)
-    
-    def forward(self, state: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        shared_features = self.shared(state)
-        
-        # Actor
-        actor_features = self.actor_head(shared_features)
-        if self.continuous:
-            mean = torch.tanh(self.mean(actor_features))
-            std = self.log_std.exp().expand_as(mean)
-            policy = (mean, std)
-        else:
-            logits = self.action_probs(actor_features)
-            policy = torch.softmax(logits, dim=-1)
-        
-        # Critic
-        critic_features = self.critic_head(shared_features)
-        value = self.value(critic_features)
-        
-        return policy, value
-    
-    def get_action(self, state: torch.Tensor, deterministic: bool = False):
-        policy, value = self.forward(state)
-        
-        if self.continuous:
-            mean, std = policy
-            if deterministic:
-                action = mean
-                log_prob = None
+# Only define PyTorch-dependent classes when available
+if TORCH_AVAILABLE:
+    class ActorCriticNetwork(nn.Module):
+        """
+        Combined Actor-Critic network with shared feature extractor.
+
+        Outputs both policy (action distribution) and value estimate.
+        """
+
+        def __init__(
+            self,
+            state_dim: int,
+            action_dim: int,
+            hidden_dims: List[int] = [256, 128],
+            continuous: bool = True
+        ):
+            super().__init__()
+
+            self.continuous = continuous
+            self.action_dim = action_dim
+
+            # Shared feature extractor
+            layers = []
+            prev_dim = state_dim
+
+            for hidden_dim in hidden_dims[:-1]:
+                layers.extend([
+                    nn.Linear(prev_dim, hidden_dim),
+                    nn.ReLU(),
+                    nn.Dropout(0.1)
+                ])
+                prev_dim = hidden_dim
+
+            self.shared = nn.Sequential(*layers)
+
+            # Separate heads
+            self.actor_head = nn.Sequential(
+                nn.Linear(prev_dim, hidden_dims[-1]),
+                nn.ReLU()
+            )
+
+            self.critic_head = nn.Sequential(
+                nn.Linear(prev_dim, hidden_dims[-1]),
+                nn.ReLU()
+            )
+
+            if continuous:
+                self.mean = nn.Linear(hidden_dims[-1], action_dim)
+                self.log_std = nn.Parameter(torch.zeros(action_dim))
             else:
+                self.action_probs = nn.Linear(hidden_dims[-1], action_dim)
+
+            self.value = nn.Linear(hidden_dims[-1], 1)
+
+            self._init_weights()
+
+        def _init_weights(self):
+            for m in self.modules():
+                if isinstance(m, nn.Linear):
+                    nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
+                    nn.init.constant_(m.bias, 0)
+
+        def forward(self, state: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+            shared_features = self.shared(state)
+
+            # Actor
+            actor_features = self.actor_head(shared_features)
+            if self.continuous:
+                mean = torch.tanh(self.mean(actor_features))
+                std = self.log_std.exp().expand_as(mean)
+                policy = (mean, std)
+            else:
+                logits = self.action_probs(actor_features)
+                policy = torch.softmax(logits, dim=-1)
+
+            # Critic
+            critic_features = self.critic_head(shared_features)
+            value = self.value(critic_features)
+
+            return policy, value
+
+        def get_action(self, state: torch.Tensor, deterministic: bool = False):
+            policy, value = self.forward(state)
+
+            if self.continuous:
+                mean, std = policy
+                if deterministic:
+                    action = mean
+                    log_prob = None
+                else:
+                    dist = Normal(mean, std)
+                    action = dist.sample()
+                    log_prob = dist.log_prob(action).sum(dim=-1)
+            else:
+                if deterministic:
+                    action = policy.argmax(dim=-1)
+                    log_prob = None
+                else:
+                    dist = Categorical(policy)
+                    action = dist.sample()
+                    log_prob = dist.log_prob(action)
+
+            return action, log_prob, value.squeeze(-1)
+
+        def evaluate_actions(self, states: torch.Tensor, actions: torch.Tensor):
+            policy, values = self.forward(states)
+
+            if self.continuous:
+                mean, std = policy
                 dist = Normal(mean, std)
-                action = dist.sample()
-                log_prob = dist.log_prob(action).sum(dim=-1)
-        else:
-            if deterministic:
-                action = policy.argmax(dim=-1)
-                log_prob = None
+                log_probs = dist.log_prob(actions).sum(dim=-1)
+                entropy = dist.entropy().sum(dim=-1)
             else:
                 dist = Categorical(policy)
-                action = dist.sample()
-                log_prob = dist.log_prob(action)
-        
-        return action, log_prob, value.squeeze(-1)
-    
-    def evaluate_actions(self, states: torch.Tensor, actions: torch.Tensor):
-        policy, values = self.forward(states)
-        
-        if self.continuous:
-            mean, std = policy
-            dist = Normal(mean, std)
-            log_probs = dist.log_prob(actions).sum(dim=-1)
-            entropy = dist.entropy().sum(dim=-1)
-        else:
-            dist = Categorical(policy)
-            log_probs = dist.log_prob(actions)
-            entropy = dist.entropy()
-        
-        return log_probs, values.squeeze(-1), entropy
+                log_probs = dist.log_prob(actions)
+                entropy = dist.entropy()
+
+            return log_probs, values.squeeze(-1), entropy
+else:
+    # Dummy class when PyTorch not available
+    class ActorCriticNetwork:
+        def __init__(self, *args, **kwargs):
+            raise ImportError("PyTorch required for ActorCriticNetwork")
 
 
 class A2CAgent(BaseModel):
