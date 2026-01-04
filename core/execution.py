@@ -15,7 +15,14 @@ from datetime import datetime
 from enum import Enum
 from typing import Dict, List, Optional, Any
 
-import MetaTrader5 as mt5
+# Try to import MetaTrader5 (Windows only)
+try:
+    import MetaTrader5 as mt5
+    MT5_AVAILABLE = True
+except ImportError:
+    mt5 = None
+    MT5_AVAILABLE = False
+
 import numpy as np
 
 from .mt5_connector import MT5Connector

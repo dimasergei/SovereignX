@@ -71,9 +71,58 @@ class TradingSignal:
     # Trend info (for trend filtering)
     trend_direction: str = "neutral"  # "bullish", "bearish", "neutral"
     trend_strength: float = 0.0  # 0 to 1
+    higher_tf_aligned: bool = True  # Whether signal aligns with higher timeframe trend
 
     # Filtering info (for tracking blocked signals)
     filter_reason: str = ""  # Why signal was filtered/blocked (if any)
+
+    def get_stop_loss(self, entry_price: float, is_long: bool = True) -> float:
+        """
+        Calculate stop loss price.
+
+        Args:
+            entry_price: Entry price for the trade
+            is_long: True for long position, False for short
+
+        Returns:
+            Stop loss price
+        """
+        # Use pre-calculated SL if available
+        if self.stop_loss is not None:
+            return self.stop_loss
+
+        # Calculate from ATR multiplier
+        atr_value = self.atr if self.atr > 0 else entry_price * 0.01  # Default 1% if no ATR
+        sl_distance = atr_value * self.stop_loss_atr_mult
+
+        if is_long:
+            return entry_price - sl_distance
+        else:
+            return entry_price + sl_distance
+
+    def get_take_profit(self, entry_price: float, is_long: bool = True) -> float:
+        """
+        Calculate take profit price.
+
+        Args:
+            entry_price: Entry price for the trade
+            is_long: True for long position, False for short
+
+        Returns:
+            Take profit price
+        """
+        # Use pre-calculated TP if available
+        if self.take_profit is not None:
+            return self.take_profit
+
+        # Calculate from ATR multiplier
+        atr_value = self.atr if self.atr > 0 else entry_price * 0.01  # Default 1% if no ATR
+        tp_distance = atr_value * self.take_profit_atr_mult
+
+        if is_long:
+            return entry_price + tp_distance
+        else:
+            return entry_price - tp_distance
 
 
 class SignalGenerator:

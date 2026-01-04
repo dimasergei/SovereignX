@@ -20,6 +20,10 @@ try:
     TORCH_AVAILABLE = True
 except ImportError:
     TORCH_AVAILABLE = False
+    torch = None
+    nn = None
+    optim = None
+    Normal = None
     logger.warning("PyTorch not installed")
 
 import sys
@@ -28,91 +32,101 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from models.base import BaseModel, ModelPrediction
 
+# Only define PyTorch-dependent classes when available
+if TORCH_AVAILABLE:
+    class ActorNetwork(nn.Module):
+        """Policy network that outputs action distribution."""
 
-class ActorNetwork(nn.Module):
-    """Policy network that outputs action distribution."""
-    
-    def __init__(self, state_dim: int, action_dim: int, hidden_dims: List[int] = [256, 128]):
-        super().__init__()
-        
-        layers = []
-        prev_dim = state_dim
-        
-        for hidden_dim in hidden_dims:
-            layers.extend([
-                nn.Linear(prev_dim, hidden_dim),
-                nn.LayerNorm(hidden_dim),
-                nn.ReLU(),
-                nn.Dropout(0.1)
-            ])
-            prev_dim = hidden_dim
-        
-        self.shared = nn.Sequential(*layers)
-        
-        # Output mean and log_std for continuous action
-        self.mean_head = nn.Linear(prev_dim, action_dim)
-        self.log_std_head = nn.Linear(prev_dim, action_dim)
-        
-        # Initialize weights
-        self._init_weights()
-    
-    def _init_weights(self):
-        for m in self.modules():
-            if isinstance(m, nn.Linear):
-                nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
-                nn.init.constant_(m.bias, 0)
-    
-    def forward(self, state: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        features = self.shared(state)
-        mean = torch.tanh(self.mean_head(features))  # Bound to [-1, 1]
-        log_std = torch.clamp(self.log_std_head(features), -20, 2)
-        return mean, log_std
-    
-    def get_action(self, state: torch.Tensor, deterministic: bool = False):
-        mean, log_std = self.forward(state)
-        std = log_std.exp()
-        
-        if deterministic:
-            return mean, None
-        
-        dist = Normal(mean, std)
-        action = dist.sample()
-        log_prob = dist.log_prob(action).sum(dim=-1)
-        
-        return action, log_prob
+        def __init__(self, state_dim: int, action_dim: int, hidden_dims: List[int] = [256, 128]):
+            super().__init__()
+
+            layers = []
+            prev_dim = state_dim
+
+            for hidden_dim in hidden_dims:
+                layers.extend([
+                    nn.Linear(prev_dim, hidden_dim),
+                    nn.LayerNorm(hidden_dim),
+                    nn.ReLU(),
+                    nn.Dropout(0.1)
+                ])
+                prev_dim = hidden_dim
+
+            self.shared = nn.Sequential(*layers)
+
+            # Output mean and log_std for continuous action
+            self.mean_head = nn.Linear(prev_dim, action_dim)
+            self.log_std_head = nn.Linear(prev_dim, action_dim)
+
+            # Initialize weights
+            self._init_weights()
+
+        def _init_weights(self):
+            for m in self.modules():
+                if isinstance(m, nn.Linear):
+                    nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
+                    nn.init.constant_(m.bias, 0)
+
+        def forward(self, state: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+            features = self.shared(state)
+            mean = torch.tanh(self.mean_head(features))  # Bound to [-1, 1]
+            log_std = torch.clamp(self.log_std_head(features), -20, 2)
+            return mean, log_std
+
+        def get_action(self, state: torch.Tensor, deterministic: bool = False):
+            mean, log_std = self.forward(state)
+            std = log_std.exp()
+
+            if deterministic:
+                return mean, None
+
+            dist = Normal(mean, std)
+            action = dist.sample()
+            log_prob = dist.log_prob(action).sum(dim=-1)
+
+            return action, log_prob
 
 
-class CriticNetwork(nn.Module):
-    """Value network that estimates state value."""
-    
-    def __init__(self, state_dim: int, hidden_dims: List[int] = [256, 128]):
-        super().__init__()
-        
-        layers = []
-        prev_dim = state_dim
-        
-        for hidden_dim in hidden_dims:
-            layers.extend([
-                nn.Linear(prev_dim, hidden_dim),
-                nn.LayerNorm(hidden_dim),
-                nn.ReLU(),
-                nn.Dropout(0.1)
-            ])
-            prev_dim = hidden_dim
-        
-        layers.append(nn.Linear(prev_dim, 1))
-        
-        self.network = nn.Sequential(*layers)
-        self._init_weights()
-    
-    def _init_weights(self):
-        for m in self.modules():
-            if isinstance(m, nn.Linear):
-                nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
-                nn.init.constant_(m.bias, 0)
-    
-    def forward(self, state: torch.Tensor) -> torch.Tensor:
-        return self.network(state)
+    class CriticNetwork(nn.Module):
+        """Value network that estimates state value."""
+
+        def __init__(self, state_dim: int, hidden_dims: List[int] = [256, 128]):
+            super().__init__()
+
+            layers = []
+            prev_dim = state_dim
+
+            for hidden_dim in hidden_dims:
+                layers.extend([
+                    nn.Linear(prev_dim, hidden_dim),
+                    nn.LayerNorm(hidden_dim),
+                    nn.ReLU(),
+                    nn.Dropout(0.1)
+                ])
+                prev_dim = hidden_dim
+
+            layers.append(nn.Linear(prev_dim, 1))
+
+            self.network = nn.Sequential(*layers)
+            self._init_weights()
+
+        def _init_weights(self):
+            for m in self.modules():
+                if isinstance(m, nn.Linear):
+                    nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
+                    nn.init.constant_(m.bias, 0)
+
+        def forward(self, state: torch.Tensor) -> torch.Tensor:
+            return self.network(state)
+else:
+    # Dummy classes when PyTorch not available
+    class ActorNetwork:
+        def __init__(self, *args, **kwargs):
+            raise ImportError("PyTorch required for ActorNetwork")
+
+    class CriticNetwork:
+        def __init__(self, *args, **kwargs):
+            raise ImportError("PyTorch required for CriticNetwork")
 
 
 class PPOMemory:
