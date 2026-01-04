@@ -294,22 +294,21 @@ class HMMRegimeModel(BaseModel):
             'covariance_type': self.covariance_type,
             'regime_stats': self.regime_stats,
             'regime_mapping': self.regime_mapping,
-            'model_params': {
-                'means': self.model.means_.tolist() if self.model else None,
-                'covars': self.model.covars_.tolist() if self.model else None,
-                'transmat': self.model.transmat_.tolist() if self.model else None,
-                'startprob': self.model.startprob_.tolist() if self.model else None,
-            }
+            'hmm_model': self.model  # Save entire fitted model object
         }
-    
+
     def _set_state(self, state: Dict[str, Any]):
         self.n_regimes = state['n_regimes']
         self.n_iter = state['n_iter']
-        self.covariance_type = state['covariance_type']
+        self.covariance_type = state.get('covariance_type', 'diag')
         self.regime_stats = state['regime_stats']
         self.regime_mapping = state['regime_mapping']
-        
-        if state.get('model_params') and state['model_params']['means']:
+
+        # Load entire model object if available (new format)
+        if state.get('hmm_model') is not None:
+            self.model = state['hmm_model']
+        # Fallback for old format with model_params
+        elif state.get('model_params') and state['model_params'].get('means'):
             self.model = hmm.GaussianHMM(
                 n_components=self.n_regimes,
                 covariance_type=self.covariance_type
