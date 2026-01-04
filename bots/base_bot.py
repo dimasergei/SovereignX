@@ -510,7 +510,7 @@ class BaseTradingBot(ABC):
                 return
             
             # Generate signal
-            signal = self.signal_generator.generate_signal(symbol, df)
+            signal = self.signal_generator.generate_signal(df, symbol)
             
             # Skip if neutral or low confidence
             if signal.action == "neutral" or signal.confidence < 0.5:
