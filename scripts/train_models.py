@@ -133,7 +133,21 @@ TRAINING_CONFIG = {
     'ensemble': {
         'min_confidence': 0.5,
         'agreement_threshold': 0.6,
-    }
+    },
+
+    # Attention Meta-Learner Config (learns to weight model predictions)
+    'meta': {
+        'market_dim': 80,
+        'num_models': 4,
+        'num_regimes': 4,
+        'd_model': 64,
+        'n_heads': 4,
+        'epochs': 50,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.01,
+        'model_names': ['hirevae', 'mamba', 'dt', 'ppo'],
+    },
 }
 
 MODEL_SAVE_PATH = PROJECT_ROOT / 'storage' / 'models'
@@ -1462,6 +1476,283 @@ def train_decision_transformer(data: Dict[str, pd.DataFrame], config: dict) -> A
     return model
 
 
+def simulate_model_predictions(
+    data: Dict[str, pd.DataFrame],
+    num_models: int = 4,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Simulate model predictions for meta-learner training.
+
+    In production, these would come from actual model outputs.
+    For training, we generate synthetic predictions based on future returns.
+
+    Returns:
+        market_features, model_predictions, regimes, target_directions
+    """
+    all_features = []
+    all_predictions = []
+    all_regimes = []
+    all_targets = []
+
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread',
+                        'real_volume', 'future_return', 'future_direction']]
+
+        if not feature_cols:
+            continue
+
+        features = df[feature_cols].values
+        returns = df['close'].pct_change().values
+
+        # Skip if too small
+        if len(features) < 100:
+            continue
+
+        for i in range(50, len(features) - 1):
+            # Market features at time t
+            market = features[i]
+
+            # Future return for target
+            future_ret = returns[i + 1] if i + 1 < len(returns) else 0
+            if np.isnan(future_ret):
+                continue
+
+            target_dir = 1.0 if future_ret > 0.0005 else (-1.0 if future_ret < -0.0005 else 0.0)
+
+            # Simulate model predictions with varying accuracy
+            # Each model has different strengths/weaknesses
+            preds = []
+            for m in range(num_models):
+                # Base prediction influenced by true direction with noise
+                accuracy = 0.5 + 0.1 * (m % 3)  # Models have 50-70% accuracy
+                noise = np.random.randn() * 0.3
+
+                if np.random.rand() < accuracy:
+                    direction = target_dir + noise
+                else:
+                    direction = -target_dir + noise
+
+                direction = np.clip(direction, -1, 1)
+                confidence = 0.3 + 0.4 * np.random.rand()
+
+                preds.append([direction, confidence])
+
+            # Simulate regime (0-3) based on volatility
+            volatility = np.abs(returns[max(0, i-20):i]).mean() if i > 20 else 0.01
+            regime = int(min(3, volatility / 0.005))
+
+            all_features.append(market)
+            all_predictions.append(preds)
+            all_regimes.append(regime)
+            all_targets.append(target_dir)
+
+    if not all_features:
+        return np.array([]), np.array([]), np.array([]), np.array([])
+
+    return (
+        np.array(all_features),
+        np.array(all_predictions),
+        np.array(all_regimes),
+        np.array(all_targets),
+    )
+
+
+def train_attention_meta_learner(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train Attention-Based Meta-Learner that combines model predictions.
+
+    The meta-learner uses cross-attention between market state and model
+    predictions to dynamically weight which models to trust in different
+    market conditions.
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping Meta-Learner training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training Attention Meta-Learner")
+    logger.info("=" * 60)
+    logger.info("Learns to dynamically weight model predictions by market context")
+
+    try:
+        import torch
+        import torch.nn.functional as F
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.ensemble_attention import AttentionMetaLearner
+    except ImportError as e:
+        logger.error(f"Failed to import Meta-Learner dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Simulate model predictions for training
+    num_models = config.get('num_models', 4)
+    market_features, model_predictions, regimes, target_directions = simulate_model_predictions(
+        data, num_models
+    )
+
+    if len(market_features) == 0:
+        logger.error("No valid data for Meta-Learner training")
+        return None
+
+    # Normalize market features
+    market_mean = market_features.mean(axis=0)
+    market_std = market_features.std(axis=0) + 1e-8
+    market_features = (market_features - market_mean) / market_std
+
+    # Handle NaN/Inf
+    market_features = np.nan_to_num(market_features, nan=0.0, posinf=0.0, neginf=0.0)
+
+    # Train/test split
+    split_idx = int(len(market_features) * 0.8)
+    train_market = market_features[:split_idx]
+    train_preds = model_predictions[:split_idx]
+    train_regimes = regimes[:split_idx]
+    train_targets = target_directions[:split_idx]
+
+    test_market = market_features[split_idx:]
+    test_preds = model_predictions[split_idx:]
+    test_regimes = regimes[split_idx:]
+    test_targets = target_directions[split_idx:]
+
+    logger.info(f"Training samples: {len(train_market)}, Test samples: {len(test_market)}")
+    logger.info(f"Market dim: {train_market.shape[1]}, Num models: {num_models}")
+
+    # Create model
+    model = AttentionMetaLearner(
+        market_dim=train_market.shape[1],
+        num_models=num_models,
+        num_regimes=config.get('num_regimes', 4),
+        d_model=config.get('d_model', 64),
+        n_heads=config.get('n_heads', 4),
+        dropout=0.1,
+        model_names=config.get('model_names', ['hirevae', 'mamba', 'dt', 'ppo']),
+    ).to(device)
+
+    # Data loader
+    train_dataset = TensorDataset(
+        torch.FloatTensor(train_market),
+        torch.FloatTensor(train_preds),
+        torch.LongTensor(train_regimes),
+        torch.FloatTensor(train_targets),
+    )
+    test_dataset = TensorDataset(
+        torch.FloatTensor(test_market),
+        torch.FloatTensor(test_preds),
+        torch.LongTensor(test_regimes),
+        torch.FloatTensor(test_targets),
+    )
+
+    batch_size = config.get('batch_size', 64)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    # Optimizer
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 50)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+    # Training loop
+    best_val_loss = float('inf')
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        correct = 0
+        total = 0
+
+        for market_b, preds_b, regime_b, target_b in train_loader:
+            market_b = market_b.to(device)
+            preds_b = preds_b.to(device)
+            regime_b = regime_b.to(device)
+            target_b = target_b.to(device)
+
+            outputs = model(market_b, preds_b, regime_b)
+            losses = model.loss(outputs, target_b)
+
+            optimizer.zero_grad()
+            losses['total'].backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += losses['total'].item()
+
+            # Accuracy: direction match
+            pred_dir = torch.sign(outputs['direction'])
+            true_dir = torch.sign(target_b)
+            correct += (pred_dir == true_dir).sum().item()
+            total += target_b.size(0)
+
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_loss = 0
+        val_correct = 0
+        val_total = 0
+
+        with torch.no_grad():
+            for market_b, preds_b, regime_b, target_b in test_loader:
+                market_b = market_b.to(device)
+                preds_b = preds_b.to(device)
+                regime_b = regime_b.to(device)
+                target_b = target_b.to(device)
+
+                outputs = model(market_b, preds_b, regime_b)
+                losses = model.loss(outputs, target_b)
+                val_loss += losses['total'].item()
+
+                pred_dir = torch.sign(outputs['direction'])
+                true_dir = torch.sign(target_b)
+                val_correct += (pred_dir == true_dir).sum().item()
+                val_total += target_b.size(0)
+
+        avg_val_loss = val_loss / len(test_loader)
+        train_acc = correct / total if total > 0 else 0
+        val_acc = val_correct / val_total if val_total > 0 else 0
+
+        if (epoch + 1) % 10 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={total_loss/len(train_loader):.4f}, "
+                       f"Train Acc={train_acc:.2%}, Val Acc={val_acc:.2%}")
+
+        if avg_val_loss < best_val_loss:
+            best_val_loss = avg_val_loss
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Log learned model weights
+    logger.info("\nLearned Model Bias Weights:")
+    for name, weight in model.get_model_weights().items():
+        logger.info(f"  {name}: {weight:.3f}")
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'meta_learner'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'attention_meta.pt'
+    model.save(str(model_path))
+
+    # Save normalization params
+    norm_path = save_path / 'meta_norm.npz'
+    np.savez(norm_path, mean=market_mean, std=market_std)
+
+    logger.info(f"Best validation loss: {best_val_loss:.4f}")
+    logger.info(f"Saved AttentionMetaLearner to {model_path}")
+    logger.info(f"Saved normalization params to {norm_path}")
+
+    return model
+
+
 def create_ensemble(
     hmm_model: Any,
     lstm_model: Any,
@@ -1679,6 +1970,11 @@ def run_training_pipeline(args):
         logger.info("\n[4g/5] Training Decision Transformer (offline RL)...")
         dt_model = train_decision_transformer(train_data, config['dt'])
 
+    meta_model = None
+    if args.model in ['all', 'meta']:
+        logger.info("\n[4h/5] Training Attention Meta-Learner...")
+        meta_model = train_attention_meta_learner(train_data, config['meta'])
+
     # Step 5: Create ensemble
     if args.model == 'all':
         logger.info("\n[5/5] Creating Ensemble...")
@@ -1722,7 +2018,7 @@ def validate_setup():
 
     # Check directories
     logger.info("\nDirectories:")
-    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'regime', 'decision_transformer', 'ensemble']:
+    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'regime', 'decision_transformer', 'meta_learner', 'ensemble']:
         path = MODEL_SAVE_PATH / name
         exists = path.exists()
         logger.info(f"  {name}: {'✓' if exists else '✗'} {path}")
@@ -1777,6 +2073,12 @@ def validate_setup():
     except Exception as e:
         logger.info(f"  DecisionTransformer: ✗ ({e})")
 
+    try:
+        from models.ensemble_attention import AttentionMetaLearner
+        logger.info("  AttentionMetaLearner: ✓")
+    except Exception as e:
+        logger.info(f"  AttentionMetaLearner: ✗ ({e})")
+
     # Generate small test data
     logger.info("\nTest Data Generation:")
     try:
@@ -1809,7 +2111,7 @@ Examples:
 
     parser.add_argument(
         '--model', type=str, default='all',
-        choices=['all', 'hmm', 'hirevae', 'lstm', 'transformer', 'ppo', 'mamba', 'dt', 'ensemble'],
+        choices=['all', 'hmm', 'hirevae', 'lstm', 'transformer', 'ppo', 'mamba', 'dt', 'meta', 'ensemble'],
         help='Which model to train (default: all)'
     )
     parser.add_argument(
@@ -1842,6 +2144,7 @@ Examples:
         TRAINING_CONFIG['mamba']['epochs'] = args.epochs
         TRAINING_CONFIG['hirevae']['epochs'] = args.epochs
         TRAINING_CONFIG['dt']['epochs'] = args.epochs
+        TRAINING_CONFIG['meta']['epochs'] = args.epochs
 
     if args.dry_run:
         validate_setup()
