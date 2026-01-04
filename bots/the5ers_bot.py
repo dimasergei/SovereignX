@@ -196,18 +196,18 @@ class The5ersBot(BaseTradingBot):
         self.trend_filter = TrendFilter()
         self.position_sizer = PositionSizer(
             max_risk_pct=0.5,  # Max 0.5% per trade (The5ers is more conservative)
-            min_risk_pct=0.2,
-            kelly_fraction=0.25  # Quarter-Kelly for safety
+            min_risk_pct=0.2
         )
 
         # Track blocked trades for monitoring
         self.blocked_trades = {"counter_trend": 0, "guardian": 0, "risk_limit": 0}
 
     def _init_connection(self):
-        """Initialize MT5 connection (skip in paper mode)."""
+        """Initialize MT5 connection (connects for data in paper mode, skips execution)."""
+        logger = logging.getLogger(__name__)
+
         if self.paper_mode:
-            logger = logging.getLogger(__name__)
-            logger.info("PAPER MODE: Skipping MT5 connection")
+            logger.info("PAPER MODE: Connecting to MT5 for REAL market data")
             logger.info(f"PAPER MODE: Simulating account with ${self.config['ACCOUNT_SIZE']:.2f}")
 
             # Initialize paper trading state
@@ -215,13 +215,41 @@ class The5ersBot(BaseTradingBot):
             self._paper_equity = self.config['ACCOUNT_SIZE']
             self._paper_positions = []
 
-            # Initialize paper data fetcher for market data
-            from data.paper_fetcher import PaperDataFetcher
-            self.data_fetcher = PaperDataFetcher()
-            logger.info("PAPER MODE: Using PaperDataFetcher for market data")
+            # Connect to MT5 for real market data (but won't execute trades)
+            from core import MT5Connector
+            from data import MT5DataFetcher
+
+            self.connector = MT5Connector(
+                credentials=self.credentials,
+                on_disconnect_callback=self._on_disconnect,
+                on_reconnect_callback=self._on_reconnect
+            )
+
+            if not self.connector.connect():
+                # Fallback to synthetic data if MT5 unavailable
+                logger.warning("PAPER MODE: MT5 connection failed, falling back to synthetic data")
+                from data.paper_fetcher import PaperDataFetcher
+                self.data_fetcher = PaperDataFetcher()
+                self.connector = None
+                return
+
+            # Verify connection
+            account_info = self.connector.get_account_info()
+            logger.info(
+                f"PAPER MODE: Connected to MT5 (Account #{account_info['login']})"
+            )
+            logger.info(
+                f"PAPER MODE: Using REAL market data, simulated balance ${self._paper_balance:.2f}"
+            )
+
+            # Use real MT5 data fetcher
+            self.data_fetcher = MT5DataFetcher(self.connector)
+
+            # Note: We DON'T initialize executor in paper mode - no trade execution
+            logger.info("PAPER MODE: Trade execution DISABLED (simulation only)")
             return
 
-        # Normal connection
+        # Normal connection with full execution
         super()._init_connection()
 
     def _update_account_state(self) -> bool:
