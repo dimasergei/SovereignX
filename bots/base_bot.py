@@ -275,12 +275,12 @@ class BaseTradingBot(ABC):
     def _init_signal_generator(self):
         """Initialize signal generator."""
         logger.info("Initializing signal generator...")
-        
+
         self.signal_generator = SignalGenerator(
-            calibrator=self.calibrator,
-            feature_engineer=self.feature_engineer,
-            ensemble=self.ensemble,
-            regime_detector=self.regime_detector
+            min_confidence=0.40,
+            use_ml=True,
+            ml_mode='filter',
+            ml_confidence_threshold=0.5
         )
     
     def _init_telegram(self):
