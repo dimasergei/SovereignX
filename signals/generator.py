@@ -31,6 +31,13 @@ try:
 except ImportError:
     ML_AVAILABLE = False
 
+# Enhanced Feature Engineering - optional, gracefully degrades
+try:
+    from data.enhanced_feature_engineer import EnhancedFeatureEngineer
+    ENHANCED_FEATURES_AVAILABLE = True
+except ImportError:
+    ENHANCED_FEATURES_AVAILABLE = False
+
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +145,8 @@ class SignalGenerator:
         min_confidence: float = 0.40,
         use_ml: bool = True,
         ml_mode: str = 'filter',
-        ml_confidence_threshold: float = 0.5
+        ml_confidence_threshold: float = 0.5,
+        use_enhanced_features: bool = True
     ):
         """
         Initialize signal generator.
@@ -148,6 +156,7 @@ class SignalGenerator:
             use_ml: Whether to use ML models if available
             ml_mode: ML operating mode ('filter', 'confirm', 'replace')
             ml_confidence_threshold: Minimum ML confidence to act
+            use_enhanced_features: Whether to use wavelet-enhanced features
         """
         self.multi_alpha = MultiAlphaEngine()
         self.related_data_cache: Dict[str, pd.DataFrame] = {}
@@ -159,6 +168,18 @@ class SignalGenerator:
             "short": 0,
             "neutral": 0
         }
+
+        # Enhanced Feature Engineer - optional, uses wavelet decomposition
+        self.feature_engineer = None
+        self.use_enhanced_features = use_enhanced_features
+
+        if use_enhanced_features and ENHANCED_FEATURES_AVAILABLE:
+            try:
+                self.feature_engineer = EnhancedFeatureEngineer()
+                logger.info("Enhanced feature engineering enabled (wavelet decomposition)")
+            except Exception as e:
+                logger.warning(f"Failed to initialize enhanced features: {e}")
+                self.feature_engineer = None
 
         # ML Signal Adapter - optional enhancement
         self.ml_adapter = None
@@ -277,12 +298,41 @@ class SignalGenerator:
         """
         Prepare features for ML models from OHLCV data.
 
+        Uses EnhancedFeatureEngineer with wavelet decomposition when available,
+        otherwise falls back to basic features.
+
         Returns:
             Feature array suitable for LSTM/Transformer (sequence_length, n_features)
         """
         if len(df) < 50:
             return None
 
+        try:
+            # Use EnhancedFeatureEngineer if available (includes wavelet decomposition)
+            if self.feature_engineer is not None:
+                df_features = self.feature_engineer.engineer_features(df.copy())
+                if len(df_features) >= 50:
+                    # Get feature columns only
+                    feature_names = self.feature_engineer.get_feature_names()
+                    feature_matrix = df_features[feature_names].tail(50).values
+                    # Handle NaN/Inf
+                    feature_matrix = np.nan_to_num(feature_matrix, nan=0.0, posinf=0.0, neginf=0.0)
+                    return feature_matrix
+
+            # Fallback: Basic features if enhanced not available
+            return self._prepare_basic_features(df)
+
+        except Exception as e:
+            logger.debug(f"Enhanced feature preparation failed: {e}, falling back to basic")
+            return self._prepare_basic_features(df)
+
+    def _prepare_basic_features(self, df: pd.DataFrame) -> Optional[np.ndarray]:
+        """
+        Prepare basic features for ML models (fallback when enhanced not available).
+
+        Returns:
+            Feature array with 5 basic features
+        """
         try:
             # Use last 50 bars
             df_recent = df.tail(50).copy()
@@ -335,7 +385,7 @@ class SignalGenerator:
             return feature_matrix
 
         except Exception as e:
-            logger.debug(f"Feature preparation failed: {e}")
+            logger.debug(f"Basic feature preparation failed: {e}")
             return None
 
     def update_related_data(self, symbol: str, df: pd.DataFrame):
