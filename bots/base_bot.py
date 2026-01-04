@@ -9,11 +9,13 @@ import signal
 import sys
 import time
 import threading
+import os
 from abc import ABC, abstractmethod
 from datetime import datetime, date
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 import json
+import numpy as np
 
 import MetaTrader5 as mt5
 import schedule
@@ -29,6 +31,15 @@ from data import MT5DataFetcher, FeatureEngineer
 from signals import SignalGenerator, TradingSignal
 from models import RegimeDetector, MeanReversionModel, EnsembleMetaLearner
 from monitoring import TelegramNotifier, TelegramConfig, AlertLevel
+
+# Continuous learning imports (optional)
+try:
+    from core.experience_buffer import ExperienceBuffer
+    from core.continuous_learner import ContinuousLearner
+    from core.model_safeguards import ModelSafeguards
+    CONTINUOUS_LEARNING_AVAILABLE = True
+except ImportError:
+    CONTINUOUS_LEARNING_AVAILABLE = False
 
 
 logger = logging.getLogger(__name__)
@@ -56,11 +67,12 @@ class BaseTradingBot(ABC):
         state_file: str,
         telegram_config: Optional[TelegramConfig] = None,
         scan_interval_seconds: int = 60,
-        timeframe: str = "M5"
+        timeframe: str = "M5",
+        continuous_learning: bool = False
     ):
         """
         Initialize trading bot.
-        
+
         Args:
             account_name: Identifier for this account
             credentials: MT5 login credentials
@@ -70,6 +82,7 @@ class BaseTradingBot(ABC):
             telegram_config: Telegram notification config
             scan_interval_seconds: Seconds between market scans
             timeframe: Primary trading timeframe
+            continuous_learning: Enable continuous ML learning from live trades
         """
         self.account_name = account_name
         self.credentials = credentials
@@ -79,7 +92,7 @@ class BaseTradingBot(ABC):
         self.telegram_config = telegram_config
         self.scan_interval = scan_interval_seconds
         self.timeframe = timeframe
-        
+
         # State
         self.is_running = False
         self.is_paused = False
@@ -87,7 +100,7 @@ class BaseTradingBot(ABC):
         # Paper mode flag (can be set by subclasses before calling super().__init__)
         if not hasattr(self, 'paper_mode'):
             self.paper_mode = False
-        
+
         # Components (initialized in start())
         self.connector: Optional[MT5Connector] = None
         self.risk_manager: Optional[RiskManager] = None
@@ -97,14 +110,26 @@ class BaseTradingBot(ABC):
         self.signal_generator: Optional[SignalGenerator] = None
         self.executor: Optional[SmartExecutor] = None
         self.telegram: Optional[TelegramNotifier] = None
-        
+
         # Models
         self.regime_detector: Optional[RegimeDetector] = None
         self.ensemble: Optional[EnsembleMetaLearner] = None
-        
+
+        # Continuous learning components
+        self.continuous_learning_enabled = continuous_learning or os.getenv('CONTINUOUS_LEARNING', '').lower() == 'true'
+        self.experience_buffer = None
+        self.continuous_learner = None
+        self.model_safeguards = None
+
+        # Initialize continuous learning if enabled and available
+        if self.continuous_learning_enabled and CONTINUOUS_LEARNING_AVAILABLE:
+            self._init_continuous_learning()
+        elif self.continuous_learning_enabled:
+            logger.warning("Continuous learning requested but modules not available")
+
         # Setup logging
         self._setup_logging()
-        
+
         logger.info(f"Bot initialized: {account_name}")
     
     def start(self):
@@ -120,21 +145,25 @@ class BaseTradingBot(ABC):
             self._init_ml_components()
             self._init_signal_generator()
             self._init_telegram()
-            
+
+            # Start continuous learning if enabled
+            self._start_continuous_learning()
+
             # Setup signal handlers
             self._setup_signal_handlers()
-            
+
             # Setup scheduled tasks
             self._setup_schedule()
-            
+
             # Send startup notification
             if self.telegram:
+                cl_status = " [ML Learning: ON]" if self.continuous_learning_enabled else ""
                 self.telegram.send_alert(
-                    f"🚀 {self.account_name} started\n"
+                    f"🚀 {self.account_name} started{cl_status}\n"
                     f"Symbols: {', '.join(self.symbols)}",
                     AlertLevel.SUCCESS
                 )
-            
+
             # Run main loop
             self._run_main_loop()
             
@@ -259,7 +288,106 @@ class BaseTradingBot(ABC):
         if self.telegram_config:
             self.telegram = TelegramNotifier(self.telegram_config)
             logger.info("Telegram notifications enabled")
-    
+
+    def _init_continuous_learning(self):
+        """Initialize continuous learning components."""
+        if not CONTINUOUS_LEARNING_AVAILABLE:
+            logger.warning("Continuous learning modules not available")
+            return
+
+        logger.info("Initializing continuous learning...")
+
+        try:
+            # Initialize experience buffer
+            self.experience_buffer = ExperienceBuffer(
+                max_size=10000,
+                save_path="storage/experiences"
+            )
+
+            # Initialize model safeguards
+            self.model_safeguards = ModelSafeguards(
+                models_path="storage/models",
+                backup_path="storage/models/backups",
+                max_backups=3,
+                win_rate_drop_threshold=0.10,
+                anomaly_std_threshold=5.0
+            )
+
+            # Initialize continuous learner
+            self.continuous_learner = ContinuousLearner(
+                experience_buffer=self.experience_buffer,
+                models_path="storage/models",
+                min_experiences_for_update=100,
+                update_interval_hours=4.0,
+                enabled=True
+            )
+
+            # Link safeguards to learner
+            self.continuous_learner.set_safeguards(self.model_safeguards)
+
+            # Register alert callback for Telegram
+            if self.telegram:
+                self.model_safeguards.register_alert_callback(
+                    lambda alert: self.telegram.send_alert(
+                        f"⚠️ ML Alert: {alert['message']}\nModel: {alert['model']}",
+                        AlertLevel.WARNING
+                    )
+                )
+
+            logger.info(f"Continuous learning initialized (buffer: {len(self.experience_buffer)} experiences)")
+
+        except Exception as e:
+            logger.error(f"Failed to initialize continuous learning: {e}")
+            self.continuous_learning_enabled = False
+
+    def _start_continuous_learning(self):
+        """Start continuous learning background thread."""
+        if self.continuous_learner and self.continuous_learning_enabled:
+            self.continuous_learner.start()
+            logger.info("Continuous learning started")
+
+    def record_trade_outcome(
+        self,
+        symbol: str,
+        entry_state: np.ndarray,
+        action: int,
+        exit_state: np.ndarray,
+        pnl: float,
+        metadata: Optional[Dict] = None
+    ):
+        """
+        Record a completed trade for continuous learning.
+
+        Call this method when a trade closes to feed the ML models.
+
+        Args:
+            symbol: Trading symbol
+            entry_state: Market features at trade entry
+            action: Trade action (0=HOLD, 1=BUY, 2=SELL)
+            exit_state: Market features at trade exit
+            pnl: Realized profit/loss
+            metadata: Additional info (confidence, regime, etc.)
+        """
+        if not self.continuous_learning_enabled or not self.continuous_learner:
+            return
+
+        try:
+            self.continuous_learner.record_trade_outcome(
+                state=entry_state,
+                action=action,
+                reward=pnl,
+                next_state=exit_state,
+                symbol=symbol,
+                metadata=metadata
+            )
+
+            # Also record to safeguards for performance tracking
+            if self.model_safeguards:
+                self.model_safeguards.record_trade(pnl)
+
+        except Exception as e:
+            logger.error(f"Failed to record trade outcome: {e}")
+
     def _setup_signal_handlers(self):
         """Setup signal handlers for graceful shutdown."""
         signal.signal(signal.SIGINT, self._signal_handler)
@@ -585,10 +713,14 @@ class BaseTradingBot(ABC):
     def _cleanup(self):
         """Cleanup on shutdown."""
         logger.info("Cleaning up...")
-        
+
+        # Stop continuous learner
+        if self.continuous_learner:
+            self.continuous_learner.stop()
+
         if self.connector:
             self.connector.disconnect()
-        
+
         if self.telegram:
             self.telegram.send_alert(
                 f"🛑 {self.account_name} stopped",
