@@ -4,14 +4,20 @@ Sovereign V5 ML Model Training Pipeline
 
 Trains all ML models for signal generation:
 - HMM Regime Detection
+- HireVAE (Hierarchical Regime-Switch VAE) - cutting-edge replacement for HMM
 - LSTM with Attention
 - Temporal Transformer
 - PPO Reinforcement Learning
+- Mamba (Selective State Space Model) - cutting-edge O(n) architecture
+- Decision Transformer (offline RL) - frames trading as sequence modeling
 - Ensemble Meta-Learner
 
 Usage:
     python scripts/train_models.py --all                    # Train all models
-    python scripts/train_models.py --model hmm              # Train single model
+    python scripts/train_models.py --model hmm              # Train HMM only
+    python scripts/train_models.py --model hirevae          # Train HireVAE only
+    python scripts/train_models.py --model mamba            # Train Mamba only
+    python scripts/train_models.py --model dt               # Train Decision Transformer only
     python scripts/train_models.py --symbols XAUUSD,EURUSD  # Specific symbols
     python scripts/train_models.py --years 2 --timeframe H1 # Custom data range
     python scripts/train_models.py --dry-run                # Validate setup only
@@ -86,11 +92,78 @@ TRAINING_CONFIG = {
         'clip_range': 0.2,
     },
 
+    # Mamba Config (cutting-edge SSM - replaces LSTM/Transformer)
+    'mamba': {
+        'sequence_length': 50,
+        'd_model': 128,
+        'd_state': 16,
+        'd_conv': 4,
+        'expand': 2,
+        'num_layers': 4,
+        'epochs': 50,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.01,
+    },
+
+    # HireVAE Config (cutting-edge VAE - replaces HMM for regime detection)
+    'hirevae': {
+        'hidden_size': 128,
+        'latent_size': 32,
+        'num_regimes': 4,
+        'epochs': 100,
+        'batch_size': 256,
+        'learning_rate': 1e-3,
+        'weight_decay': 0.01,
+    },
+
+    # Decision Transformer Config (offline RL - complements PPO)
+    'dt': {
+        'd_model': 128,
+        'n_heads': 4,
+        'n_layers': 4,
+        'context_length': 20,
+        'epochs': 50,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.01,
+    },
+
     # Ensemble Config
     'ensemble': {
         'min_confidence': 0.5,
         'agreement_threshold': 0.6,
-    }
+    },
+
+    # Attention Meta-Learner Config (learns to weight model predictions)
+    'meta': {
+        'market_dim': 80,
+        'num_models': 4,
+        'num_regimes': 4,
+        'd_model': 64,
+        'n_heads': 4,
+        'epochs': 50,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.01,
+        'model_names': ['hirevae', 'mamba', 'dt', 'ppo'],
+    },
+
+    # Self-Supervised Pre-training Config (Masked Autoencoder)
+    'pretrain': {
+        'sequence_length': 50,
+        'patch_size': 5,
+        'd_model': 128,
+        'encoder_layers': 4,
+        'decoder_layers': 2,
+        'n_heads': 4,
+        'mask_ratio': 0.25,
+        'epochs': 100,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.05,
+        'warmup_epochs': 10,
+    },
 }
 
 MODEL_SAVE_PATH = PROJECT_ROOT / 'storage' / 'models'
@@ -124,6 +197,13 @@ def check_dependencies() -> Dict[str, bool]:
     except ImportError:
         deps['torch'] = False
         logger.warning("PyTorch not installed - PPO training disabled")
+
+    try:
+        from einops import rearrange
+        deps['einops'] = True
+    except ImportError:
+        deps['einops'] = False
+        logger.warning("einops not installed - Mamba training disabled. Install with: pip install einops")
 
     return deps
 
@@ -779,6 +859,1031 @@ def train_ppo(data: Dict[str, pd.DataFrame], config: dict) -> Any:
     return model
 
 
+def train_mamba(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train FinancialMamba model (Selective State Space Model).
+
+    This is the cutting-edge architecture from 2024 that replaces
+    both LSTM and Transformer with O(n) linear complexity.
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping Mamba training")
+        return None
+
+    if not AVAILABLE_DEPS.get('einops', False):
+        logger.error("einops not available, skipping Mamba training. Install with: pip install einops")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training FinancialMamba (Selective State Space Model)")
+    logger.info("=" * 60)
+    logger.info("This is the cutting-edge architecture replacing LSTM/Transformer")
+
+    try:
+        import torch
+        import torch.nn as nn
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.temporal.mamba_financial import FinancialMamba
+    except ImportError as e:
+        logger.error(f"Failed to import Mamba dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare sequences
+    seq_len = config.get('sequence_length', 50)
+    X_list, y_list = [], []
+
+    for symbol, df in data.items():
+        if len(df) < seq_len + 1:
+            continue
+
+        # Get feature columns (exclude OHLCV and time)
+        exclude = ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread', 'real_volume']
+        feature_cols = [c for c in df.columns if c not in exclude]
+
+        if not feature_cols:
+            logger.warning(f"No features for {symbol}, skipping")
+            continue
+
+        features = df[feature_cols].values
+        prices = df['close'].values
+
+        # Create sequences
+        for i in range(seq_len, len(df)):
+            X_list.append(features[i-seq_len:i])
+
+            # Target: direction classification (0=sell, 1=hold, 2=buy)
+            future_return = (prices[i] - prices[i-1]) / prices[i-1] if i < len(prices) else 0
+            if future_return > 0.0005:  # >0.05% = buy
+                y_list.append(2)
+            elif future_return < -0.0005:  # <-0.05% = sell
+                y_list.append(0)
+            else:
+                y_list.append(1)  # hold
+
+    if not X_list:
+        logger.error("No sequences created for Mamba training")
+        return None
+
+    X = np.array(X_list)
+    y = np.array(y_list)
+
+    # Handle NaN/Inf
+    X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
+
+    # Train/test split (temporal)
+    split_idx = int(len(X) * 0.8)
+    X_train, X_test = X[:split_idx], X[split_idx:]
+    y_train, y_test = y[:split_idx], y[split_idx:]
+
+    logger.info(f"Training samples: {len(X_train)}, Test samples: {len(X_test)}")
+    logger.info(f"Input size: {X_train.shape[2]} features, Sequence length: {X_train.shape[1]}")
+    logger.info(f"Class distribution - Sell: {(y_train==0).sum()}, Hold: {(y_train==1).sum()}, Buy: {(y_train==2).sum()}")
+
+    # Create model
+    model = FinancialMamba(
+        input_size=X_train.shape[2],
+        d_model=config.get('d_model', 128),
+        d_state=config.get('d_state', 16),
+        d_conv=config.get('d_conv', 4),
+        expand=config.get('expand', 2),
+        num_layers=config.get('num_layers', 4),
+        seq_len=seq_len,
+        num_classes=3,
+        dropout=0.1,
+    ).to(device)
+
+    # Data loaders
+    train_dataset = TensorDataset(
+        torch.FloatTensor(X_train),
+        torch.LongTensor(y_train)
+    )
+    test_dataset = TensorDataset(
+        torch.FloatTensor(X_test),
+        torch.LongTensor(y_test)
+    )
+
+    batch_size = config.get('batch_size', 64)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    # Training setup
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 50)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    criterion = nn.CrossEntropyLoss()
+
+    # Training loop
+    best_val_acc = 0
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        correct = 0
+        total = 0
+
+        for X_batch, y_batch in train_loader:
+            X_batch, y_batch = X_batch.to(device), y_batch.to(device)
+
+            optimizer.zero_grad()
+            logits, _ = model(X_batch)
+            loss = criterion(logits, y_batch)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += loss.item()
+            _, predicted = torch.max(logits, 1)
+            correct += (predicted == y_batch).sum().item()
+            total += y_batch.size(0)
+
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_correct = 0
+        val_total = 0
+        with torch.no_grad():
+            for X_batch, y_batch in test_loader:
+                X_batch, y_batch = X_batch.to(device), y_batch.to(device)
+                logits, _ = model(X_batch)
+                _, predicted = torch.max(logits, 1)
+                val_correct += (predicted == y_batch).sum().item()
+                val_total += y_batch.size(0)
+
+        val_acc = val_correct / val_total if val_total > 0 else 0
+        train_acc = correct / total if total > 0 else 0
+
+        if (epoch + 1) % 10 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={total_loss/len(train_loader):.4f}, "
+                       f"Train Acc={train_acc:.2%}, Val Acc={val_acc:.2%}")
+
+        # Save best model
+        if val_acc > best_val_acc:
+            best_val_acc = val_acc
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'mamba'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'financial_mamba.pt'
+    model.save(str(model_path))
+
+    logger.info(f"Best validation accuracy: {best_val_acc:.2%}")
+    logger.info(f"Saved FinancialMamba to {model_path}")
+
+    return model
+
+
+def prepare_flat_features(data: Dict[str, pd.DataFrame]) -> np.ndarray:
+    """Prepare flat feature array from data dict (for HireVAE)."""
+    all_features = []
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread', 'real_volume',
+                        'future_return', 'future_direction']]
+        if feature_cols:
+            features = df[feature_cols].values
+            # Remove NaN/Inf rows
+            features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+            mask = ~np.isnan(features).any(axis=1) & ~np.isinf(features).any(axis=1)
+            features = features[mask]
+            if len(features) > 0:
+                all_features.append(features)
+
+    return np.vstack(all_features) if all_features else np.array([])
+
+
+def train_hirevae(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train HireVAE (Hierarchical Regime-Switch VAE) model.
+
+    This is the cutting-edge replacement for HMM that:
+    - Learns non-linear regime boundaries
+    - Adapts online to new market conditions
+    - Provides uncertainty estimates
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping HireVAE training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training HireVAE (Hierarchical Regime-Switch VAE)")
+    logger.info("=" * 60)
+    logger.info("This is the cutting-edge replacement for HMM regime detection")
+
+    try:
+        import torch
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.regime.hirevae import HireVAE
+    except ImportError as e:
+        logger.error(f"Failed to import HireVAE dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare flat features (not sequences - VAE works on single observations)
+    X_all = prepare_flat_features(data)
+
+    if len(X_all) == 0:
+        logger.error("No valid features for HireVAE training")
+        return None
+
+    # Train/test split (temporal)
+    split_idx = int(len(X_all) * 0.8)
+    X_train = X_all[:split_idx]
+    X_test = X_all[split_idx:]
+
+    # Normalize
+    mean = X_train.mean(axis=0)
+    std = X_train.std(axis=0) + 1e-8
+    X_train = (X_train - mean) / std
+    X_test = (X_test - mean) / std
+
+    logger.info(f"Training samples: {len(X_train)}, Test samples: {len(X_test)}")
+    logger.info(f"Feature dimensions: {X_train.shape[1]}")
+
+    # Create model
+    model = HireVAE(
+        input_size=X_train.shape[1],
+        hidden_size=config.get('hidden_size', 128),
+        latent_size=config.get('latent_size', 32),
+        num_regimes=config.get('num_regimes', 4),
+    ).to(device)
+
+    # Data loaders
+    train_dataset = TensorDataset(torch.FloatTensor(X_train))
+    test_dataset = TensorDataset(torch.FloatTensor(X_test))
+
+    batch_size = config.get('batch_size', 256)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    # Optimizer
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-3),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 100)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+    # Training loop
+    best_val_loss = float('inf')
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        total_recon = 0
+        total_kl = 0
+
+        for (batch,) in train_loader:
+            batch = batch.to(device)
+
+            outputs = model(batch)
+            # KL warmup: gradually increase beta from 0 to 1 over first 20 epochs
+            beta = min(1.0, epoch / 20)
+            losses = model.loss(batch, outputs, beta=beta)
+
+            optimizer.zero_grad()
+            losses['total'].backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += losses['total'].item()
+            total_recon += losses['recon'].item()
+            total_kl += losses['kl'].item()
+
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_loss = 0
+        with torch.no_grad():
+            for (batch,) in test_loader:
+                batch = batch.to(device)
+                outputs = model(batch)
+                losses = model.loss(batch, outputs, beta=1.0)
+                val_loss += losses['total'].item()
+
+        val_loss /= len(test_loader)
+
+        if (epoch + 1) % 20 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={total_loss/len(train_loader):.4f}, "
+                       f"Recon={total_recon/len(train_loader):.4f}, "
+                       f"KL={total_kl/len(train_loader):.4f}, Val Loss={val_loss:.4f}")
+
+        # Save best model
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Analyze regime distribution on test set
+    model.eval()
+    with torch.no_grad():
+        test_tensor = torch.FloatTensor(X_test).to(device)
+        outputs = model(test_tensor)
+        regimes = outputs['regime'].cpu().numpy()
+
+        logger.info("\nRegime Distribution on Test Set:")
+        for i, name in enumerate(model.regime_names):
+            count = (regimes == i).sum()
+            pct = count / len(regimes) * 100
+            logger.info(f"  {name}: {count} samples ({pct:.1f}%)")
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'regime'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'hirevae.pt'
+    model.save(str(model_path))
+
+    # Save normalization params
+    norm_path = save_path / 'hirevae_norm.npz'
+    np.savez(norm_path, mean=mean, std=std)
+
+    logger.info(f"Best validation loss: {best_val_loss:.4f}")
+    logger.info(f"Saved HireVAE to {model_path}")
+    logger.info(f"Saved normalization params to {norm_path}")
+
+    return model
+
+
+def prepare_trajectories(data: Dict[str, pd.DataFrame], config: dict) -> Tuple[np.ndarray, ...]:
+    """
+    Prepare trajectory data from historical trades for Decision Transformer.
+
+    Returns:
+        states, actions, rewards, dones as numpy arrays
+    """
+    all_states = []
+    all_actions = []
+    all_rewards = []
+    all_dones = []
+
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread',
+                        'real_volume', 'future_return', 'future_direction']]
+
+        if not feature_cols:
+            continue
+
+        states = df[feature_cols].values
+
+        # Generate pseudo-actions and rewards from price movement
+        returns = df['close'].pct_change().values
+
+        # Action: 0=sell if return < -0.001, 2=buy if return > 0.001, else 1=hold
+        actions = np.ones(len(returns), dtype=np.int64)
+        actions[returns < -0.001] = 0  # Sell
+        actions[returns > 0.001] = 2   # Buy
+
+        # Reward: return * action_direction
+        rewards = np.zeros(len(returns))
+        rewards[actions == 2] = returns[actions == 2]   # Long positions
+        rewards[actions == 0] = -returns[actions == 0]  # Short positions
+
+        # Dones: end of each day (simplified: every 24 bars for H1)
+        dones = np.zeros(len(returns), dtype=bool)
+        dones[::24] = True
+        dones[-1] = True
+
+        # Remove NaN
+        valid = ~np.isnan(states).any(axis=1) & ~np.isnan(rewards)
+
+        all_states.append(states[valid])
+        all_actions.append(actions[valid])
+        all_rewards.append(rewards[valid])
+        all_dones.append(dones[valid])
+
+    if not all_states:
+        return np.array([]), np.array([]), np.array([]), np.array([])
+
+    return (
+        np.vstack(all_states),
+        np.concatenate(all_actions),
+        np.concatenate(all_rewards),
+        np.concatenate(all_dones),
+    )
+
+
+def compute_returns_to_go(rewards: np.ndarray, dones: np.ndarray, gamma: float = 0.99) -> np.ndarray:
+    """Compute discounted return-to-go for each timestep."""
+    rtg = np.zeros_like(rewards)
+    running = 0
+
+    for i in reversed(range(len(rewards))):
+        if dones[i]:
+            running = 0
+        running = rewards[i] + gamma * running
+        rtg[i] = running
+
+    return rtg
+
+
+def create_dt_sequences(
+    states: np.ndarray,
+    actions: np.ndarray,
+    rtg: np.ndarray,
+    dones: np.ndarray,
+    context_len: int,
+) -> Tuple[np.ndarray, ...]:
+    """Create training sequences for Decision Transformer."""
+    X_states, X_actions, X_rtg, X_ts, y_actions = [], [], [], [], []
+
+    for i in range(context_len, len(states)):
+        # Check no episode boundary in context
+        if np.any(dones[i-context_len:i-1]):
+            continue
+
+        X_states.append(states[i-context_len:i])
+        X_actions.append(actions[i-context_len:i])
+        X_rtg.append(rtg[i-context_len:i, np.newaxis])
+        X_ts.append(np.arange(context_len))
+        y_actions.append(actions[i-1])  # Target is last action in sequence
+
+    if not X_states:
+        return tuple([np.array([]) for _ in range(5)])
+
+    return (
+        np.array(X_states),
+        np.array(X_actions),
+        np.array(X_rtg),
+        np.array(X_ts),
+        np.array(y_actions),
+    )
+
+
+def train_decision_transformer(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train Decision Transformer on trading trajectories.
+
+    This is an offline RL method that frames trading as sequence modeling:
+    - Given a sequence of (return-to-go, state, action) tuples
+    - Predict actions that achieve the target return
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping Decision Transformer training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training Decision Transformer (Offline RL)")
+    logger.info("=" * 60)
+    logger.info("Frames RL as sequence modeling - predicts actions for target returns")
+
+    try:
+        import torch
+        import torch.nn.functional as F
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.reinforcement.decision_transformer import DecisionTransformer
+    except ImportError as e:
+        logger.error(f"Failed to import Decision Transformer dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare trajectory data
+    states, actions, rewards, dones = prepare_trajectories(data, config)
+
+    if len(states) == 0:
+        logger.error("No valid trajectories for Decision Transformer training")
+        return None
+
+    logger.info(f"Trajectories: {len(states)} steps, {dones.sum()} episodes")
+
+    # Compute returns-to-go
+    returns_to_go = compute_returns_to_go(rewards, dones, gamma=0.99)
+
+    # Normalize returns-to-go
+    rtg_mean = returns_to_go.mean()
+    rtg_std = returns_to_go.std() + 1e-8
+    returns_to_go = (returns_to_go - rtg_mean) / rtg_std
+
+    # Create sequences
+    context_len = config.get('context_length', 20)
+    X_states, X_actions, X_rtg, X_timesteps, y_actions = create_dt_sequences(
+        states, actions, returns_to_go, dones, context_len
+    )
+
+    if len(X_states) == 0:
+        logger.error("No valid sequences created for Decision Transformer training")
+        return None
+
+    logger.info(f"Training sequences: {len(X_states)}, Context length: {context_len}")
+    logger.info(f"State dim: {states.shape[1]}")
+    logger.info(f"Action distribution - Sell: {(y_actions==0).sum()}, Hold: {(y_actions==1).sum()}, Buy: {(y_actions==2).sum()}")
+
+    # Create model
+    state_dim = states.shape[1]
+    model = DecisionTransformer(
+        state_dim=state_dim,
+        action_dim=3,
+        d_model=config.get('d_model', 128),
+        n_heads=config.get('n_heads', 4),
+        n_layers=config.get('n_layers', 4),
+        max_length=context_len,
+        dropout=0.1,
+    ).to(device)
+
+    # Data loader
+    dataset = TensorDataset(
+        torch.FloatTensor(X_states),
+        torch.LongTensor(X_actions),
+        torch.FloatTensor(X_rtg),
+        torch.LongTensor(X_timesteps),
+        torch.LongTensor(y_actions),
+    )
+    batch_size = config.get('batch_size', 64)
+    loader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
+
+    # Optimizer
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 50)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+    # Training loop
+    best_loss = float('inf')
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        correct = 0
+        total = 0
+
+        for states_b, actions_b, rtg_b, ts_b, targets in loader:
+            states_b = states_b.to(device)
+            actions_b = actions_b.to(device)
+            rtg_b = rtg_b.to(device)
+            ts_b = ts_b.to(device)
+            targets = targets.to(device)
+
+            logits = model(states_b, actions_b, rtg_b, ts_b)
+
+            # Loss on last timestep action prediction
+            loss = F.cross_entropy(logits[:, -1, :], targets)
+
+            optimizer.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += loss.item()
+
+            # Accuracy
+            _, predicted = torch.max(logits[:, -1, :], 1)
+            correct += (predicted == targets).sum().item()
+            total += targets.size(0)
+
+        scheduler.step()
+        avg_loss = total_loss / len(loader)
+        accuracy = correct / total if total > 0 else 0
+
+        if (epoch + 1) % 10 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={avg_loss:.4f}, Accuracy={accuracy:.2%}")
+
+        if avg_loss < best_loss:
+            best_loss = avg_loss
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'decision_transformer'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'dt_trader.pt'
+    model.save(str(model_path))
+
+    # Save RTG normalization params
+    norm_path = save_path / 'dt_rtg_norm.npz'
+    np.savez(norm_path, mean=rtg_mean, std=rtg_std)
+
+    logger.info(f"Best training loss: {best_loss:.4f}")
+    logger.info(f"Saved Decision Transformer to {model_path}")
+    logger.info(f"Saved RTG normalization params to {norm_path}")
+
+    return model
+
+
+def simulate_model_predictions(
+    data: Dict[str, pd.DataFrame],
+    num_models: int = 4,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Simulate model predictions for meta-learner training.
+
+    In production, these would come from actual model outputs.
+    For training, we generate synthetic predictions based on future returns.
+
+    Returns:
+        market_features, model_predictions, regimes, target_directions
+    """
+    all_features = []
+    all_predictions = []
+    all_regimes = []
+    all_targets = []
+
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread',
+                        'real_volume', 'future_return', 'future_direction']]
+
+        if not feature_cols:
+            continue
+
+        features = df[feature_cols].values
+        returns = df['close'].pct_change().values
+
+        # Skip if too small
+        if len(features) < 100:
+            continue
+
+        for i in range(50, len(features) - 1):
+            # Market features at time t
+            market = features[i]
+
+            # Future return for target
+            future_ret = returns[i + 1] if i + 1 < len(returns) else 0
+            if np.isnan(future_ret):
+                continue
+
+            target_dir = 1.0 if future_ret > 0.0005 else (-1.0 if future_ret < -0.0005 else 0.0)
+
+            # Simulate model predictions with varying accuracy
+            # Each model has different strengths/weaknesses
+            preds = []
+            for m in range(num_models):
+                # Base prediction influenced by true direction with noise
+                accuracy = 0.5 + 0.1 * (m % 3)  # Models have 50-70% accuracy
+                noise = np.random.randn() * 0.3
+
+                if np.random.rand() < accuracy:
+                    direction = target_dir + noise
+                else:
+                    direction = -target_dir + noise
+
+                direction = np.clip(direction, -1, 1)
+                confidence = 0.3 + 0.4 * np.random.rand()
+
+                preds.append([direction, confidence])
+
+            # Simulate regime (0-3) based on volatility
+            volatility = np.abs(returns[max(0, i-20):i]).mean() if i > 20 else 0.01
+            regime = int(min(3, volatility / 0.005))
+
+            all_features.append(market)
+            all_predictions.append(preds)
+            all_regimes.append(regime)
+            all_targets.append(target_dir)
+
+    if not all_features:
+        return np.array([]), np.array([]), np.array([]), np.array([])
+
+    return (
+        np.array(all_features),
+        np.array(all_predictions),
+        np.array(all_regimes),
+        np.array(all_targets),
+    )
+
+
+def train_attention_meta_learner(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train Attention-Based Meta-Learner that combines model predictions.
+
+    The meta-learner uses cross-attention between market state and model
+    predictions to dynamically weight which models to trust in different
+    market conditions.
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping Meta-Learner training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training Attention Meta-Learner")
+    logger.info("=" * 60)
+    logger.info("Learns to dynamically weight model predictions by market context")
+
+    try:
+        import torch
+        import torch.nn.functional as F
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.ensemble_attention import AttentionMetaLearner
+    except ImportError as e:
+        logger.error(f"Failed to import Meta-Learner dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Simulate model predictions for training
+    num_models = config.get('num_models', 4)
+    market_features, model_predictions, regimes, target_directions = simulate_model_predictions(
+        data, num_models
+    )
+
+    if len(market_features) == 0:
+        logger.error("No valid data for Meta-Learner training")
+        return None
+
+    # Normalize market features
+    market_mean = market_features.mean(axis=0)
+    market_std = market_features.std(axis=0) + 1e-8
+    market_features = (market_features - market_mean) / market_std
+
+    # Handle NaN/Inf
+    market_features = np.nan_to_num(market_features, nan=0.0, posinf=0.0, neginf=0.0)
+
+    # Train/test split
+    split_idx = int(len(market_features) * 0.8)
+    train_market = market_features[:split_idx]
+    train_preds = model_predictions[:split_idx]
+    train_regimes = regimes[:split_idx]
+    train_targets = target_directions[:split_idx]
+
+    test_market = market_features[split_idx:]
+    test_preds = model_predictions[split_idx:]
+    test_regimes = regimes[split_idx:]
+    test_targets = target_directions[split_idx:]
+
+    logger.info(f"Training samples: {len(train_market)}, Test samples: {len(test_market)}")
+    logger.info(f"Market dim: {train_market.shape[1]}, Num models: {num_models}")
+
+    # Create model
+    model = AttentionMetaLearner(
+        market_dim=train_market.shape[1],
+        num_models=num_models,
+        num_regimes=config.get('num_regimes', 4),
+        d_model=config.get('d_model', 64),
+        n_heads=config.get('n_heads', 4),
+        dropout=0.1,
+        model_names=config.get('model_names', ['hirevae', 'mamba', 'dt', 'ppo']),
+    ).to(device)
+
+    # Data loader
+    train_dataset = TensorDataset(
+        torch.FloatTensor(train_market),
+        torch.FloatTensor(train_preds),
+        torch.LongTensor(train_regimes),
+        torch.FloatTensor(train_targets),
+    )
+    test_dataset = TensorDataset(
+        torch.FloatTensor(test_market),
+        torch.FloatTensor(test_preds),
+        torch.LongTensor(test_regimes),
+        torch.FloatTensor(test_targets),
+    )
+
+    batch_size = config.get('batch_size', 64)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    # Optimizer
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 50)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+    # Training loop
+    best_val_loss = float('inf')
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        correct = 0
+        total = 0
+
+        for market_b, preds_b, regime_b, target_b in train_loader:
+            market_b = market_b.to(device)
+            preds_b = preds_b.to(device)
+            regime_b = regime_b.to(device)
+            target_b = target_b.to(device)
+
+            outputs = model(market_b, preds_b, regime_b)
+            losses = model.loss(outputs, target_b)
+
+            optimizer.zero_grad()
+            losses['total'].backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += losses['total'].item()
+
+            # Accuracy: direction match
+            pred_dir = torch.sign(outputs['direction'])
+            true_dir = torch.sign(target_b)
+            correct += (pred_dir == true_dir).sum().item()
+            total += target_b.size(0)
+
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_loss = 0
+        val_correct = 0
+        val_total = 0
+
+        with torch.no_grad():
+            for market_b, preds_b, regime_b, target_b in test_loader:
+                market_b = market_b.to(device)
+                preds_b = preds_b.to(device)
+                regime_b = regime_b.to(device)
+                target_b = target_b.to(device)
+
+                outputs = model(market_b, preds_b, regime_b)
+                losses = model.loss(outputs, target_b)
+                val_loss += losses['total'].item()
+
+                pred_dir = torch.sign(outputs['direction'])
+                true_dir = torch.sign(target_b)
+                val_correct += (pred_dir == true_dir).sum().item()
+                val_total += target_b.size(0)
+
+        avg_val_loss = val_loss / len(test_loader)
+        train_acc = correct / total if total > 0 else 0
+        val_acc = val_correct / val_total if val_total > 0 else 0
+
+        if (epoch + 1) % 10 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={total_loss/len(train_loader):.4f}, "
+                       f"Train Acc={train_acc:.2%}, Val Acc={val_acc:.2%}")
+
+        if avg_val_loss < best_val_loss:
+            best_val_loss = avg_val_loss
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Log learned model weights
+    logger.info("\nLearned Model Bias Weights:")
+    for name, weight in model.get_model_weights().items():
+        logger.info(f"  {name}: {weight:.3f}")
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'meta_learner'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'attention_meta.pt'
+    model.save(str(model_path))
+
+    # Save normalization params
+    norm_path = save_path / 'meta_norm.npz'
+    np.savez(norm_path, mean=market_mean, std=market_std)
+
+    logger.info(f"Best validation loss: {best_val_loss:.4f}")
+    logger.info(f"Saved AttentionMetaLearner to {model_path}")
+    logger.info(f"Saved normalization params to {norm_path}")
+
+    return model
+
+
+def prepare_pretrain_sequences(data: Dict[str, pd.DataFrame], config: dict) -> np.ndarray:
+    """
+    Prepare sequences for self-supervised pre-training (no labels needed).
+
+    Creates overlapping sequences from all symbols for MAE pre-training.
+    """
+    seq_len = config.get('sequence_length', 50)
+    all_sequences = []
+
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread',
+                        'real_volume', 'future_return', 'future_direction']]
+
+        if not feature_cols:
+            continue
+
+        features = df[feature_cols].values
+
+        # Remove rows with NaN
+        valid_mask = ~np.isnan(features).any(axis=1)
+        features = features[valid_mask]
+
+        if len(features) < seq_len:
+            continue
+
+        # Create overlapping sequences (stride = seq_len // 2)
+        stride = max(1, seq_len // 2)
+        for i in range(0, len(features) - seq_len, stride):
+            seq = features[i:i + seq_len]
+            if len(seq) == seq_len:
+                all_sequences.append(seq)
+
+    if not all_sequences:
+        return np.array([])
+
+    sequences = np.array(all_sequences)
+
+    # Normalize across all sequences
+    mean = sequences.mean(axis=(0, 1), keepdims=True)
+    std = sequences.std(axis=(0, 1), keepdims=True) + 1e-8
+    sequences = (sequences - mean) / std
+
+    # Handle any remaining NaN/Inf
+    sequences = np.nan_to_num(sequences, nan=0.0, posinf=0.0, neginf=0.0)
+
+    return sequences
+
+
+def train_pretrain(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Self-supervised pre-training with Masked Autoencoder.
+
+    Pre-trains an encoder on unlabeled market data using a masked
+    reconstruction objective. The pre-trained encoder can then be
+    transferred to downstream models like Mamba for improved performance.
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping pre-training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Self-Supervised Pre-training (Masked Autoencoder)")
+    logger.info("=" * 60)
+    logger.info("Learning robust market representations without labels")
+
+    try:
+        import torch
+        from models.pretraining.masked_autoencoder import pretrain_mae
+    except ImportError as e:
+        logger.error(f"Failed to import pre-training dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare sequences
+    sequences = prepare_pretrain_sequences(data, config)
+
+    if len(sequences) == 0:
+        logger.error("No sequences prepared for pre-training")
+        return None
+
+    logger.info(f"Prepared {len(sequences)} sequences for pre-training")
+    logger.info(f"Sequence shape: {sequences.shape[1]} timesteps x {sequences.shape[2]} features")
+
+    # Pre-train
+    save_path = MODEL_SAVE_PATH / 'pretrained' / 'mae_encoder.pt'
+
+    model = pretrain_mae(
+        data=sequences,
+        epochs=config.get('epochs', 100),
+        batch_size=config.get('batch_size', 64),
+        learning_rate=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.05),
+        mask_ratio=config.get('mask_ratio', 0.25),
+        d_model=config.get('d_model', 128),
+        encoder_layers=config.get('encoder_layers', 4),
+        decoder_layers=config.get('decoder_layers', 2),
+        n_heads=config.get('n_heads', 4),
+        warmup_epochs=config.get('warmup_epochs', 10),
+        save_path=str(save_path),
+    )
+
+    logger.info("\nPre-training complete!")
+    logger.info(f"Encoder weights saved to {save_path}")
+    logger.info("Use PretrainedEncoderAdapter to transfer weights to Mamba or other models:")
+    logger.info("  from models.pretraining import PretrainedEncoderAdapter")
+    logger.info("  adapter = PretrainedEncoderAdapter('storage/models/pretrained/mae_encoder.pt')")
+    logger.info("  adapter.transfer_to_model(your_model)")
+
+    return model
+
+
 def create_ensemble(
     hmm_model: Any,
     lstm_model: Any,
@@ -981,6 +2086,31 @@ def run_training_pipeline(args):
         logger.info("\n[4d/5] Training PPO...")
         ppo_model = train_ppo(train_data, config['ppo'])
 
+    mamba_model = None
+    if args.model in ['all', 'mamba']:
+        logger.info("\n[4e/5] Training Mamba (Selective State Space Model)...")
+        mamba_model = train_mamba(train_data, config['mamba'])
+
+    hirevae_model = None
+    if args.model in ['all', 'hirevae']:
+        logger.info("\n[4f/5] Training HireVAE (replaces HMM)...")
+        hirevae_model = train_hirevae(train_data, config['hirevae'])
+
+    dt_model = None
+    if args.model in ['all', 'dt']:
+        logger.info("\n[4g/5] Training Decision Transformer (offline RL)...")
+        dt_model = train_decision_transformer(train_data, config['dt'])
+
+    meta_model = None
+    if args.model in ['all', 'meta']:
+        logger.info("\n[4h/5] Training Attention Meta-Learner...")
+        meta_model = train_attention_meta_learner(train_data, config['meta'])
+
+    pretrain_model = None
+    if args.model in ['all', 'pretrain']:
+        logger.info("\n[4i/5] Self-Supervised Pre-training (MAE)...")
+        pretrain_model = train_pretrain(train_data, config['pretrain'])
+
     # Step 5: Create ensemble
     if args.model == 'all':
         logger.info("\n[5/5] Creating Ensemble...")
@@ -1024,7 +2154,7 @@ def validate_setup():
 
     # Check directories
     logger.info("\nDirectories:")
-    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'ensemble']:
+    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'regime', 'decision_transformer', 'meta_learner', 'pretrained', 'ensemble']:
         path = MODEL_SAVE_PATH / name
         exists = path.exists()
         logger.info(f"  {name}: {'✓' if exists else '✗'} {path}")
@@ -1061,6 +2191,36 @@ def validate_setup():
     except Exception as e:
         logger.info(f"  EnsembleMetaLearner: ✗ ({e})")
 
+    try:
+        from models.temporal.mamba_financial import FinancialMamba
+        logger.info("  FinancialMamba: ✓")
+    except Exception as e:
+        logger.info(f"  FinancialMamba: ✗ ({e})")
+
+    try:
+        from models.regime.hirevae import HireVAE
+        logger.info("  HireVAE: ✓")
+    except Exception as e:
+        logger.info(f"  HireVAE: ✗ ({e})")
+
+    try:
+        from models.reinforcement.decision_transformer import DecisionTransformer
+        logger.info("  DecisionTransformer: ✓")
+    except Exception as e:
+        logger.info(f"  DecisionTransformer: ✗ ({e})")
+
+    try:
+        from models.ensemble_attention import AttentionMetaLearner
+        logger.info("  AttentionMetaLearner: ✓")
+    except Exception as e:
+        logger.info(f"  AttentionMetaLearner: ✗ ({e})")
+
+    try:
+        from models.pretraining.masked_autoencoder import MaskedAutoencoder
+        logger.info("  MaskedAutoencoder: ✓")
+    except Exception as e:
+        logger.info(f"  MaskedAutoencoder: ✗ ({e})")
+
     # Generate small test data
     logger.info("\nTest Data Generation:")
     try:
@@ -1093,7 +2253,7 @@ Examples:
 
     parser.add_argument(
         '--model', type=str, default='all',
-        choices=['all', 'hmm', 'lstm', 'transformer', 'ppo', 'ensemble'],
+        choices=['all', 'hmm', 'hirevae', 'lstm', 'transformer', 'ppo', 'mamba', 'dt', 'meta', 'pretrain', 'ensemble'],
         help='Which model to train (default: all)'
     )
     parser.add_argument(
@@ -1123,6 +2283,11 @@ Examples:
     if args.epochs:
         TRAINING_CONFIG['lstm']['epochs'] = args.epochs
         TRAINING_CONFIG['transformer']['epochs'] = args.epochs
+        TRAINING_CONFIG['mamba']['epochs'] = args.epochs
+        TRAINING_CONFIG['hirevae']['epochs'] = args.epochs
+        TRAINING_CONFIG['dt']['epochs'] = args.epochs
+        TRAINING_CONFIG['meta']['epochs'] = args.epochs
+        TRAINING_CONFIG['pretrain']['epochs'] = args.epochs
 
     if args.dry_run:
         validate_setup()

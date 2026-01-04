@@ -5,6 +5,7 @@ Data Module - Data fetching, processing, and feature engineering.
 from .mt5_fetcher import MT5DataFetcher, TIMEFRAMES
 from .paper_fetcher import PaperDataFetcher
 from .feature_engineer import FeatureEngineer
+from .enhanced_feature_engineer import EnhancedFeatureEngineer
 
 # External data sources are optional (require aiohttp, etc.)
 # They are imported but may be None if dependencies are missing
@@ -25,6 +26,7 @@ __all__ = [
     'PaperDataFetcher',
     'TIMEFRAMES',
     'FeatureEngineer',
+    'EnhancedFeatureEngineer',
     'CoinglassClient',
     'FundingRate',
     'OpenInterest',
