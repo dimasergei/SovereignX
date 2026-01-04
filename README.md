@@ -2,7 +2,7 @@
 
 ## System Blueprint
 
-**Version:** 5.0
+**Version:** 5.1
 **Author:** Sovereign Trading Systems
 **Last Updated:** January 2026
 
@@ -14,14 +14,16 @@ A production-grade autonomous trading system for managing multiple prop firm acc
 
 1. [System Overview](#system-overview)
 2. [Architecture](#architecture)
-3. [Prop Firm Compliance](#prop-firm-compliance)
-4. [Trading Strategy](#trading-strategy)
-5. [Paper Trading](#paper-trading)
-6. [Live Deployment](#live-deployment)
-7. [Module Reference](#module-reference)
-8. [Configuration](#configuration)
-9. [Telegram Integration](#telegram-integration)
-10. [Troubleshooting](#troubleshooting)
+3. [ML Pipeline](#ml-pipeline)
+4. [Market Hours & Signal Management](#market-hours--signal-management)
+5. [Prop Firm Compliance](#prop-firm-compliance)
+6. [Trading Strategy](#trading-strategy)
+7. [Paper Trading](#paper-trading)
+8. [Live Deployment](#live-deployment)
+9. [Module Reference](#module-reference)
+10. [Configuration](#configuration)
+11. [Telegram Integration](#telegram-integration)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -29,18 +31,18 @@ A production-grade autonomous trading system for managing multiple prop firm acc
 
 ### What It Does
 
-Sovereign V5 autonomously trades a portfolio of 6 elite symbols across multiple prop firm accounts, plus cryptocurrency for 24/7 coverage:
+Sovereign V5 autonomously trades a portfolio of elite symbols across multiple prop firm accounts, including cryptocurrency for 24/7 coverage:
 
-| Symbol | Type | Why Selected |
-|--------|------|--------------|
-| XAUUSD | Gold | High volatility, strong trends |
-| XAGUSD | Silver | Correlated hedge, mean-reversion |
-| NAS100 | Index | Tech momentum, clean technicals |
-| UK100 | Index | European session coverage |
-| SPX500 | Index | US session, high liquidity |
-| EURUSD | Forex | Most liquid pair, tight spreads |
-| BTCUSD | Crypto | 24/7 trading, The5ers only |
-| ETHUSD | Crypto | 24/7 trading, The5ers only |
+| Symbol | Type | Why Selected | Trading Hours |
+|--------|------|--------------|---------------|
+| XAUUSD | Gold | High volatility, strong trends | Sun 5pm - Fri 5pm ET |
+| XAGUSD | Silver | Correlated hedge, mean-reversion | Sun 5pm - Fri 5pm ET |
+| NAS100 | Index | Tech momentum, clean technicals | 9:30am - 4pm ET |
+| UK100 | Index | European session coverage | 3am - 11:30am ET |
+| SPX500 | Index | US session, high liquidity | 9:30am - 4pm ET |
+| EURUSD | Forex | Most liquid pair, tight spreads | Sun 5pm - Fri 5pm ET |
+| BTCUSD | Crypto | 24/7 trading, weekend coverage | **Always Open** |
+| ETHUSD | Crypto | 24/7 trading, weekend coverage | **Always Open** |
 
 ### Account Structure
 
@@ -55,7 +57,7 @@ Sovereign V5 autonomously trades a portfolio of 6 elite symbols across multiple 
 
 ### Projected Performance
 
-Based on backtesting the Elite 6 portfolio:
+Based on backtesting the Elite portfolio:
 - **Annual Return:** +67.37%
 - **Sharpe Ratio:** 2.14
 - **Max Drawdown:** 4.8%
@@ -80,11 +82,15 @@ sovereign-v5/
 │
 ├── core/                      # Core trading infrastructure
 │   ├── mt5_connector.py      # MT5 connection management
-│   ├── execution.py          # Smart order execution (MARKET/TWAP/ICEBERG)
+│   ├── execution.py          # Smart order execution
 │   ├── paper_executor.py     # Paper trading simulation
 │   ├── position_sizer.py     # Kelly-based position sizing
+│   ├── market_hours.py       # Market hours detection (NEW)
 │   ├── news_calendar.py      # Economic event tracking
 │   ├── risk_engine.py        # Risk validation engine
+│   ├── continuous_learner.py # Background ML updates (NEW)
+│   ├── experience_buffer.py  # Trade experience storage (NEW)
+│   ├── model_safeguards.py   # ML model validation (NEW)
 │   ├── compliance/
 │   │   ├── gft_compliance.py     # GFT rule enforcement
 │   │   └── the5ers_compliance.py # The5ers rule enforcement
@@ -96,15 +102,13 @@ sovereign-v5/
 │
 ├── data/                      # Data management
 │   ├── mt5_fetcher.py        # Real-time MT5 data
-│   ├── paper_fetcher.py      # Paper trading data (API + synthetic)
+│   ├── paper_fetcher.py      # Paper trading data
 │   ├── feature_engineer.py   # Technical indicator calculation
 │   └── external/             # External data sources
-│       ├── economic_calendar.py
-│       ├── sentiment.py
-│       └── coinglass.py
 │
 ├── signals/                   # Signal generation
 │   ├── generator.py          # Main signal generator
+│   ├── ml_signal_adapter.py  # ML model ensemble (NEW)
 │   ├── trend_filter.py       # Trend direction filter
 │   ├── quality.py            # Signal quality scoring
 │   ├── confluence/
@@ -114,69 +118,41 @@ sovereign-v5/
 │       ├── vpin.py
 │       └── trade_imbalance.py
 │
-├── crypto/                    # Cryptocurrency trading (The5ers 24/7)
-│   ├── __init__.py           # Module exports
-│   ├── crypto_strategy.py    # Main crypto strategy engine
-│   ├── regime_detector.py    # Market regime classification
-│   ├── liquidity_hunter.py   # Stop hunt detection
-│   └── crypto_position_sizer.py  # Volatility-adjusted sizing
-│
 ├── models/                    # ML models
 │   ├── base.py               # Base model interface
 │   ├── ensemble.py           # Model ensemble/voting
-│   ├── momentum/
-│   │   └── trend_following.py
 │   ├── regime/
 │   │   ├── hmm.py            # Hidden Markov Model
 │   │   └── volatility_regime.py
 │   ├── temporal/
-│   │   ├── lstm_attention.py
-│   │   ├── transformer.py
-│   │   └── tcn.py
+│   │   ├── lstm_attention.py # LSTM with attention
+│   │   ├── transformer.py    # Temporal transformer
+│   │   └── tcn.py            # Temporal CNN
 │   └── reinforcement/
-│       ├── ppo_trader.py
-│       └── actor_critic.py
-│
-├── portfolio/                 # Portfolio management
-│   ├── construction/
-│   │   ├── black_litterman.py
-│   │   └── hierarchical_risk.py
-│   └── optimization/
-│       ├── solver.py
-│       └── constraints.py
-│
-├── backtesting/               # Backtesting engine
-│   ├── engine/
-│   │   └── vectorized.py     # Fast vectorized backtester
-│   ├── analysis/
-│   │   ├── metrics.py        # Performance metrics
-│   │   ├── drawdown_analysis.py
-│   │   └── regime_analysis.py
-│   ├── validation/
-│   │   └── walk_forward.py   # Walk-forward optimization
-│   └── reporting/
-│       └── tearsheet.py      # Performance reports
-│
-├── monitoring/                # System monitoring
-│   ├── telegram_bot.py       # Telegram notifications
-│   ├── health/
-│   │   ├── heartbeat.py      # Connection monitoring
-│   │   ├── watchdog.py       # Process monitoring
-│   │   └── diagnostics.py    # System diagnostics
-│   └── metrics/
-│       └── prometheus.py     # Metrics export
+│       ├── ppo_trader.py     # PPO agent
+│       ├── actor_critic.py   # Actor-Critic networks
+│       └── live_ppo.py       # Live PPO updates
 │
 ├── scripts/                   # Utility scripts
-│   ├── start_paper_trading.py    # Paper trading runner
-│   └── view_status.py            # Quick status viewer
+│   ├── train_models.py       # ML training pipeline (NEW)
+│   ├── validate_bot.py       # Integration testing (NEW)
+│   ├── start_paper_trading.py
+│   ├── view_status.py
+│   └── run_backtest.py
 │
 ├── storage/                   # Persistent storage
 │   ├── state/                # Account state files (JSON)
 │   ├── models/               # Saved ML models
+│   │   ├── hmm/              # HMM regime models
+│   │   ├── lstm/             # LSTM attention models
+│   │   ├── transformer/      # Transformer models
+│   │   ├── ppo/              # PPO RL models
+│   │   └── ensemble/         # Ensemble config
 │   └── logs/                 # Log files
 │
-├── logs/                      # Daily reports
-│   └── daily_report_*.json
+├── monitoring/                # System monitoring
+│   ├── telegram_bot.py       # Telegram notifications
+│   └── health/               # Health checks
 │
 ├── tests/                     # Test suite
 │   ├── unit/
@@ -187,10 +163,151 @@ sovereign-v5/
 └── README.md                  # This file
 ```
 
-**Codebase Stats:**
-- 112 Python files
-- ~36,000 lines of code
-- Full test coverage for critical paths
+---
+
+## ML Pipeline
+
+### Overview
+
+Sovereign V5 uses a 4-model ML ensemble for signal generation:
+
+| Model | Type | Purpose | Output |
+|-------|------|---------|--------|
+| **HMM** | Regime Detection | Market state classification | Regime (bull/bear/sideways) |
+| **LSTM** | Temporal | Sequence-based prediction | Direction + Confidence |
+| **Transformer** | Temporal | Attention-based forecasting | Direction + Confidence |
+| **PPO** | Reinforcement | Action-value optimization | Buy/Sell/Hold |
+
+### Training Models
+
+```bash
+# Train all models (recommended first time)
+python scripts/train_models.py --all
+
+# Train specific model
+python scripts/train_models.py --model hmm
+python scripts/train_models.py --model lstm
+python scripts/train_models.py --model transformer
+python scripts/train_models.py --model ppo
+
+# Custom training parameters
+python scripts/train_models.py --all --symbols XAUUSD,EURUSD --years 3
+
+# Dry run (validate setup without training)
+python scripts/train_models.py --dry-run
+```
+
+### Model Storage
+
+Trained models are saved to `storage/models/`:
+
+```
+storage/models/
+├── hmm/
+│   └── hmm_regime.joblib        # HMM regime detector
+├── lstm/
+│   └── lstm_attention.joblib    # LSTM with attention
+├── transformer/
+│   └── transformer.joblib       # Temporal transformer
+├── ppo/
+│   └── ppo_trader.zip           # PPO agent (stable-baselines3)
+└── ensemble/
+    └── ensemble_config.joblib   # Ensemble weights
+```
+
+### ML Signal Adapter
+
+The `signals/ml_signal_adapter.py` bridges ML predictions to trading signals:
+
+```python
+# Operating modes
+adapter = MLSignalAdapter(mode='filter')    # ML filters rule-based signals
+adapter = MLSignalAdapter(mode='confirm')   # Require ML + rules agreement
+adapter = MLSignalAdapter(mode='replace')   # Full ML-driven signals
+
+# Check model status
+status = adapter.get_model_status()
+# {'models_loaded': True, 'hmm_loaded': True, 'lstm_loaded': True,
+#  'transformer_loaded': True, 'ppo_loaded': True}
+```
+
+### Ensemble Voting
+
+Predictions are combined using confidence-weighted voting:
+
+```
+Combined Direction = Sum(direction_i * confidence_i) / Sum(confidence_i)
+
+PPO Action Mapping:
+- 0 (HOLD) -> direction=0.0, confidence=0.3
+- 1 (BUY)  -> direction=1.0, confidence=0.7
+- 2 (SELL) -> direction=-1.0, confidence=0.7
+```
+
+### Continuous Learning
+
+The system can continuously improve models from live trading:
+
+```python
+# core/continuous_learner.py
+learner = ContinuousLearner(
+    experience_buffer=buffer,
+    min_experiences_for_update=100,  # Min trades before update
+    update_interval_hours=4.0,       # Time-based updates
+    min_improvement_threshold=0.01   # Required improvement
+)
+
+# Runs in background thread
+learner.start()
+```
+
+---
+
+## Market Hours & Signal Management
+
+### Market Hours Detection
+
+The system automatically detects market hours via `core/market_hours.py`:
+
+```python
+from core.market_hours import is_market_open
+
+# Forex: Sunday 5pm ET to Friday 5pm ET
+is_market_open('XAUUSD')  # True during forex hours
+
+# Indices: Exchange-specific hours
+is_market_open('NAS100')  # True 9:30am-4pm ET weekdays
+
+# Crypto: Always open (24/7)
+is_market_open('BTCUSD')  # Always True
+is_market_open('ETHUSD')  # Always True
+```
+
+**Market Hours by Asset:**
+
+| Asset Type | Open | Close | Notes |
+|------------|------|-------|-------|
+| Forex (XAUUSD, EURUSD) | Sunday 5pm ET | Friday 5pm ET | Continuous |
+| US Indices (NAS100, SPX500) | 9:30am ET | 4:00pm ET | Weekdays |
+| UK Index (UK100) | 3:00am ET | 11:30am ET | London hours |
+| Crypto (BTCUSD, ETHUSD) | 24/7 | 24/7 | Never closes |
+
+### Signal Deduplication
+
+Prevents duplicate Telegram alerts within 1 hour:
+
+```python
+# In gft_bot.py / the5ers_bot.py
+self._last_signals = {}  # {symbol: (direction, timestamp)}
+
+# Before alerting:
+if symbol in self._last_signals:
+    last_dir, last_time = self._last_signals[symbol]
+    if last_dir == signal.direction and (now - last_time) < timedelta(hours=1):
+        continue  # Skip duplicate alert
+```
+
+This prevents notification spam when the same signal repeats.
 
 ---
 
@@ -207,9 +324,8 @@ sovereign-v5/
 | **Risk Per Trade** | 2% per instrument | 1.5% | Block trade |
 | **Consistency** | No day >15% of profits | - | Blocks payout only |
 | **Inactivity** | 30 days | 25 days | Account closure |
-| **Leverage** | 1:30 all assets | - | - |
 
-**CRITICAL:** The 2% floating loss rule causes INSTANT account termination. The system monitors this every tick.
+**CRITICAL:** The 2% floating loss rule causes INSTANT account termination.
 
 ### The5ers High Stakes Rules
 
@@ -224,36 +340,38 @@ sovereign-v5/
 
 ```
 Trade Signal
-    │
-    ▼
-┌─────────────────────────┐
-│ Pre-Trade Compliance    │
-│ ├─ Check daily DD       │
-│ ├─ Check total DD       │
-│ ├─ Check position limit │
-│ ├─ Check risk per trade │
-│ └─ Check news blackout  │
-└─────────────────────────┘
-    │ PASS
-    ▼
-┌─────────────────────────┐
-│ Position Open           │
-└─────────────────────────┘
-    │
-    ▼
-┌─────────────────────────┐
-│ Real-Time Monitoring    │
-│ ├─ Floating loss check  │ ← Every tick (GFT critical!)
-│ ├─ Daily DD tracking    │
-│ └─ Guardian triggers    │
-└─────────────────────────┘
-    │
-    ▼
-┌─────────────────────────┐
-│ Position Close          │
-│ ├─ Check 2-min duration │
-│ └─ Update P&L tracking  │
-└─────────────────────────┘
+    |
+    v
++-------------------------+
+| Pre-Trade Compliance    |
+| - Check daily DD        |
+| - Check total DD        |
+| - Check position limit  |
+| - Check risk per trade  |
+| - Check news blackout   |
+| - Check market hours    | <- NEW
++-------------------------+
+    | PASS
+    v
++-------------------------+
+| Position Open           |
++-------------------------+
+    |
+    v
++-------------------------+
+| Real-Time Monitoring    |
+| - Floating loss check   | <- Every tick (GFT critical!)
+| - Daily DD tracking     |
+| - Guardian triggers     |
++-------------------------+
+    |
+    v
++-------------------------+
+| Position Close          |
+| - Check 2-min duration  |
+| - Update P&L tracking   |
+| - Signal deduplication  | <- NEW
++-------------------------+
 ```
 
 ---
@@ -267,23 +385,26 @@ The system uses a multi-model ensemble approach:
 1. **Trend Following** - Momentum-based entries on confirmed trends
 2. **Mean Reversion** - Counter-trend entries at statistical extremes
 3. **Regime Detection** - HMM-based market state classification
-4. **Order Flow Analysis** - VPIN and trade imbalance signals
+4. **Reinforcement Learning** - PPO-optimized action selection
+5. **Order Flow Analysis** - VPIN and trade imbalance signals
 
 ### Entry Conditions
 
-```python
+```
 Signal Generated When:
 1. Confidence >= 0.60 (60%)
 2. Trend filter aligned OR mean-reversion extreme
-3. No existing position in symbol
-4. Within position limit (max 3)
-5. Passes all compliance checks
-6. Not in signal cooldown (5 min per symbol)
+3. ML ensemble agrees (filter/confirm mode)
+4. Market is OPEN for symbol
+5. No existing position in symbol
+6. Within position limit (max 3)
+7. Passes all compliance checks
+8. Not a duplicate signal (1-hour cooldown)
 ```
 
 ### Stop Loss & Take Profit
 
-All stops/targets are ATR-based (no fixed pips):
+All stops/targets are ATR-based:
 
 | Parameter | Value | Rationale |
 |-----------|-------|-----------|
@@ -297,49 +418,14 @@ All stops/targets are ATR-based (no fixed pips):
 Uses modified Kelly Criterion:
 
 ```
-Base Kelly = (Win Rate × Avg Win / Avg Loss - Loss Rate) / (Avg Win / Avg Loss)
-Actual Size = Base Kelly × 0.25 × Risk Scalar
+Base Kelly = (Win Rate * Avg Win / Avg Loss - Loss Rate) / (Avg Win / Avg Loss)
+Actual Size = Base Kelly * 0.25 * Risk Scalar
 
 Risk Scalar:
-- DD < 50% of guardian → 1.0 (full risk)
-- DD 50-100% of guardian → Linear reduction to 0.25
-- DD >= guardian → 0.0 (no new trades)
+- DD < 50% of guardian -> 1.0 (full risk)
+- DD 50-100% of guardian -> Linear reduction to 0.25
+- DD >= guardian -> 0.0 (no new trades)
 ```
-
----
-
-## Cryptocurrency Trading
-
-### Overview
-
-The5ers account trades BTCUSD and ETHUSD 24/7 using a specialized crypto strategy engine with:
-
-- **Regime Detection** - Identifies trending vs ranging markets
-- **Liquidity Hunt Detection** - Spots stop hunts for reversal entries
-- **Multi-Timeframe Alignment** - 4H + 1H trend confirmation
-- **Volatility-Adjusted Sizing** - Reduces size in high volatility
-
-### Crypto Parameters
-
-| Parameter | Value | Rationale |
-|-----------|-------|-----------|
-| Timeframe | 1H | Less noise than M15 |
-| Max Risk | 0.5% | Half of forex (more volatile) |
-| Min R:R | 2:1 | Larger targets for volatility |
-| Max Positions | 2 | Limit crypto exposure |
-| Regime Filter | Yes | Skip RANGING_VOLATILE |
-
-### Symbol Suffix Handling
-
-**Important:** Symbol suffixes differ between paper and live trading:
-
-| Mode | MT5 Instance | Crypto Symbols | Forex/Indices |
-|------|--------------|----------------|---------------|
-| Paper Trading | GFT Account 1 | BTCUSD.x, ETHUSD.x | XAUUSD.x, etc. |
-| Live (The5ers) | The5ers MT5 | BTCUSD, ETHUSD | XAUUSD, etc. |
-| Live (GFT) | GFT MT5 | N/A | XAUUSD.x, etc. |
-
-Paper trading uses GFT's MT5 for data, which requires the `.x` suffix for all symbols including crypto. Live trading on The5ers uses their own MT5 instance without the suffix.
 
 ---
 
@@ -350,38 +436,43 @@ Paper trading uses GFT's MT5 for data, which requires the `.x` suffix for all sy
 ```cmd
 # 1. Ensure MT5 is running and logged in
 
-# 2. Delete old state (fresh start)
+# 2. Train ML models (first time only)
+python scripts/train_models.py --all
+
+# 3. Delete old state (fresh start)
 del storage\state\*.json
 
-# 3. Start paper trading
+# 4. Validate setup
+python scripts/validate_bot.py
+
+# 5. Start paper trading
 python scripts/start_paper_trading.py
 ```
 
 ### What Paper Trading Does
 
 - Connects to MT5 for **real market data**
+- Loads 4 ML models (HMM, LSTM, Transformer, PPO)
+- Detects market hours per symbol
 - Simulates trades locally (no real orders)
+- Deduplicates signals (1-hour cooldown)
 - Tracks P&L in `storage/state/*.json`
 - Sends Telegram notifications
-- Saves daily reports to `logs/`
 
-### Paper Trading Configuration
+### Validation Script
 
-Edit `scripts/start_paper_trading.py`:
+Run integration tests before paper trading:
 
-```python
-# MT5 Connection (for data only)
-USE_MT5_DATA = True
-MT5_LOGIN = 314329147
-MT5_PASSWORD = "your_password"
-MT5_SERVER = "GoatFunded-Server"
-
-# Risk Parameters
-STOP_LOSS_ATR_MULT = 2.5      # Wider stops
-TAKE_PROFIT_ATR_MULT = 5.0    # 2:1 R:R
-MIN_SIGNAL_CONFIDENCE = 0.60  # Quality filter
-SIGNAL_COOLDOWN_SECONDS = 300 # 5 min cooldown
+```bash
+python scripts/validate_bot.py
 ```
+
+This validates:
+- All imports work
+- Dataclasses are properly defined
+- ML models can load
+- Signal generation works
+- Bot instantiation succeeds
 
 ### Monitoring Paper Trading
 
@@ -391,21 +482,13 @@ SIGNAL_COOLDOWN_SECONDS = 300 # 5 min cooldown
 - `/trades` - Recent trade history
 - `/help` - All commands
 
-**Log Files:**
-- Console output (real-time)
-- `logs/daily_report_YYYYMMDD.json`
-
-### Validation Criteria
-
-Before going live, ensure:
-
+**Log Output:**
 ```
-□ Win rate > 40%
-□ Profit factor > 1.2
-□ Max drawdown < guardian limits
-□ No 2-minute duration violations
-□ Signals are consistent (not flip-flopping)
-□ Run for minimum 2-3 weeks
+ML models loaded: 4 available
+[BTCUSD.x] Market open (crypto 24/7)
+[NAS100.x] Market closed, skipping
+PAPER SIGNAL: LONG BTCUSD.x (conf: 0.72, regime: bull_quiet)
+[BTCUSD.x] Duplicate signal within 1 hour, skipping alert
 ```
 
 ---
@@ -415,12 +498,13 @@ Before going live, ensure:
 ### Pre-Deployment Checklist
 
 ```
-□ Paper trading profitable for 2+ weeks
-□ All compliance rules verified
-□ MT5 credentials tested
-□ Telegram notifications working
-□ VPS has auto-restart configured
-□ Backup of config files saved
+[ ] ML models trained (scripts/train_models.py --all)
+[ ] Validation passes (scripts/validate_bot.py)
+[ ] Paper trading profitable for 2+ weeks
+[ ] All compliance rules verified
+[ ] MT5 credentials tested
+[ ] Telegram notifications working
+[ ] VPS has auto-restart configured
 ```
 
 ### Starting Live Trading
@@ -430,33 +514,33 @@ Before going live, ensure:
 python bots/gft_bot.py --config config/gft_account_1.py
 ```
 
-**All Accounts (parallel):**
-```cmd
-python run_all_accounts.py
-```
-
 **With Paper Mode First:**
 ```cmd
 python bots/gft_bot.py --config config/gft_account_1.py --paper
 ```
 
-### Scaling Strategy
-
-```
-Week 1: 1 GFT account live, others paper
-Week 2: Add 2nd GFT if profitable
-Week 3: Add 3rd GFT + The5ers
+**All Accounts (parallel):**
+```cmd
+python run_all_accounts.py
 ```
 
-### Windows Task Scheduler (Auto-Restart)
+### Dependencies
 
-1. Open Task Scheduler
-2. Create Basic Task → "Sovereign V5"
-3. Trigger: At startup
-4. Action: Start a program
-5. Program: `python.exe`
-6. Arguments: `C:\Users\Administrator\sovereign-v5\run_all_accounts.py`
-7. Start in: `C:\Users\Administrator\sovereign-v5`
+Install all required packages:
+
+```bash
+pip install -r requirements.txt
+
+# Core dependencies
+pip install MetaTrader5        # MT5 connection (Windows only)
+pip install numpy pandas       # Data processing
+pip install scikit-learn       # ML utilities
+pip install hmmlearn           # HMM regime detection
+pip install torch              # PyTorch (LSTM, Transformer)
+pip install stable-baselines3  # PPO reinforcement learning
+pip install python-telegram-bot  # Telegram notifications
+pip install pytz               # Timezone handling
+```
 
 ---
 
@@ -467,27 +551,21 @@ Week 3: Add 3rd GFT + The5ers
 | Module | Purpose |
 |--------|---------|
 | `core/mt5_connector.py` | Thread-safe MT5 connection with auto-reconnect |
-| `core/execution.py` | Smart order execution (MARKET/TWAP/ICEBERG/ADAPTIVE) |
+| `core/execution.py` | Smart order execution (MARKET/TWAP/ICEBERG) |
 | `core/paper_executor.py` | Paper trading simulation engine |
 | `core/position_sizer.py` | Kelly criterion position sizing |
+| `core/market_hours.py` | **NEW** Market hours detection |
+| `core/continuous_learner.py` | **NEW** Background ML updates |
+| `core/experience_buffer.py` | **NEW** Trade experience storage |
 | `core/news_calendar.py` | Economic event calendar |
 | `core/risk_engine.py` | Pre-trade risk validation |
-| `core/compliance/gft_compliance.py` | GFT rule enforcement |
-| `core/compliance/the5ers_compliance.py` | The5ers rule enforcement |
-
-### Data Modules
-
-| Module | Purpose |
-|--------|---------|
-| `data/mt5_fetcher.py` | Real-time OHLCV from MT5 |
-| `data/paper_fetcher.py` | Multi-source data for paper trading |
-| `data/feature_engineer.py` | 50+ technical indicators |
 
 ### Signal Modules
 
 | Module | Purpose |
 |--------|---------|
 | `signals/generator.py` | Main signal generation logic |
+| `signals/ml_signal_adapter.py` | **NEW** 4-model ML ensemble |
 | `signals/trend_filter.py` | Trend direction classification |
 | `signals/quality.py` | Signal quality scoring |
 
@@ -496,17 +574,16 @@ Week 3: Add 3rd GFT + The5ers
 | Module | Purpose |
 |--------|---------|
 | `models/ensemble.py` | Model voting/ensemble |
-| `models/regime/hmm.py` | Market regime detection |
-| `models/momentum/trend_following.py` | Trend signals |
-| `models/temporal/transformer.py` | Deep learning forecasts |
+| `models/regime/hmm.py` | HMM market regime detection |
+| `models/temporal/lstm_attention.py` | LSTM with attention |
+| `models/temporal/transformer.py` | Temporal transformer |
+| `models/reinforcement/ppo_trader.py` | PPO trading agent |
 
 ---
 
 ## Configuration
 
 ### Account Config Files
-
-Each account has a config file in `config/`:
 
 ```python
 # config/gft_account_1.py
@@ -520,55 +597,43 @@ MT5_PATH = r"C:\Program Files\MetaTrader 5\terminal64.exe"
 # Account Settings
 ACCOUNT_NAME = "GFT_10K_1"
 ACCOUNT_SIZE = 10000
-INITIAL_BALANCE = 10000
-ACCOUNT_TYPE = "GFT"
 
 # Telegram
 TELEGRAM_TOKEN = "your_bot_token"
 TELEGRAM_CHAT_IDS = [your_chat_id]
 
-# Symbols (with broker suffix)
-SYMBOLS = ["XAUUSD.x", "XAGUSD.x", "NAS100.x", "UK100.x", "SPX500.x", "EURUSD.x"]
+# Symbols (with broker suffix) - Now includes crypto!
+SYMBOLS = ["XAUUSD.x", "XAGUSD.x", "NAS100.x", "UK100.x",
+           "SPX500.x", "EURUSD.x", "BTCUSD.x", "ETHUSD.x"]
 
 # Compliance Limits
 MAX_DAILY_DD_PCT = 3.0
 MAX_TOTAL_DD_PCT = 6.0
 MAX_FLOATING_LOSS_PCT = 2.0
-MIN_TRADE_DURATION_SECONDS = 120
-
-# Guardian Limits (stop before breach)
-GUARDIAN_DAILY_DD_PCT = 2.5
-GUARDIAN_TOTAL_DD_PCT = 5.0
-GUARDIAN_FLOATING_PCT = 1.8
 ```
 
 ---
 
 ## Telegram Integration
 
-### Setup
-
-1. Create bot via @BotFather
-2. Get token and chat ID
-3. Add to config files
-
-### Available Commands
-
-| Command | Description |
-|---------|-------------|
-| `/status` | Account summary (balance, equity, DD) |
-| `/positions` | Open positions list |
-| `/trades` | Recent trade history |
-| `/help` | Command list |
-| `/ping` | Check bot is alive |
-
 ### Notification Types
 
 - **Trade Opened** - Entry price, size, SL/TP
 - **Trade Closed** - P&L, close reason
-- **Status Update** - Every 30 minutes
+- **Signal Generated** - Direction, confidence, regime
+- **Duplicate Skipped** - Same signal within 1 hour
+- **Market Closed** - Symbol not trading
 - **Compliance Warning** - Guardian triggers
-- **Startup/Shutdown** - System status
+
+### HTML Formatting
+
+Telegram messages use HTML formatting (not Markdown) for reliability:
+
+```python
+# Uses parse_mode="HTML"
+f"<b>SIGNAL</b>: {action} {symbol}\n"
+f"Confidence: {confidence:.2f}"
+```
 
 ---
 
@@ -576,30 +641,51 @@ GUARDIAN_FLOATING_PCT = 1.8
 
 ### Common Issues
 
-**"MT5 not available"**
-```cmd
-pip install MetaTrader5
-# Ensure MT5 terminal is running
+**"ML models loaded: 0 available"**
+```bash
+# Train models first
+python scripts/train_models.py --all
 ```
 
-**"Using synthetic data for..."**
-- Symbol not available on connected broker
-- Check symbol names (may need `.x` suffix)
-- Market may be closed
+**"stable-baselines3 not installed, skipping PPO"**
+```bash
+pip install stable-baselines3
+```
 
-**"Daily DD guardian triggered"**
-- Account hit 2.5% daily loss (guardian limit, actual is 3%)
-- Trading paused until next day (5 PM EST reset)
-- Reset: `del storage\state\*.json`
+**"Market closed, skipping"**
+- Normal behavior outside trading hours
+- Crypto symbols (BTCUSD, ETHUSD) trade 24/7
 
-**"Floating loss breach"**
-- Position approaching -2% limit
-- Guardian auto-closes at 1.8%
-- This is working as intended!
+**"Duplicate signal within 1 hour, skipping alert"**
+- Normal deduplication behavior
+- Same direction signal already sent recently
 
-**Unicode errors on Windows**
-- Already fixed (uses ASCII dashes)
-- If persists: `set PYTHONIOENCODING=utf-8`
+**"HMM prediction failed"**
+- Check if hmmlearn is installed: `pip install hmmlearn`
+- Verify model exists: `storage/models/hmm/hmm_regime.joblib`
+
+### Validation
+
+Run the integration test:
+
+```bash
+python scripts/validate_bot.py
+```
+
+Expected output:
+```
+============================================================
+SOVEREIGN V5 INTEGRATION TEST
+============================================================
+[PASS] Module imports (47/47 passed)
+[PASS] Dataclass validation
+[PASS] Component initialization
+[PASS] Signal flow test
+[PASS] Bot instantiation
+============================================================
+ALL TESTS PASSED - System ready for paper trading
+============================================================
+```
 
 ### Log Locations
 
@@ -608,16 +694,7 @@ pip install MetaTrader5
 | Paper trading | Console + `logs/daily_report_*.json` |
 | Live trading | `logs/gft_bot_*.log` |
 | State files | `storage/state/*.json` |
-
-### Reset Accounts
-
-```cmd
-# Delete all state (fresh start)
-del storage\state\*.json
-
-# Delete specific account
-del storage\state\GFT_1_*.json
-```
+| ML models | `storage/models/` |
 
 ---
 
@@ -631,11 +708,12 @@ del storage\state\GFT_1_*.json
 
 ---
 
-## Support
+## Version History
 
-- Check logs first: `logs/` and console output
-- Run with `--debug` for verbose output
-- Review state files: `storage/state/*.json`
+| Version | Date | Changes |
+|---------|------|---------|
+| 5.1 | Jan 2026 | Added PPO to ML ensemble, market hours detection, signal deduplication |
+| 5.0 | Dec 2025 | Initial release with HMM, LSTM, Transformer |
 
 ---
 
