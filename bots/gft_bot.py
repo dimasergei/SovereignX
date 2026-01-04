@@ -276,7 +276,7 @@ class GFTBot(BaseTradingBot):
                 return
 
             # Generate signal (now includes trend filtering via SignalGenerator)
-            signal = self.signal_generator.generate_signal(symbol, df)
+            signal = self.signal_generator.generate_signal(df, symbol)
 
             # Log trend filter action
             if signal.filter_reason == "counter_trend_blocked":
