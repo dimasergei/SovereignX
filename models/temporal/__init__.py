@@ -48,6 +48,16 @@ except (ImportError, NameError) as e:
     NBEATSModel = None
     _AVAILABLE_MODELS['nbeats'] = False
 
+# Try importing Mamba model (requires torch + einops)
+try:
+    from .mamba_financial import FinancialMamba, MambaModelAdapter, TORCH_AVAILABLE, EINOPS_AVAILABLE
+    _AVAILABLE_MODELS['mamba'] = TORCH_AVAILABLE and EINOPS_AVAILABLE
+except (ImportError, NameError) as e:
+    logger.debug(f"Mamba model not available: {e}")
+    FinancialMamba = None
+    MambaModelAdapter = None
+    _AVAILABLE_MODELS['mamba'] = False
+
 
 def is_available(model_name: str) -> bool:
     """Check if a model is available."""
@@ -59,6 +69,8 @@ __all__ = [
     'TemporalTransformer',
     'TCNModel',
     'NBEATSModel',
+    'FinancialMamba',
+    'MambaModelAdapter',
     'create_sequences',
     'is_available',
 ]

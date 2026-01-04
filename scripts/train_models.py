@@ -7,11 +7,13 @@ Trains all ML models for signal generation:
 - LSTM with Attention
 - Temporal Transformer
 - PPO Reinforcement Learning
+- Mamba (Selective State Space Model) - cutting-edge O(n) architecture
 - Ensemble Meta-Learner
 
 Usage:
     python scripts/train_models.py --all                    # Train all models
     python scripts/train_models.py --model hmm              # Train single model
+    python scripts/train_models.py --model mamba            # Train Mamba only
     python scripts/train_models.py --symbols XAUUSD,EURUSD  # Specific symbols
     python scripts/train_models.py --years 2 --timeframe H1 # Custom data range
     python scripts/train_models.py --dry-run                # Validate setup only
@@ -86,6 +88,20 @@ TRAINING_CONFIG = {
         'clip_range': 0.2,
     },
 
+    # Mamba Config (cutting-edge SSM - replaces LSTM/Transformer)
+    'mamba': {
+        'sequence_length': 50,
+        'd_model': 128,
+        'd_state': 16,
+        'd_conv': 4,
+        'expand': 2,
+        'num_layers': 4,
+        'epochs': 50,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.01,
+    },
+
     # Ensemble Config
     'ensemble': {
         'min_confidence': 0.5,
@@ -124,6 +140,13 @@ def check_dependencies() -> Dict[str, bool]:
     except ImportError:
         deps['torch'] = False
         logger.warning("PyTorch not installed - PPO training disabled")
+
+    try:
+        from einops import rearrange
+        deps['einops'] = True
+    except ImportError:
+        deps['einops'] = False
+        logger.warning("einops not installed - Mamba training disabled. Install with: pip install einops")
 
     return deps
 
@@ -779,6 +802,194 @@ def train_ppo(data: Dict[str, pd.DataFrame], config: dict) -> Any:
     return model
 
 
+def train_mamba(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train FinancialMamba model (Selective State Space Model).
+
+    This is the cutting-edge architecture from 2024 that replaces
+    both LSTM and Transformer with O(n) linear complexity.
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping Mamba training")
+        return None
+
+    if not AVAILABLE_DEPS.get('einops', False):
+        logger.error("einops not available, skipping Mamba training. Install with: pip install einops")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training FinancialMamba (Selective State Space Model)")
+    logger.info("=" * 60)
+    logger.info("This is the cutting-edge architecture replacing LSTM/Transformer")
+
+    try:
+        import torch
+        import torch.nn as nn
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.temporal.mamba_financial import FinancialMamba
+    except ImportError as e:
+        logger.error(f"Failed to import Mamba dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare sequences
+    seq_len = config.get('sequence_length', 50)
+    X_list, y_list = [], []
+
+    for symbol, df in data.items():
+        if len(df) < seq_len + 1:
+            continue
+
+        # Get feature columns (exclude OHLCV and time)
+        exclude = ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread', 'real_volume']
+        feature_cols = [c for c in df.columns if c not in exclude]
+
+        if not feature_cols:
+            logger.warning(f"No features for {symbol}, skipping")
+            continue
+
+        features = df[feature_cols].values
+        prices = df['close'].values
+
+        # Create sequences
+        for i in range(seq_len, len(df)):
+            X_list.append(features[i-seq_len:i])
+
+            # Target: direction classification (0=sell, 1=hold, 2=buy)
+            future_return = (prices[i] - prices[i-1]) / prices[i-1] if i < len(prices) else 0
+            if future_return > 0.0005:  # >0.05% = buy
+                y_list.append(2)
+            elif future_return < -0.0005:  # <-0.05% = sell
+                y_list.append(0)
+            else:
+                y_list.append(1)  # hold
+
+    if not X_list:
+        logger.error("No sequences created for Mamba training")
+        return None
+
+    X = np.array(X_list)
+    y = np.array(y_list)
+
+    # Handle NaN/Inf
+    X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
+
+    # Train/test split (temporal)
+    split_idx = int(len(X) * 0.8)
+    X_train, X_test = X[:split_idx], X[split_idx:]
+    y_train, y_test = y[:split_idx], y[split_idx:]
+
+    logger.info(f"Training samples: {len(X_train)}, Test samples: {len(X_test)}")
+    logger.info(f"Input size: {X_train.shape[2]} features, Sequence length: {X_train.shape[1]}")
+    logger.info(f"Class distribution - Sell: {(y_train==0).sum()}, Hold: {(y_train==1).sum()}, Buy: {(y_train==2).sum()}")
+
+    # Create model
+    model = FinancialMamba(
+        input_size=X_train.shape[2],
+        d_model=config.get('d_model', 128),
+        d_state=config.get('d_state', 16),
+        d_conv=config.get('d_conv', 4),
+        expand=config.get('expand', 2),
+        num_layers=config.get('num_layers', 4),
+        seq_len=seq_len,
+        num_classes=3,
+        dropout=0.1,
+    ).to(device)
+
+    # Data loaders
+    train_dataset = TensorDataset(
+        torch.FloatTensor(X_train),
+        torch.LongTensor(y_train)
+    )
+    test_dataset = TensorDataset(
+        torch.FloatTensor(X_test),
+        torch.LongTensor(y_test)
+    )
+
+    batch_size = config.get('batch_size', 64)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    # Training setup
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 50)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    criterion = nn.CrossEntropyLoss()
+
+    # Training loop
+    best_val_acc = 0
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        correct = 0
+        total = 0
+
+        for X_batch, y_batch in train_loader:
+            X_batch, y_batch = X_batch.to(device), y_batch.to(device)
+
+            optimizer.zero_grad()
+            logits, _ = model(X_batch)
+            loss = criterion(logits, y_batch)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += loss.item()
+            _, predicted = torch.max(logits, 1)
+            correct += (predicted == y_batch).sum().item()
+            total += y_batch.size(0)
+
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_correct = 0
+        val_total = 0
+        with torch.no_grad():
+            for X_batch, y_batch in test_loader:
+                X_batch, y_batch = X_batch.to(device), y_batch.to(device)
+                logits, _ = model(X_batch)
+                _, predicted = torch.max(logits, 1)
+                val_correct += (predicted == y_batch).sum().item()
+                val_total += y_batch.size(0)
+
+        val_acc = val_correct / val_total if val_total > 0 else 0
+        train_acc = correct / total if total > 0 else 0
+
+        if (epoch + 1) % 10 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={total_loss/len(train_loader):.4f}, "
+                       f"Train Acc={train_acc:.2%}, Val Acc={val_acc:.2%}")
+
+        # Save best model
+        if val_acc > best_val_acc:
+            best_val_acc = val_acc
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'mamba'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'financial_mamba.pt'
+    model.save(str(model_path))
+
+    logger.info(f"Best validation accuracy: {best_val_acc:.2%}")
+    logger.info(f"Saved FinancialMamba to {model_path}")
+
+    return model
+
+
 def create_ensemble(
     hmm_model: Any,
     lstm_model: Any,
@@ -981,6 +1192,11 @@ def run_training_pipeline(args):
         logger.info("\n[4d/5] Training PPO...")
         ppo_model = train_ppo(train_data, config['ppo'])
 
+    mamba_model = None
+    if args.model in ['all', 'mamba']:
+        logger.info("\n[4e/5] Training Mamba (Selective State Space Model)...")
+        mamba_model = train_mamba(train_data, config['mamba'])
+
     # Step 5: Create ensemble
     if args.model == 'all':
         logger.info("\n[5/5] Creating Ensemble...")
@@ -1024,7 +1240,7 @@ def validate_setup():
 
     # Check directories
     logger.info("\nDirectories:")
-    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'ensemble']:
+    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'ensemble']:
         path = MODEL_SAVE_PATH / name
         exists = path.exists()
         logger.info(f"  {name}: {'✓' if exists else '✗'} {path}")
@@ -1061,6 +1277,12 @@ def validate_setup():
     except Exception as e:
         logger.info(f"  EnsembleMetaLearner: ✗ ({e})")
 
+    try:
+        from models.temporal.mamba_financial import FinancialMamba
+        logger.info("  FinancialMamba: ✓")
+    except Exception as e:
+        logger.info(f"  FinancialMamba: ✗ ({e})")
+
     # Generate small test data
     logger.info("\nTest Data Generation:")
     try:
@@ -1093,7 +1315,7 @@ Examples:
 
     parser.add_argument(
         '--model', type=str, default='all',
-        choices=['all', 'hmm', 'lstm', 'transformer', 'ppo', 'ensemble'],
+        choices=['all', 'hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'ensemble'],
         help='Which model to train (default: all)'
     )
     parser.add_argument(
@@ -1123,6 +1345,7 @@ Examples:
     if args.epochs:
         TRAINING_CONFIG['lstm']['epochs'] = args.epochs
         TRAINING_CONFIG['transformer']['epochs'] = args.epochs
+        TRAINING_CONFIG['mamba']['epochs'] = args.epochs
 
     if args.dry_run:
         validate_setup()
