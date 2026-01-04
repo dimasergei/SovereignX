@@ -434,7 +434,19 @@ class MultiAssetEnvironment:
         return np.array(features, dtype=np.float32)
 
 
-class DiscreteTradingEnv:
+# Base class for DiscreteTradingEnv
+if GYM_AVAILABLE:
+    try:
+        import gymnasium as gym
+        GymBaseClass = gym.Env
+    except ImportError:
+        import gym
+        GymBaseClass = gym.Env
+else:
+    GymBaseClass = object
+
+
+class DiscreteTradingEnv(GymBaseClass):
     """
     Discrete-action trading environment for stable-baselines3 PPO.
 
@@ -442,7 +454,7 @@ class DiscreteTradingEnv:
     Action: Discrete(3) - 0=HOLD, 1=BUY, 2=SELL
     Reward: Realized PnL on close minus transaction cost
 
-    Compatible with gymnasium.Env interface for SB3.
+    Inherits from gymnasium.Env for SB3 compatibility.
     """
 
     # Action constants
@@ -466,6 +478,7 @@ class DiscreteTradingEnv:
             window_size: Lookback window for state
             transaction_cost: Cost per trade as fraction
         """
+        super().__init__()
         self.df = df.copy().reset_index(drop=True)
         self.window_size = window_size
         self.transaction_cost = transaction_cost
