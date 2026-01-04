@@ -68,6 +68,9 @@ class TradingSignal:
     current_price: float = 0.0
     atr: float = 0.0
 
+    # Filtering info (for tracking blocked signals)
+    filter_reason: str = ""  # Why signal was filtered/blocked (if any)
+
 
 class SignalGenerator:
     """
