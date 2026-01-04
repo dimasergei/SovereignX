@@ -207,8 +207,7 @@ class GFTBot(BaseTradingBot):
         self.trend_filter = TrendFilter()
         self.position_sizer = PositionSizer(
             max_risk_pct=1.0,  # Max 1% per trade (GFT allows 2%, we use 1% for safety)
-            min_risk_pct=0.25,
-            kelly_fraction=0.25  # Quarter-Kelly for safety
+            min_risk_pct=0.25
         )
 
         # Track blocked trades for monitoring
