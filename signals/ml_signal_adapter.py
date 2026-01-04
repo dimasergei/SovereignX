@@ -75,6 +75,7 @@ class MLSignalAdapter:
         self.hmm_model = None
         self.lstm_model = None
         self.transformer_model = None
+        self.ppo_model = None
 
         self._prediction_cache = {}
         self._cache_ttl_seconds = 60
@@ -124,6 +125,19 @@ class MLSignalAdapter:
                 logger.info(f"  Loaded Transformer model from {transformer_path}")
             except Exception as e:
                 logger.warning(f"  Failed to load Transformer: {e}")
+
+        # Load PPO (stable-baselines3)
+        ppo_path = MODEL_PATH / 'ppo' / 'ppo_trader.zip'
+        if ppo_path.exists():
+            try:
+                from stable_baselines3 import PPO
+                self.ppo_model = PPO.load(str(ppo_path))
+                models_found += 1
+                logger.info(f"  Loaded PPO model from {ppo_path}")
+            except ImportError:
+                logger.warning("  stable-baselines3 not installed, skipping PPO")
+            except Exception as e:
+                logger.warning(f"  Failed to load PPO: {e}")
 
         # Load ensemble config
         ensemble_path = MODEL_PATH / 'ensemble' / 'ensemble_config.joblib'
@@ -230,6 +244,40 @@ class MLSignalAdapter:
                 confidences.append(trans_pred.confidence)
             except Exception as e:
                 logger.debug(f"Transformer prediction failed: {e}")
+
+        # Get PPO prediction (stable-baselines3)
+        if self.ppo_model is not None:
+            try:
+                # Flatten features for PPO observation
+                if len(features.shape) == 3:
+                    # Take last timestep features
+                    ppo_obs = features[0, -1, :].flatten()
+                elif len(features.shape) == 2:
+                    ppo_obs = features[-1, :].flatten()
+                else:
+                    ppo_obs = features.flatten()
+
+                # PPO predict returns (action, _states)
+                action, _ = self.ppo_model.predict(ppo_obs, deterministic=True)
+
+                # Convert discrete action to direction:
+                # 0=HOLD -> 0.0, 1=BUY -> 1.0, 2=SELL -> -1.0
+                action_val = int(action) if hasattr(action, '__len__') else int(action.item() if hasattr(action, 'item') else action)
+                if action_val == 0:
+                    ppo_direction = 0.0
+                    ppo_confidence = 0.3  # Low confidence for HOLD
+                elif action_val == 1:
+                    ppo_direction = 1.0
+                    ppo_confidence = 0.7
+                else:  # action_val == 2
+                    ppo_direction = -1.0
+                    ppo_confidence = 0.7
+
+                predictions['ppo'] = ppo_direction
+                directions.append(ppo_direction)
+                confidences.append(ppo_confidence)
+            except Exception as e:
+                logger.debug(f"PPO prediction failed: {e}")
 
         if not predictions:
             return MLPrediction(error="all_predictions_failed")
@@ -390,6 +438,7 @@ class MLSignalAdapter:
             'hmm_loaded': self.hmm_model is not None,
             'lstm_loaded': self.lstm_model is not None,
             'transformer_loaded': self.transformer_model is not None,
+            'ppo_loaded': self.ppo_model is not None,
             'cache_size': len(self._prediction_cache)
         }
 
