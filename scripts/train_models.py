@@ -57,7 +57,7 @@ TRAINING_CONFIG = {
     'hmm': {
         'n_regimes': 4,
         'n_iter': 100,
-        'covariance_type': 'full',
+        'covariance_type': 'diag',  # 'diag' is more numerically stable than 'full'
     },
 
     # LSTM Config
@@ -681,7 +681,7 @@ def train_transformer(data: Dict[str, pd.DataFrame], config: dict) -> Any:
 
 
 def train_ppo(data: Dict[str, pd.DataFrame], config: dict) -> Any:
-    """Train PPO reinforcement learning model."""
+    """Train PPO reinforcement learning model using stable-baselines3."""
 
     if not AVAILABLE_DEPS.get('torch', False):
         logger.error("PyTorch not available, skipping PPO training")
@@ -691,18 +691,99 @@ def train_ppo(data: Dict[str, pd.DataFrame], config: dict) -> Any:
     logger.info("Training PPO Agent")
     logger.info("=" * 60)
 
-    # PPO training is more complex - requires environment
-    # For now, we'll skip this and use the other models
-    logger.warning("PPO training requires custom environment setup")
-    logger.warning("Skipping PPO for initial release - use HMM/LSTM/Transformer")
+    # Check for stable-baselines3
+    try:
+        from stable_baselines3 import PPO
+        from stable_baselines3.common.vec_env import DummyVecEnv
+        SB3_AVAILABLE = True
+    except ImportError:
+        logger.error("stable-baselines3 not installed. Install with: pip install stable-baselines3")
+        return None
 
-    return None
+    # Import our trading environment
+    from models.reinforcement.trading_env import DiscreteTradingEnv
+
+    # Combine all symbol data for training
+    combined_df = None
+    for symbol, df in data.items():
+        if combined_df is None:
+            combined_df = df.copy()
+        else:
+            # Use the longest dataset
+            if len(df) > len(combined_df):
+                combined_df = df.copy()
+
+    if combined_df is None or len(combined_df) < 100:
+        logger.error("Insufficient data for PPO training")
+        return None
+
+    logger.info(f"Training on {len(combined_df)} bars of data")
+
+    # Create environment
+    def make_env():
+        return DiscreteTradingEnv(
+            df=combined_df,
+            window_size=50,
+            transaction_cost=0.0001
+        )
+
+    env = DummyVecEnv([make_env])
+
+    # Create PPO model
+    model = PPO(
+        "MlpPolicy",
+        env,
+        learning_rate=config.get('learning_rate', 3e-4),
+        gamma=config.get('gamma', 0.99),
+        clip_range=config.get('clip_range', 0.2),
+        n_steps=2048,
+        batch_size=64,
+        n_epochs=10,
+        verbose=1
+    )
+
+    # Train
+    total_timesteps = config.get('total_timesteps', 100000)
+    logger.info(f"Training PPO for {total_timesteps} timesteps...")
+
+    try:
+        model.learn(total_timesteps=total_timesteps, progress_bar=True)
+    except Exception as e:
+        logger.error(f"PPO training failed: {e}")
+        return None
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'ppo'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'ppo_trader.zip'
+    model.save(str(model_path))
+    logger.info(f"Saved PPO model to {model_path}")
+
+    # Also save as joblib for consistency with other models
+    joblib_path = save_path / 'ppo_trader.joblib'
+    joblib.dump({'model_path': str(model_path), 'type': 'stable_baselines3_ppo'}, joblib_path)
+
+    # Evaluate final performance
+    env_eval = make_env()
+    obs, _ = env_eval.reset()
+    total_reward = 0
+    done = False
+    while not done:
+        action, _ = model.predict(obs, deterministic=True)
+        obs, reward, done, _, info = env_eval.step(action)
+        total_reward += reward
+
+    logger.info(f"Final evaluation - Total PnL: {info['total_pnl']:.4f}, "
+                f"Trades: {info['total_trades']}")
+
+    return model
 
 
 def create_ensemble(
     hmm_model: Any,
     lstm_model: Any,
     transformer_model: Any,
+    ppo_model: Any,
     config: dict
 ) -> Any:
     """Create and save ensemble meta-learner."""
@@ -726,6 +807,10 @@ def create_ensemble(
     if transformer_model is not None:
         models['transformer'] = transformer_model
         logger.info("  Added Transformer model to ensemble")
+
+    if ppo_model is not None:
+        models['ppo'] = ppo_model
+        logger.info("  Added PPO model to ensemble")
 
     if not models:
         logger.error("No models available for ensemble")
@@ -878,7 +963,7 @@ def run_training_pipeline(args):
     train_data, test_data = train_test_split_temporal(data, config['train_test_split'])
 
     # Step 4: Train models
-    hmm_model, lstm_model, transformer_model = None, None, None
+    hmm_model, lstm_model, transformer_model, ppo_model = None, None, None, None
 
     if args.model in ['all', 'hmm']:
         logger.info("\n[4a/5] Training HMM...")
@@ -894,13 +979,13 @@ def run_training_pipeline(args):
 
     if args.model in ['all', 'ppo']:
         logger.info("\n[4d/5] Training PPO...")
-        train_ppo(train_data, config['ppo'])
+        ppo_model = train_ppo(train_data, config['ppo'])
 
     # Step 5: Create ensemble
     if args.model == 'all':
         logger.info("\n[5/5] Creating Ensemble...")
         ensemble = create_ensemble(
-            hmm_model, lstm_model, transformer_model,
+            hmm_model, lstm_model, transformer_model, ppo_model,
             config['ensemble']
         )
 

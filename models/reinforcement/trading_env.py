@@ -430,5 +430,220 @@ class MultiAssetEnvironment:
             (self.high_water_mark - self.balance) / self.high_water_mark,
             self.current_step / self.n_steps
         ])
-        
+
         return np.array(features, dtype=np.float32)
+
+
+class DiscreteTradingEnv:
+    """
+    Discrete-action trading environment for stable-baselines3 PPO.
+
+    State: [50 bars of features, position (-1/0/1), unrealized_pnl]
+    Action: Discrete(3) - 0=HOLD, 1=BUY, 2=SELL
+    Reward: Realized PnL on close minus transaction cost
+
+    Compatible with gymnasium.Env interface for SB3.
+    """
+
+    # Action constants
+    HOLD = 0
+    BUY = 1
+    SELL = 2
+
+    def __init__(
+        self,
+        df: pd.DataFrame,
+        feature_columns: List[str] = None,
+        window_size: int = 50,
+        transaction_cost: float = 0.0001
+    ):
+        """
+        Initialize discrete trading environment.
+
+        Args:
+            df: DataFrame with OHLCV and features
+            feature_columns: Columns to use as features (default: returns, volatility, rsi, etc.)
+            window_size: Lookback window for state
+            transaction_cost: Cost per trade as fraction
+        """
+        self.df = df.copy().reset_index(drop=True)
+        self.window_size = window_size
+        self.transaction_cost = transaction_cost
+
+        # Determine feature columns
+        if feature_columns:
+            self.feature_columns = [c for c in feature_columns if c in df.columns]
+        else:
+            # Default feature set
+            default_features = [
+                'returns', 'log_returns', 'volatility_20', 'volatility_50',
+                'close_sma20_ratio', 'close_sma50_ratio', 'rsi',
+                'macd', 'macd_signal', 'atr_pct', 'bb_position',
+                'momentum_10', 'momentum_20', 'volume_ratio'
+            ]
+            self.feature_columns = [c for c in default_features if c in df.columns]
+
+        # If no features found, compute basic ones
+        if not self.feature_columns:
+            self.df['returns'] = self.df['close'].pct_change()
+            self.df['volatility'] = self.df['returns'].rolling(20).std()
+            self.feature_columns = ['returns', 'volatility']
+            self.df = self.df.dropna()
+
+        self.n_features = len(self.feature_columns)
+
+        # State dim: (window_size * n_features) + position + unrealized_pnl
+        self.state_dim = self.window_size * self.n_features + 2
+
+        # Define spaces for gymnasium compatibility
+        if GYM_AVAILABLE:
+            self.observation_space = spaces.Box(
+                low=-np.inf, high=np.inf,
+                shape=(self.state_dim,), dtype=np.float32
+            )
+            self.action_space = spaces.Discrete(3)  # HOLD, BUY, SELL
+
+        self.reset()
+
+    def reset(self, seed=None, options=None) -> Tuple[np.ndarray, Dict]:
+        """
+        Reset environment to initial state.
+
+        Returns:
+            observation: Initial state
+            info: Empty dict (gymnasium compatibility)
+        """
+        if seed is not None:
+            np.random.seed(seed)
+
+        self.current_step = self.window_size
+        self.position = 0  # -1 (short), 0 (flat), 1 (long)
+        self.entry_price = 0.0
+        self.unrealized_pnl = 0.0
+        self.total_pnl = 0.0
+        self.total_trades = 0
+
+        return self._get_state(), {}
+
+    def step(self, action: int) -> Tuple[np.ndarray, float, bool, bool, Dict]:
+        """
+        Execute action and advance one step.
+
+        Args:
+            action: 0=HOLD, 1=BUY, 2=SELL
+
+        Returns:
+            observation: Next state
+            reward: Realized PnL (or 0 if holding)
+            terminated: True if episode ended
+            truncated: False (not used)
+            info: Additional info dict
+        """
+        current_price = self.df['close'].iloc[self.current_step]
+        reward = 0.0
+        trade_executed = False
+
+        # Execute action
+        if action == self.BUY:
+            if self.position == -1:
+                # Close short position
+                pnl = (self.entry_price - current_price) / self.entry_price
+                reward = pnl - self.transaction_cost
+                self.total_pnl += reward
+                self.position = 0
+                self.entry_price = 0.0
+                trade_executed = True
+                self.total_trades += 1
+
+            if self.position == 0:
+                # Open long position
+                self.position = 1
+                self.entry_price = current_price
+                reward -= self.transaction_cost  # Cost to open
+                trade_executed = True
+                self.total_trades += 1
+
+        elif action == self.SELL:
+            if self.position == 1:
+                # Close long position
+                pnl = (current_price - self.entry_price) / self.entry_price
+                reward = pnl - self.transaction_cost
+                self.total_pnl += reward
+                self.position = 0
+                self.entry_price = 0.0
+                trade_executed = True
+                self.total_trades += 1
+
+            if self.position == 0:
+                # Open short position
+                self.position = -1
+                self.entry_price = current_price
+                reward -= self.transaction_cost  # Cost to open
+                trade_executed = True
+                self.total_trades += 1
+
+        # Move to next step
+        self.current_step += 1
+
+        # Check if done
+        terminated = self.current_step >= len(self.df) - 1
+
+        # Update unrealized PnL if in position
+        if self.position != 0 and not terminated:
+            next_price = self.df['close'].iloc[self.current_step]
+            if self.position == 1:
+                self.unrealized_pnl = (next_price - self.entry_price) / self.entry_price
+            else:  # short
+                self.unrealized_pnl = (self.entry_price - next_price) / self.entry_price
+        else:
+            self.unrealized_pnl = 0.0
+
+        # Close any remaining position at end
+        if terminated and self.position != 0:
+            final_price = self.df['close'].iloc[self.current_step]
+            if self.position == 1:
+                pnl = (final_price - self.entry_price) / self.entry_price
+            else:
+                pnl = (self.entry_price - final_price) / self.entry_price
+            reward += pnl - self.transaction_cost
+            self.total_pnl += pnl - self.transaction_cost
+
+        # Get next state
+        next_state = self._get_state()
+
+        info = {
+            'position': self.position,
+            'unrealized_pnl': self.unrealized_pnl,
+            'total_pnl': self.total_pnl,
+            'total_trades': self.total_trades,
+            'trade_executed': trade_executed
+        }
+
+        return next_state, float(reward), terminated, False, info
+
+    def _get_state(self) -> np.ndarray:
+        """Build state observation."""
+        # Get feature window
+        start_idx = self.current_step - self.window_size
+        end_idx = self.current_step
+
+        features = self.df[self.feature_columns].iloc[start_idx:end_idx].values.flatten()
+
+        # Handle any NaN/inf
+        features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+
+        # Append position and unrealized PnL
+        state = np.concatenate([
+            features,
+            [float(self.position), self.unrealized_pnl]
+        ])
+
+        return state.astype(np.float32)
+
+    def render(self, mode='human'):
+        """Render current state."""
+        price = self.df['close'].iloc[self.current_step]
+        pos_str = {-1: 'SHORT', 0: 'FLAT', 1: 'LONG'}[self.position]
+        print(f"Step {self.current_step}: Price={price:.2f}, "
+              f"Position={pos_str}, UnrealizedPnL={self.unrealized_pnl:.4f}, "
+              f"TotalPnL={self.total_pnl:.4f}")
