@@ -4,6 +4,7 @@ Sovereign V5 ML Model Training Pipeline
 
 Trains all ML models for signal generation:
 - HMM Regime Detection
+- HireVAE (Hierarchical Regime-Switch VAE) - cutting-edge replacement for HMM
 - LSTM with Attention
 - Temporal Transformer
 - PPO Reinforcement Learning
@@ -12,7 +13,8 @@ Trains all ML models for signal generation:
 
 Usage:
     python scripts/train_models.py --all                    # Train all models
-    python scripts/train_models.py --model hmm              # Train single model
+    python scripts/train_models.py --model hmm              # Train HMM only
+    python scripts/train_models.py --model hirevae          # Train HireVAE only
     python scripts/train_models.py --model mamba            # Train Mamba only
     python scripts/train_models.py --symbols XAUUSD,EURUSD  # Specific symbols
     python scripts/train_models.py --years 2 --timeframe H1 # Custom data range
@@ -99,6 +101,17 @@ TRAINING_CONFIG = {
         'epochs': 50,
         'batch_size': 64,
         'learning_rate': 1e-4,
+        'weight_decay': 0.01,
+    },
+
+    # HireVAE Config (cutting-edge VAE - replaces HMM for regime detection)
+    'hirevae': {
+        'hidden_size': 128,
+        'latent_size': 32,
+        'num_regimes': 4,
+        'epochs': 100,
+        'batch_size': 256,
+        'learning_rate': 1e-3,
         'weight_decay': 0.01,
     },
 
@@ -990,6 +1003,186 @@ def train_mamba(data: Dict[str, pd.DataFrame], config: dict) -> Any:
     return model
 
 
+def prepare_flat_features(data: Dict[str, pd.DataFrame]) -> np.ndarray:
+    """Prepare flat feature array from data dict (for HireVAE)."""
+    all_features = []
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread', 'real_volume',
+                        'future_return', 'future_direction']]
+        if feature_cols:
+            features = df[feature_cols].values
+            # Remove NaN/Inf rows
+            features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+            mask = ~np.isnan(features).any(axis=1) & ~np.isinf(features).any(axis=1)
+            features = features[mask]
+            if len(features) > 0:
+                all_features.append(features)
+
+    return np.vstack(all_features) if all_features else np.array([])
+
+
+def train_hirevae(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Train HireVAE (Hierarchical Regime-Switch VAE) model.
+
+    This is the cutting-edge replacement for HMM that:
+    - Learns non-linear regime boundaries
+    - Adapts online to new market conditions
+    - Provides uncertainty estimates
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping HireVAE training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Training HireVAE (Hierarchical Regime-Switch VAE)")
+    logger.info("=" * 60)
+    logger.info("This is the cutting-edge replacement for HMM regime detection")
+
+    try:
+        import torch
+        from torch.utils.data import DataLoader, TensorDataset
+        from models.regime.hirevae import HireVAE
+    except ImportError as e:
+        logger.error(f"Failed to import HireVAE dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare flat features (not sequences - VAE works on single observations)
+    X_all = prepare_flat_features(data)
+
+    if len(X_all) == 0:
+        logger.error("No valid features for HireVAE training")
+        return None
+
+    # Train/test split (temporal)
+    split_idx = int(len(X_all) * 0.8)
+    X_train = X_all[:split_idx]
+    X_test = X_all[split_idx:]
+
+    # Normalize
+    mean = X_train.mean(axis=0)
+    std = X_train.std(axis=0) + 1e-8
+    X_train = (X_train - mean) / std
+    X_test = (X_test - mean) / std
+
+    logger.info(f"Training samples: {len(X_train)}, Test samples: {len(X_test)}")
+    logger.info(f"Feature dimensions: {X_train.shape[1]}")
+
+    # Create model
+    model = HireVAE(
+        input_size=X_train.shape[1],
+        hidden_size=config.get('hidden_size', 128),
+        latent_size=config.get('latent_size', 32),
+        num_regimes=config.get('num_regimes', 4),
+    ).to(device)
+
+    # Data loaders
+    train_dataset = TensorDataset(torch.FloatTensor(X_train))
+    test_dataset = TensorDataset(torch.FloatTensor(X_test))
+
+    batch_size = config.get('batch_size', 256)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+
+    # Optimizer
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.get('learning_rate', 1e-3),
+        weight_decay=config.get('weight_decay', 0.01)
+    )
+    epochs = config.get('epochs', 100)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+    # Training loop
+    best_val_loss = float('inf')
+    best_model_state = None
+
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        total_recon = 0
+        total_kl = 0
+
+        for (batch,) in train_loader:
+            batch = batch.to(device)
+
+            outputs = model(batch)
+            # KL warmup: gradually increase beta from 0 to 1 over first 20 epochs
+            beta = min(1.0, epoch / 20)
+            losses = model.loss(batch, outputs, beta=beta)
+
+            optimizer.zero_grad()
+            losses['total'].backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+
+            total_loss += losses['total'].item()
+            total_recon += losses['recon'].item()
+            total_kl += losses['kl'].item()
+
+        scheduler.step()
+
+        # Validation
+        model.eval()
+        val_loss = 0
+        with torch.no_grad():
+            for (batch,) in test_loader:
+                batch = batch.to(device)
+                outputs = model(batch)
+                losses = model.loss(batch, outputs, beta=1.0)
+                val_loss += losses['total'].item()
+
+        val_loss /= len(test_loader)
+
+        if (epoch + 1) % 20 == 0 or epoch == 0:
+            logger.info(f"Epoch {epoch+1}/{epochs}: Loss={total_loss/len(train_loader):.4f}, "
+                       f"Recon={total_recon/len(train_loader):.4f}, "
+                       f"KL={total_kl/len(train_loader):.4f}, Val Loss={val_loss:.4f}")
+
+        # Save best model
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_model_state = model.state_dict().copy()
+
+    # Restore best model
+    if best_model_state is not None:
+        model.load_state_dict(best_model_state)
+
+    # Analyze regime distribution on test set
+    model.eval()
+    with torch.no_grad():
+        test_tensor = torch.FloatTensor(X_test).to(device)
+        outputs = model(test_tensor)
+        regimes = outputs['regime'].cpu().numpy()
+
+        logger.info("\nRegime Distribution on Test Set:")
+        for i, name in enumerate(model.regime_names):
+            count = (regimes == i).sum()
+            pct = count / len(regimes) * 100
+            logger.info(f"  {name}: {count} samples ({pct:.1f}%)")
+
+    # Save model
+    save_path = MODEL_SAVE_PATH / 'regime'
+    save_path.mkdir(parents=True, exist_ok=True)
+    model_path = save_path / 'hirevae.pt'
+    model.save(str(model_path))
+
+    # Save normalization params
+    norm_path = save_path / 'hirevae_norm.npz'
+    np.savez(norm_path, mean=mean, std=std)
+
+    logger.info(f"Best validation loss: {best_val_loss:.4f}")
+    logger.info(f"Saved HireVAE to {model_path}")
+    logger.info(f"Saved normalization params to {norm_path}")
+
+    return model
+
+
 def create_ensemble(
     hmm_model: Any,
     lstm_model: Any,
@@ -1197,6 +1390,11 @@ def run_training_pipeline(args):
         logger.info("\n[4e/5] Training Mamba (Selective State Space Model)...")
         mamba_model = train_mamba(train_data, config['mamba'])
 
+    hirevae_model = None
+    if args.model in ['all', 'hirevae']:
+        logger.info("\n[4f/5] Training HireVAE (replaces HMM)...")
+        hirevae_model = train_hirevae(train_data, config['hirevae'])
+
     # Step 5: Create ensemble
     if args.model == 'all':
         logger.info("\n[5/5] Creating Ensemble...")
@@ -1240,7 +1438,7 @@ def validate_setup():
 
     # Check directories
     logger.info("\nDirectories:")
-    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'ensemble']:
+    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'regime', 'ensemble']:
         path = MODEL_SAVE_PATH / name
         exists = path.exists()
         logger.info(f"  {name}: {'✓' if exists else '✗'} {path}")
@@ -1283,6 +1481,12 @@ def validate_setup():
     except Exception as e:
         logger.info(f"  FinancialMamba: ✗ ({e})")
 
+    try:
+        from models.regime.hirevae import HireVAE
+        logger.info("  HireVAE: ✓")
+    except Exception as e:
+        logger.info(f"  HireVAE: ✗ ({e})")
+
     # Generate small test data
     logger.info("\nTest Data Generation:")
     try:
@@ -1315,7 +1519,7 @@ Examples:
 
     parser.add_argument(
         '--model', type=str, default='all',
-        choices=['all', 'hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'ensemble'],
+        choices=['all', 'hmm', 'hirevae', 'lstm', 'transformer', 'ppo', 'mamba', 'ensemble'],
         help='Which model to train (default: all)'
     )
     parser.add_argument(
@@ -1346,6 +1550,7 @@ Examples:
         TRAINING_CONFIG['lstm']['epochs'] = args.epochs
         TRAINING_CONFIG['transformer']['epochs'] = args.epochs
         TRAINING_CONFIG['mamba']['epochs'] = args.epochs
+        TRAINING_CONFIG['hirevae']['epochs'] = args.epochs
 
     if args.dry_run:
         validate_setup()
