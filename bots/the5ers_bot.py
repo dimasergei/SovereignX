@@ -19,7 +19,7 @@ import argparse
 import importlib.util
 import logging
 import sys
-from datetime import datetime, time as dt_time
+from datetime import datetime, time as dt_time, timedelta
 from pathlib import Path
 from typing import Dict, Any, Optional
 
@@ -32,6 +32,7 @@ from core import (
     FirmType,
     create_the5ers_rules,
 )
+from core.market_hours import is_market_open
 from core.position_sizer import PositionSizer
 from monitoring import TelegramConfig, AlertLevel
 from bots.base_bot import BaseTradingBot
@@ -202,6 +203,9 @@ class The5ersBot(BaseTradingBot):
         # Track blocked trades for monitoring
         self.blocked_trades = {"counter_trend": 0, "guardian": 0, "risk_limit": 0}
 
+        # Signal deduplication: {symbol: (direction, timestamp)}
+        self._last_signals: Dict[str, tuple] = {}
+
     def _init_connection(self):
         """Initialize MT5 connection (connects for data in paper mode, skips execution)."""
         logger = logging.getLogger(__name__)
@@ -309,6 +313,11 @@ class The5ersBot(BaseTradingBot):
         """
         logger = logging.getLogger(__name__)
 
+        # Skip if market is closed
+        if not is_market_open(symbol):
+            logger.debug(f"[{symbol}] Market closed, skipping")
+            return
+
         try:
             # Get historical data
             df = self.data_fetcher.get_historical_bars(
@@ -363,15 +372,30 @@ class The5ersBot(BaseTradingBot):
                 f"aligned: {signal.higher_tf_aligned}, risk: {position_info.risk_pct:.2f}%)"
             )
 
-            if self.telegram:
-                self.telegram.send_alert(
-                    f"[PAPER] Signal: {signal.action.upper()} {symbol}\n"
-                    f"Confidence: {signal.confidence:.2f}\n"
-                    f"Regime: {signal.regime}\n"
-                    f"Trend: {signal.trend_direction} (strength: {signal.trend_strength:.2f})\n"
-                    f"Risk: {position_info.risk_pct:.2f}%",
-                    level=AlertLevel.INFO
-                )
+            # Signal deduplication: skip duplicate alerts within 1 hour
+            now = datetime.now()
+            signal_direction = 1 if signal.action == "long" else -1
+            should_alert = True
+
+            if symbol in self._last_signals:
+                last_dir, last_time = self._last_signals[symbol]
+                if last_dir == signal_direction and (now - last_time) < timedelta(hours=1):
+                    logger.debug(f"[{symbol}] Duplicate signal within 1 hour, skipping alert")
+                    should_alert = False
+
+            if should_alert:
+                # Update last signal tracking
+                self._last_signals[symbol] = (signal_direction, now)
+
+                if self.telegram:
+                    self.telegram.send_alert(
+                        f"[PAPER] Signal: {signal.action.upper()} {symbol}\n"
+                        f"Confidence: {signal.confidence:.2f}\n"
+                        f"Regime: {signal.regime}\n"
+                        f"Trend: {signal.trend_direction} (strength: {signal.trend_strength:.2f})\n"
+                        f"Risk: {position_info.risk_pct:.2f}%",
+                        level=AlertLevel.INFO
+                    )
 
         except Exception as e:
             logger.error(f"Error analyzing {symbol}: {e}", exc_info=True)
