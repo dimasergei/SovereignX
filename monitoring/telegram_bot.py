@@ -475,38 +475,66 @@ class TelegramCommandCenter:
 class TelegramNotifier:
     """
     Synchronous wrapper for Telegram notifications.
-    
+
     Use this in the main bot loop for sending alerts without
     dealing with async/await.
     """
-    
+
     def __init__(self, config: TelegramConfig):
         self.config = config
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._bot: Optional[Bot] = None
-        
+
         if TELEGRAM_AVAILABLE:
             self._bot = Bot(token=config.bot_token)
-    
+
+    def _escape_html(self, text: str) -> str:
+        """Escape HTML special characters."""
+        return (
+            text
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+        )
+
+    def _run_async(self, coro):
+        """Run async coroutine from sync context safely."""
+        try:
+            # Try to get existing event loop
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                # If loop is running, schedule the coroutine
+                import concurrent.futures
+                with concurrent.futures.ThreadPoolExecutor() as pool:
+                    future = pool.submit(asyncio.run, coro)
+                    return future.result(timeout=10)
+            else:
+                return loop.run_until_complete(coro)
+        except RuntimeError:
+            # No event loop exists, create a new one
+            return asyncio.run(coro)
+
     def send_alert(
         self,
         message: str,
-        level: AlertLevel = AlertLevel.INFO
+        level: AlertLevel = AlertLevel.INFO,
+        escape: bool = True
     ):
-        """Send alert synchronously."""
+        """Send alert synchronously using HTML formatting."""
         if not self._bot:
             return
-        
+
         emoji = ALERT_EMOJIS.get(level, "")
-        formatted = f"{emoji} *{level.value.upper()}*\n{message}"
-        
+        # Use HTML instead of Markdown to avoid parsing issues
+        safe_message = self._escape_html(message) if escape else message
+        formatted = f"{emoji} <b>{level.value.upper()}</b>\n{safe_message}"
+
         for chat_id in self.config.authorized_chat_ids:
             try:
-                asyncio.run(
+                self._run_async(
                     self._bot.send_message(
                         chat_id=chat_id,
                         text=formatted,
-                        parse_mode="Markdown"
+                        parse_mode="HTML"
                     )
                 )
             except Exception as e:
@@ -523,8 +551,8 @@ class TelegramNotifier:
         risk_amount: float = None,
         risk_pct: float = None
     ):
-        """Send trade notification synchronously."""
-        pnl_str = f"\nP&L: ${pnl:+.2f}" if pnl is not None else ""
+        """Send trade notification synchronously using HTML."""
+        pnl_str = f"\nP&amp;L: ${pnl:+.2f}" if pnl is not None else ""
 
         # Show risk amount and percentage if provided, otherwise fall back to lots
         if risk_amount is not None and risk_pct is not None:
@@ -532,13 +560,14 @@ class TelegramNotifier:
         else:
             size_str = f"Size: {size:.2f} lots"
 
+        # Use HTML formatting (pre-escaped, so skip auto-escape)
         message = (
-            f"🔔 *{action}*\n"
-            f"Symbol: `{symbol}`\n"
-            f"Direction: {direction}\n"
+            f"🔔 <b>{self._escape_html(action)}</b>\n"
+            f"Symbol: <code>{self._escape_html(symbol)}</code>\n"
+            f"Direction: {self._escape_html(direction)}\n"
             f"Price: {price:.5f}\n"
             f"{size_str}"
             f"{pnl_str}"
         )
 
-        self.send_alert(message, AlertLevel.TRADE)
+        self.send_alert(message, AlertLevel.TRADE, escape=False)

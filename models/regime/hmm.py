@@ -209,23 +209,29 @@ class HMMRegimeModel(BaseModel):
             prices = X['close'].values
         else:
             prices = X.flatten() if len(X.shape) > 1 else X
-        
-        # Returns
-        returns = np.diff(prices) / prices[:-1]
-        
+
+        # Handle zero/invalid prices
+        prices = np.where(prices <= 0, np.nan, prices)
+        prices = pd.Series(prices).ffill().bfill().values
+
+        # Returns (with protection against division by zero)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            returns = np.diff(prices) / prices[:-1]
+            returns = np.nan_to_num(returns, nan=0.0, posinf=0.0, neginf=0.0)
+
         # Volatility (rolling 20-period std)
-        vol = pd.Series(returns).rolling(20).std().fillna(method='bfill').values
-        
+        vol = pd.Series(returns).rolling(20).std().bfill().values
+
         # Ensure same length
         returns = returns[19:]
         vol = vol[19:]
-        
+
         # Return/Vol ratio
         ratio = returns / (vol + 1e-8)
-        
+
         # Stack features
         features = np.column_stack([returns, vol, ratio])
-        
+
         return features
     
     def _characterize_regimes(self, features: np.ndarray, states: np.ndarray):
