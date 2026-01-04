@@ -148,6 +148,22 @@ TRAINING_CONFIG = {
         'weight_decay': 0.01,
         'model_names': ['hirevae', 'mamba', 'dt', 'ppo'],
     },
+
+    # Self-Supervised Pre-training Config (Masked Autoencoder)
+    'pretrain': {
+        'sequence_length': 50,
+        'patch_size': 5,
+        'd_model': 128,
+        'encoder_layers': 4,
+        'decoder_layers': 2,
+        'n_heads': 4,
+        'mask_ratio': 0.25,
+        'epochs': 100,
+        'batch_size': 64,
+        'learning_rate': 1e-4,
+        'weight_decay': 0.05,
+        'warmup_epochs': 10,
+    },
 }
 
 MODEL_SAVE_PATH = PROJECT_ROOT / 'storage' / 'models'
@@ -1753,6 +1769,121 @@ def train_attention_meta_learner(data: Dict[str, pd.DataFrame], config: dict) ->
     return model
 
 
+def prepare_pretrain_sequences(data: Dict[str, pd.DataFrame], config: dict) -> np.ndarray:
+    """
+    Prepare sequences for self-supervised pre-training (no labels needed).
+
+    Creates overlapping sequences from all symbols for MAE pre-training.
+    """
+    seq_len = config.get('sequence_length', 50)
+    all_sequences = []
+
+    for symbol, df in data.items():
+        feature_cols = [c for c in df.columns if c not in
+                       ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread',
+                        'real_volume', 'future_return', 'future_direction']]
+
+        if not feature_cols:
+            continue
+
+        features = df[feature_cols].values
+
+        # Remove rows with NaN
+        valid_mask = ~np.isnan(features).any(axis=1)
+        features = features[valid_mask]
+
+        if len(features) < seq_len:
+            continue
+
+        # Create overlapping sequences (stride = seq_len // 2)
+        stride = max(1, seq_len // 2)
+        for i in range(0, len(features) - seq_len, stride):
+            seq = features[i:i + seq_len]
+            if len(seq) == seq_len:
+                all_sequences.append(seq)
+
+    if not all_sequences:
+        return np.array([])
+
+    sequences = np.array(all_sequences)
+
+    # Normalize across all sequences
+    mean = sequences.mean(axis=(0, 1), keepdims=True)
+    std = sequences.std(axis=(0, 1), keepdims=True) + 1e-8
+    sequences = (sequences - mean) / std
+
+    # Handle any remaining NaN/Inf
+    sequences = np.nan_to_num(sequences, nan=0.0, posinf=0.0, neginf=0.0)
+
+    return sequences
+
+
+def train_pretrain(data: Dict[str, pd.DataFrame], config: dict) -> Any:
+    """
+    Self-supervised pre-training with Masked Autoencoder.
+
+    Pre-trains an encoder on unlabeled market data using a masked
+    reconstruction objective. The pre-trained encoder can then be
+    transferred to downstream models like Mamba for improved performance.
+    """
+
+    if not AVAILABLE_DEPS.get('torch', False):
+        logger.error("PyTorch not available, skipping pre-training")
+        return None
+
+    logger.info("=" * 60)
+    logger.info("Self-Supervised Pre-training (Masked Autoencoder)")
+    logger.info("=" * 60)
+    logger.info("Learning robust market representations without labels")
+
+    try:
+        import torch
+        from models.pretraining.masked_autoencoder import pretrain_mae
+    except ImportError as e:
+        logger.error(f"Failed to import pre-training dependencies: {e}")
+        return None
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    logger.info(f"Using device: {device}")
+
+    # Prepare sequences
+    sequences = prepare_pretrain_sequences(data, config)
+
+    if len(sequences) == 0:
+        logger.error("No sequences prepared for pre-training")
+        return None
+
+    logger.info(f"Prepared {len(sequences)} sequences for pre-training")
+    logger.info(f"Sequence shape: {sequences.shape[1]} timesteps x {sequences.shape[2]} features")
+
+    # Pre-train
+    save_path = MODEL_SAVE_PATH / 'pretrained' / 'mae_encoder.pt'
+
+    model = pretrain_mae(
+        data=sequences,
+        epochs=config.get('epochs', 100),
+        batch_size=config.get('batch_size', 64),
+        learning_rate=config.get('learning_rate', 1e-4),
+        weight_decay=config.get('weight_decay', 0.05),
+        mask_ratio=config.get('mask_ratio', 0.25),
+        d_model=config.get('d_model', 128),
+        encoder_layers=config.get('encoder_layers', 4),
+        decoder_layers=config.get('decoder_layers', 2),
+        n_heads=config.get('n_heads', 4),
+        warmup_epochs=config.get('warmup_epochs', 10),
+        save_path=str(save_path),
+    )
+
+    logger.info("\nPre-training complete!")
+    logger.info(f"Encoder weights saved to {save_path}")
+    logger.info("Use PretrainedEncoderAdapter to transfer weights to Mamba or other models:")
+    logger.info("  from models.pretraining import PretrainedEncoderAdapter")
+    logger.info("  adapter = PretrainedEncoderAdapter('storage/models/pretrained/mae_encoder.pt')")
+    logger.info("  adapter.transfer_to_model(your_model)")
+
+    return model
+
+
 def create_ensemble(
     hmm_model: Any,
     lstm_model: Any,
@@ -1975,6 +2106,11 @@ def run_training_pipeline(args):
         logger.info("\n[4h/5] Training Attention Meta-Learner...")
         meta_model = train_attention_meta_learner(train_data, config['meta'])
 
+    pretrain_model = None
+    if args.model in ['all', 'pretrain']:
+        logger.info("\n[4i/5] Self-Supervised Pre-training (MAE)...")
+        pretrain_model = train_pretrain(train_data, config['pretrain'])
+
     # Step 5: Create ensemble
     if args.model == 'all':
         logger.info("\n[5/5] Creating Ensemble...")
@@ -2018,7 +2154,7 @@ def validate_setup():
 
     # Check directories
     logger.info("\nDirectories:")
-    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'regime', 'decision_transformer', 'meta_learner', 'ensemble']:
+    for name in ['hmm', 'lstm', 'transformer', 'ppo', 'mamba', 'regime', 'decision_transformer', 'meta_learner', 'pretrained', 'ensemble']:
         path = MODEL_SAVE_PATH / name
         exists = path.exists()
         logger.info(f"  {name}: {'✓' if exists else '✗'} {path}")
@@ -2079,6 +2215,12 @@ def validate_setup():
     except Exception as e:
         logger.info(f"  AttentionMetaLearner: ✗ ({e})")
 
+    try:
+        from models.pretraining.masked_autoencoder import MaskedAutoencoder
+        logger.info("  MaskedAutoencoder: ✓")
+    except Exception as e:
+        logger.info(f"  MaskedAutoencoder: ✗ ({e})")
+
     # Generate small test data
     logger.info("\nTest Data Generation:")
     try:
@@ -2111,7 +2253,7 @@ Examples:
 
     parser.add_argument(
         '--model', type=str, default='all',
-        choices=['all', 'hmm', 'hirevae', 'lstm', 'transformer', 'ppo', 'mamba', 'dt', 'meta', 'ensemble'],
+        choices=['all', 'hmm', 'hirevae', 'lstm', 'transformer', 'ppo', 'mamba', 'dt', 'meta', 'pretrain', 'ensemble'],
         help='Which model to train (default: all)'
     )
     parser.add_argument(
@@ -2145,6 +2287,7 @@ Examples:
         TRAINING_CONFIG['hirevae']['epochs'] = args.epochs
         TRAINING_CONFIG['dt']['epochs'] = args.epochs
         TRAINING_CONFIG['meta']['epochs'] = args.epochs
+        TRAINING_CONFIG['pretrain']['epochs'] = args.epochs
 
     if args.dry_run:
         validate_setup()

@@ -94,6 +94,27 @@ except (ImportError, NameError) as e:
     SentimentModel = None
     SentimentAnalyzer = None
 
+# Self-supervised pre-training (requires PyTorch)
+try:
+    from .pretraining import (
+        MaskedAutoencoder,
+        PretrainedEncoderAdapter,
+        pretrain_mae,
+        is_mae_available,
+    )
+    _MAE_AVAILABLE = is_mae_available()
+except (ImportError, NameError) as e:
+    logger.debug(f"Pre-training models not available: {e}")
+    MaskedAutoencoder = None
+    PretrainedEncoderAdapter = None
+    pretrain_mae = None
+    _MAE_AVAILABLE = False
+
+
+def is_pretrain_available() -> bool:
+    """Check if self-supervised pre-training is available."""
+    return _MAE_AVAILABLE
+
 
 __all__ = [
     'BaseModel',
@@ -132,4 +153,10 @@ __all__ = [
     'FundingArbitrageStrategy',
     'SentimentModel',
     'SentimentAnalyzer',
+    # Self-supervised pre-training
+    'MaskedAutoencoder',
+    'PretrainedEncoderAdapter',
+    'pretrain_mae',
+    'is_mae_available',
+    'is_pretrain_available',
 ]
