@@ -70,7 +70,7 @@ class HMMRegimeModel(BaseModel):
         name: str = "hmm_regime",
         n_regimes: int = 4,
         n_iter: int = 100,
-        covariance_type: str = 'full'
+        covariance_type: str = 'diag'  # 'diag' is more numerically stable than 'full'
     ):
         """
         Initialize HMM regime model.
