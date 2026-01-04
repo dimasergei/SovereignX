@@ -15,8 +15,8 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8044940173:AAE6eEz3NjXxWaHkZq3nP903m2LHZAhuYjM"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Elite Portfolio - Top 6 by Sharpe ratio (projected +63% annual)
-SYMBOLS = ["XAUUSD.x", "XAGUSD.x", "NAS100.x", "UK100.x", "SPX500.x", "EURUSD.x"]
+# Elite Portfolio - Top 6 by Sharpe ratio (projected +63% annual) + Crypto (24/7)
+SYMBOLS = ["XAUUSD.x", "XAGUSD.x", "NAS100.x", "UK100.x", "SPX500.x", "EURUSD.x", "BTCUSD.x", "ETHUSD.x"]
 TIMEFRAME = "M15"
 SCAN_INTERVAL = 60
 
