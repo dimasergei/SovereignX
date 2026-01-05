@@ -1099,8 +1099,14 @@ def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
         n_heads=CONFIG['n_heads'],
     ).to(DEVICE)
 
+    logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
+
     dataset = TensorDataset(torch.FloatTensor(sequences))
     loader = DataLoader(dataset, batch_size=CONFIG['batch_size'], shuffle=True, drop_last=True)
+
+    logger.info(f"Batches per epoch: {len(loader)}")
+    logger.info(f"Starting training...")
+    sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -1110,7 +1116,9 @@ def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
 
     for epoch in range(epochs):
         total_loss = 0
-        for (batch,) in loader:
+        num_batches = len(loader)
+
+        for batch_idx, (batch,) in enumerate(loader):
             batch = batch.to(DEVICE)
             _, _, loss = model(batch)
 
@@ -1121,11 +1129,17 @@ def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
 
             total_loss += loss.item()
 
-        scheduler.step()
+            # Print progress every 50 batches
+            if (batch_idx + 1) % 50 == 0 or batch_idx == 0:
+                print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
-        if (epoch + 1) % 20 == 0:
-            elapsed = time.time() - start
-            logger.info(f"Epoch {epoch+1}/{epochs} | Loss: {total_loss/len(loader):.4f} | Time: {elapsed:.1f}s")
+        scheduler.step()
+        avg_loss = total_loss / num_batches
+        elapsed = time.time() - start
+
+        # Print every epoch
+        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        sys.stdout.flush()
 
     # Save
     save_path = MODELS_DIR / 'mae_encoder.pt'
@@ -1155,8 +1169,14 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
         num_regimes=CONFIG['num_regimes'],
     ).to(DEVICE)
 
+    logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
+
     dataset = TensorDataset(torch.FloatTensor(X_train))
     loader = DataLoader(dataset, batch_size=CONFIG['batch_size'], shuffle=True, drop_last=True)
+
+    logger.info(f"Batches per epoch: {len(loader)}")
+    logger.info(f"Starting training...")
+    sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -1167,8 +1187,9 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
     for epoch in range(epochs):
         total_loss = 0
         beta = min(1.0, epoch / 20)  # KL warmup
+        num_batches = len(loader)
 
-        for (batch,) in loader:
+        for batch_idx, (batch,) in enumerate(loader):
             batch = batch.to(DEVICE)
             outputs = model(batch)
             losses = model.loss(batch, outputs, beta=beta)
@@ -1180,11 +1201,14 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
 
             total_loss += losses['total'].item()
 
-        scheduler.step()
+            if (batch_idx + 1) % 50 == 0 or batch_idx == 0:
+                print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {losses['total'].item():.4f}", end="", flush=True)
 
-        if (epoch + 1) % 20 == 0:
-            elapsed = time.time() - start
-            logger.info(f"Epoch {epoch+1}/{epochs} | Loss: {total_loss/len(loader):.4f} | Time: {elapsed:.1f}s")
+        scheduler.step()
+        avg_loss = total_loss / num_batches
+        elapsed = time.time() - start
+        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        sys.stdout.flush()
 
     # Save model
     save_path = MODELS_DIR / 'hirevae.pt'
@@ -1230,11 +1254,17 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
         num_regimes=CONFIG['num_regimes'],
     ).to(DEVICE)
 
+    logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
+
     dataset = TensorDataset(
         torch.FloatTensor(sequences),
         torch.LongTensor(direction_labels)
     )
     loader = DataLoader(dataset, batch_size=64, shuffle=True, drop_last=True)
+
+    logger.info(f"Batches per epoch: {len(loader)}")
+    logger.info(f"Starting training...")
+    sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -1252,8 +1282,9 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
         total_loss = 0
         correct = 0
         total = 0
+        num_batches = len(loader)
 
-        for batch_x, batch_y in loader:
+        for batch_idx, (batch_x, batch_y) in enumerate(loader):
             batch_x = batch_x.to(DEVICE)
             batch_y = batch_y.to(DEVICE)
 
@@ -1269,12 +1300,15 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
             correct += (logits.argmax(dim=-1) == batch_y).sum().item()
             total += batch_y.size(0)
 
-        scheduler.step()
+            if (batch_idx + 1) % 100 == 0 or batch_idx == 0:
+                print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
-        if (epoch + 1) % 10 == 0:
-            elapsed = time.time() - start
-            acc = 100.0 * correct / total
-            logger.info(f"Epoch {epoch+1}/{epochs} | Loss: {total_loss/len(loader):.4f} | Acc: {acc:.1f}% | Time: {elapsed:.1f}s")
+        scheduler.step()
+        avg_loss = total_loss / num_batches
+        acc = 100.0 * correct / total
+        elapsed = time.time() - start
+        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Acc: {acc:.1f}% | Time: {elapsed:.1f}s" + " "*20)
+        sys.stdout.flush()
 
     # Save
     save_path = MODELS_DIR / 'mamba.pt'
@@ -1340,12 +1374,18 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
         max_length=context_len,
     ).to(DEVICE)
 
+    logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
+
     dataset = TensorDataset(
         torch.FloatTensor(states),
         torch.LongTensor(actions),
         torch.FloatTensor(returns_to_go).unsqueeze(-1),
     )
     loader = DataLoader(dataset, batch_size=64, shuffle=True, drop_last=True)
+
+    logger.info(f"Batches per epoch: {len(loader)}")
+    logger.info(f"Starting training...")
+    sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -1356,8 +1396,9 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
 
     for epoch in range(epochs):
         total_loss = 0
+        num_batches = len(loader)
 
-        for batch_states, batch_actions, batch_rtg in loader:
+        for batch_idx, (batch_states, batch_actions, batch_rtg) in enumerate(loader):
             batch_states = batch_states.to(DEVICE)
             batch_actions = batch_actions.to(DEVICE)
             batch_rtg = batch_rtg.to(DEVICE)
@@ -1375,11 +1416,14 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
 
             total_loss += loss.item()
 
-        scheduler.step()
+            if (batch_idx + 1) % 100 == 0 or batch_idx == 0:
+                print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
-        if (epoch + 1) % 10 == 0:
-            elapsed = time.time() - start
-            logger.info(f"Epoch {epoch+1}/{epochs} | Loss: {total_loss/len(loader):.4f} | Time: {elapsed:.1f}s")
+        scheduler.step()
+        avg_loss = total_loss / num_batches
+        elapsed = time.time() - start
+        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        sys.stdout.flush()
 
     # Save
     save_path = MODELS_DIR / 'dt.pt'
@@ -1428,6 +1472,8 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
         n_heads=CONFIG['n_heads'],
     ).to(DEVICE)
 
+    logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
+
     dataset = TensorDataset(
         torch.FloatTensor(X_train),
         torch.FloatTensor(fake_predictions),
@@ -1435,6 +1481,10 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
         torch.FloatTensor(direction_float),
     )
     loader = DataLoader(dataset, batch_size=64, shuffle=True, drop_last=True)
+
+    logger.info(f"Batches per epoch: {len(loader)}")
+    logger.info(f"Starting training...")
+    sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -1444,8 +1494,9 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
 
     for epoch in range(epochs):
         total_loss = 0
+        num_batches = len(loader)
 
-        for batch_market, batch_preds, batch_regime, batch_target in loader:
+        for batch_idx, (batch_market, batch_preds, batch_regime, batch_target) in enumerate(loader):
             batch_market = batch_market.to(DEVICE)
             batch_preds = batch_preds.to(DEVICE)
             batch_regime = batch_regime.to(DEVICE)
@@ -1468,11 +1519,14 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
 
             total_loss += loss.item()
 
-        scheduler.step()
+            if (batch_idx + 1) % 100 == 0 or batch_idx == 0:
+                print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
-        if (epoch + 1) % 10 == 0:
-            elapsed = time.time() - start
-            logger.info(f"Epoch {epoch+1}/{epochs} | Loss: {total_loss/len(loader):.4f} | Time: {elapsed:.1f}s")
+        scheduler.step()
+        avg_loss = total_loss / num_batches
+        elapsed = time.time() - start
+        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        sys.stdout.flush()
 
     # Save
     save_path = MODELS_DIR / 'meta.pt'
