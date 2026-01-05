@@ -6,6 +6,12 @@ from .mt5_fetcher import MT5DataFetcher, TIMEFRAMES
 from .paper_fetcher import PaperDataFetcher
 from .feature_engineer import FeatureEngineer
 from .enhanced_feature_engineer import EnhancedFeatureEngineer
+from .cross_asset import (
+    CrossAssetFeatureEngineer,
+    CorrelationFeatures,
+    RollingCorrelationTracker,
+    AssetClusterDetector,
+)
 
 # External data sources are optional (require aiohttp, etc.)
 # They are imported but may be None if dependencies are missing
@@ -27,6 +33,10 @@ __all__ = [
     'TIMEFRAMES',
     'FeatureEngineer',
     'EnhancedFeatureEngineer',
+    'CrossAssetFeatureEngineer',
+    'CorrelationFeatures',
+    'RollingCorrelationTracker',
+    'AssetClusterDetector',
     'CoinglassClient',
     'FundingRate',
     'OpenInterest',

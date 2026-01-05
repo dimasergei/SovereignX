@@ -161,15 +161,20 @@ class AccountRiskState:
 class RiskManager:
     """
     Central risk management system.
-    
+
     INVARIANTS (must always hold):
     1. current_drawdown < guardian_drawdown
     2. daily_loss < guardian_daily_loss (if applicable)
     3. position_risk <= max_risk_per_trade
     4. No trades on prohibited instruments
     5. No prohibited patterns (hedging, martingale)
+
+    Enhanced features:
+    - Volatility-scaled stops using ATR
+    - Kelly criterion sizing from recent trades
+    - Disagreement-based position scaling
     """
-    
+
     def __init__(
         self,
         rules: FirmRules,
@@ -179,7 +184,7 @@ class RiskManager:
     ):
         """
         Initialize risk manager.
-        
+
         Args:
             rules: Firm-specific trading rules
             state: Current account state
@@ -190,10 +195,18 @@ class RiskManager:
         self.state = state
         self.state_file = Path(state_file)
         self.on_violation = on_violation_callback
-        
+
         # Ensure state directory exists
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
+        # Recent trade history for Kelly calculation
+        self._recent_trades: List[Dict] = []
+        self._max_recent_trades = 50
+
+        # ATR history for volatility scaling
+        self._atr_history: Dict[str, List[float]] = {}
+        self._atr_window = 100
+
         logger.info(
             f"RiskManager initialized for {rules.firm_type.value}: "
             f"DD limit={rules.max_overall_drawdown_pct}%, "
@@ -576,37 +589,354 @@ class RiskManager:
     def record_trade_result(self, pnl: float, is_winner: bool):
         """
         Record trade result for statistics and Kelly calculation.
-        
+
         Args:
             pnl: Profit/loss amount
             is_winner: True if trade was profitable
         """
         self.state.total_trades += 1
-        
+
         if is_winner:
             self.state.winning_trades += 1
             self.state.total_profit += pnl
         else:
             self.state.losing_trades += 1
             self.state.total_loss += abs(pnl)
-        
+
         self.state.last_trade_time = datetime.now().isoformat()
         self.state.days_since_last_trade = 0
-        
+
         # Update daily profit distribution
         today = date.today().isoformat()
         current_daily = self.state.daily_profit_distribution.get(today, 0)
         self.state.daily_profit_distribution[today] = current_daily + pnl
-        
+
         if pnl > 0:
             self.state.total_realized_profit += pnl
-        
+
+        # Track for enhanced Kelly calculation
+        self._recent_trades.append({
+            'pnl': abs(pnl),
+            'is_winner': is_winner,
+            'timestamp': datetime.now().isoformat()
+        })
+        # Keep only recent trades
+        if len(self._recent_trades) > self._max_recent_trades:
+            self._recent_trades = self._recent_trades[-self._max_recent_trades:]
+
         self._save_state()
-        
+
         logger.info(
             f"Trade recorded: PnL=${pnl:.2f}, "
             f"Win rate={self.get_win_rate():.1f}%"
         )
+
+    # ==================== VOLATILITY-SCALED STOPS ====================
+
+    def calculate_volatility_stops(
+        self,
+        symbol: str,
+        entry_price: float,
+        is_long: bool,
+        high: List[float],
+        low: List[float],
+        close: List[float],
+        sl_atr_mult: float = 2.0,
+        tp_atr_mult: float = 3.0
+    ) -> Tuple[float, float, float]:
+        """
+        Calculate volatility-scaled stop loss and take profit using ATR.
+
+        Stop Loss = Entry - (ATR * sl_atr_mult)
+        Take Profit = Entry + (ATR * tp_atr_mult)
+
+        Args:
+            symbol: Trading symbol
+            entry_price: Intended entry price
+            is_long: True for long, False for short
+            high, low, close: Price arrays for ATR calculation
+            sl_atr_mult: ATR multiplier for stop loss (default 2.0)
+            tp_atr_mult: ATR multiplier for take profit (default 3.0)
+
+        Returns:
+            Tuple of (stop_loss, take_profit, atr)
+        """
+        import numpy as np
+
+        # Calculate ATR
+        atr = self._calculate_atr_from_arrays(high, low, close, period=14)
+
+        # Track ATR for volatility regime
+        if symbol not in self._atr_history:
+            self._atr_history[symbol] = []
+        self._atr_history[symbol].append(atr)
+        if len(self._atr_history[symbol]) > self._atr_window:
+            self._atr_history[symbol] = self._atr_history[symbol][-self._atr_window:]
+
+        # Calculate stops
+        sl_distance = atr * sl_atr_mult
+        tp_distance = atr * tp_atr_mult
+
+        if is_long:
+            stop_loss = entry_price - sl_distance
+            take_profit = entry_price + tp_distance
+        else:
+            stop_loss = entry_price + sl_distance
+            take_profit = entry_price - tp_distance
+
+        logger.debug(
+            f"Volatility stops for {symbol}: ATR={atr:.5f}, "
+            f"SL={stop_loss:.5f}, TP={take_profit:.5f}"
+        )
+
+        return stop_loss, take_profit, atr
+
+    def _calculate_atr_from_arrays(
+        self,
+        high: List[float],
+        low: List[float],
+        close: List[float],
+        period: int = 14
+    ) -> float:
+        """Calculate ATR from price arrays."""
+        import numpy as np
+
+        high = np.array(high)
+        low = np.array(low)
+        close = np.array(close)
+
+        if len(close) < period + 1:
+            return high[-1] - low[-1] if len(high) > 0 else 0.0
+
+        tr_list = []
+        for i in range(-period, 0):
+            h_l = high[i] - low[i]
+            h_pc = abs(high[i] - close[i-1]) if i > -period else h_l
+            l_pc = abs(low[i] - close[i-1]) if i > -period else h_l
+            tr_list.append(max(h_l, h_pc, l_pc))
+
+        return float(np.mean(tr_list))
+
+    def get_volatility_scalar(self, symbol: str) -> float:
+        """
+        Get position size scalar based on volatility regime.
+
+        High volatility (ATR > 1.5x avg) -> reduce to 0.5x
+        Low volatility (ATR < 0.5x avg) -> increase to 1.2x
+        Normal -> 1.0x
+
+        Args:
+            symbol: Trading symbol
+
+        Returns:
+            Position size scalar
+        """
+        if symbol not in self._atr_history or len(self._atr_history[symbol]) < 20:
+            return 1.0
+
+        import numpy as np
+        avg_atr = np.mean(self._atr_history[symbol])
+        current_atr = self._atr_history[symbol][-1]
+
+        if avg_atr == 0:
+            return 1.0
+
+        vol_ratio = current_atr / avg_atr
+
+        if vol_ratio > 1.5:
+            return 0.5  # High vol - reduce size
+        elif vol_ratio < 0.5:
+            return 1.2  # Low vol - can increase slightly
+        else:
+            return 1.0
+
+    # ==================== ENHANCED KELLY CRITERION ====================
+
+    def calculate_kelly_from_recent_trades(self, fraction: float = 0.25) -> float:
+        """
+        Calculate Kelly criterion position size from recent 50 trades.
+
+        f = (win_rate * avg_win - (1-win_rate) * avg_loss) / avg_win
+
+        Capped at fraction of Kelly for safety (default 25% = quarter Kelly).
+
+        Args:
+            fraction: Fraction of full Kelly to use (0.25 = quarter Kelly)
+
+        Returns:
+            Risk percentage (0 to max_risk_per_trade_pct)
+        """
+        import numpy as np
+
+        if len(self._recent_trades) < 20:
+            # Not enough recent data, use conservative default
+            return min(self.rules.max_risk_per_trade_pct, 0.5)
+
+        wins = [t for t in self._recent_trades if t['is_winner']]
+        losses = [t for t in self._recent_trades if not t['is_winner']]
+
+        if not wins or not losses:
+            return 0.5
+
+        win_rate = len(wins) / len(self._recent_trades)
+        avg_win = np.mean([t['pnl'] for t in wins])
+        avg_loss = np.mean([t['pnl'] for t in losses])
+
+        if avg_win == 0 or avg_loss == 0:
+            return 0.5
+
+        # Kelly formula: f = (p * b - q) / b
+        # where p = win rate, q = 1-p, b = avg_win/avg_loss
+        p = win_rate
+        q = 1 - p
+        b = avg_win / avg_loss
+
+        kelly = (p * b - q) / b
+
+        # Apply fraction (quarter Kelly for safety)
+        fractional_kelly = kelly * fraction
+
+        # Convert to percentage and cap
+        risk_pct = max(0.1, min(self.rules.max_risk_per_trade_pct, fractional_kelly * 100))
+
+        logger.debug(
+            f"Kelly from recent {len(self._recent_trades)} trades: "
+            f"win_rate={win_rate:.2f}, ratio={b:.2f}, "
+            f"full_kelly={kelly:.4f}, risk={risk_pct:.2f}%"
+        )
+
+        return risk_pct
+
+    def calculate_disagreement_scalar(self, model_agreement: float) -> float:
+        """
+        Calculate position size scalar based on model agreement.
+
+        - Agreement > 0.8: Full size (1.0)
+        - Agreement 0.5-0.8: Half size (0.5)
+        - Agreement < 0.5: Skip (0.0)
+
+        Args:
+            model_agreement: Agreement score from ML ensemble (0-1)
+
+        Returns:
+            Position size scalar (0.0, 0.5, or 1.0)
+        """
+        if model_agreement >= 0.8:
+            return 1.0
+        elif model_agreement >= 0.5:
+            return 0.5
+        else:
+            logger.info(f"Low model agreement ({model_agreement:.2f}) - trade blocked")
+            return 0.0
+
+    def calculate_optimal_position_size(
+        self,
+        symbol: str,
+        entry_price: float,
+        stop_loss_price: float,
+        account_equity: float,
+        symbol_info: Dict[str, Any],
+        signal_confidence: float = 0.5,
+        model_agreement: float = 1.0
+    ) -> Tuple[float, Dict[str, Any]]:
+        """
+        Calculate optimal position size using all risk factors.
+
+        Combines:
+        - Kelly criterion from recent trades
+        - Drawdown scaling
+        - Volatility regime scaling
+        - Model disagreement scaling
+        - Signal confidence
+
+        Args:
+            symbol: Trading symbol
+            entry_price: Intended entry price
+            stop_loss_price: Stop loss price
+            account_equity: Current account equity
+            symbol_info: Symbol specifications
+            signal_confidence: Signal confidence (0-1)
+            model_agreement: Model agreement score (0-1)
+
+        Returns:
+            Tuple of (lot_size, calculation_details)
+        """
+        if self.state.is_locked:
+            return 0.0, {"error": "Account locked", "reason": self.state.lock_reason}
+
+        # 1. Base risk from Kelly
+        kelly_risk_pct = self.calculate_kelly_from_recent_trades()
+
+        # 2. Apply drawdown scaling
+        dd_scaled_risk = self._apply_drawdown_scaling(kelly_risk_pct)
+
+        # 3. Apply daily loss scaling (if applicable)
+        if self.rules.max_daily_loss_pct:
+            dd_scaled_risk = self._apply_daily_loss_scaling(dd_scaled_risk)
+
+        # 4. Apply volatility scaling
+        vol_scalar = self.get_volatility_scalar(symbol)
+        vol_scaled_risk = dd_scaled_risk * vol_scalar
+
+        # 5. Apply disagreement scaling
+        disagree_scalar = self.calculate_disagreement_scalar(model_agreement)
+        if disagree_scalar == 0:
+            return 0.0, {"error": "Model disagreement too high", "agreement": model_agreement}
+
+        final_risk_pct = vol_scaled_risk * disagree_scalar
+
+        # 6. Apply signal confidence scaling
+        final_risk_pct *= (0.5 + signal_confidence * 0.5)
+
+        # Calculate risk amount
+        risk_amount = account_equity * (final_risk_pct / 100)
+
+        # Calculate lot size
+        sl_distance = abs(entry_price - stop_loss_price)
+        if sl_distance == 0:
+            return 0.0, {"error": "Invalid stop loss (same as entry)"}
+
+        tick_value = symbol_info.get("trade_tick_value", 1)
+        tick_size = symbol_info.get("trade_tick_size", 0.01)
+
+        if tick_size == 0:
+            return 0.0, {"error": "Invalid tick size"}
+
+        sl_ticks = sl_distance / tick_size
+        if sl_ticks == 0 or tick_value == 0:
+            return 0.0, {"error": "Cannot calculate position size"}
+
+        lot_size = risk_amount / (sl_ticks * tick_value)
+
+        # Apply lot constraints
+        vol_min = symbol_info.get("volume_min", 0.01)
+        vol_max = symbol_info.get("volume_max", 100)
+        vol_step = symbol_info.get("volume_step", 0.01)
+
+        lot_size = max(vol_min, lot_size)
+        lot_size = min(vol_max, lot_size)
+
+        if vol_step > 0:
+            lot_size = round(lot_size / vol_step) * vol_step
+
+        details = {
+            "kelly_risk_pct": kelly_risk_pct,
+            "dd_scaled_risk_pct": dd_scaled_risk,
+            "vol_scalar": vol_scalar,
+            "vol_scaled_risk_pct": vol_scaled_risk,
+            "disagree_scalar": disagree_scalar,
+            "final_risk_pct": final_risk_pct,
+            "risk_amount": risk_amount,
+            "signal_confidence": signal_confidence,
+            "model_agreement": model_agreement,
+            "lot_size": lot_size,
+            "current_drawdown_pct": self.get_current_drawdown_pct(),
+            "recent_trades_count": len(self._recent_trades),
+        }
+
+        logger.debug(f"Optimal position size: {lot_size} lots ({details})")
+
+        return lot_size, details
     
     def check_consistency_rule(self, potential_daily_profit: float) -> bool:
         """

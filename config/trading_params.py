@@ -55,6 +55,54 @@ PARAMS = {
     'weight_lead_lag': 0.20,
 }
 
+# =============================================================================
+# ONLINE LEARNING CONFIG
+# =============================================================================
+# Enable with --online-learning flag or by setting enabled=True
+# Works alongside periodic retraining from continuous_learning.py
+
+ONLINE_LEARNING = {
+    # Master switch (default OFF for safety)
+    'enabled': False,
+
+    # Learning rate (very conservative to prevent drift)
+    'learning_rate': 1e-5,
+
+    # Minimum trades before starting online updates
+    # Need baseline performance to compare against
+    'min_trades': 50,
+
+    # Outlier filtering - skip trades with PnL > N * rolling_std
+    'outlier_std': 5.0,
+
+    # Accuracy drop threshold to pause learning
+    # If rolling accuracy drops by >5%, pause for 24 hours
+    'accuracy_drop_threshold': 0.05,
+
+    # Duration to pause learning when degradation detected (hours)
+    'pause_duration_hours': 24,
+
+    # Weight drift threshold to trigger validation
+    # If L2 norm of daily weight changes exceeds this, validate
+    'weight_drift_threshold': 0.1,
+
+    # Only update during stable regimes (HireVAE confidence > this)
+    'regime_confidence_threshold': 0.7,
+
+    # Rolling window for accuracy tracking
+    'rolling_window': 20,
+
+    # How often to run full validation (hours)
+    'validation_interval_hours': 24,
+
+    # EMA factor for meta-learner weight updates
+    # new = ema_factor * old + (1-ema_factor) * update
+    'meta_ema_factor': 0.999,
+
+    # Mamba context buffer size per symbol
+    'context_buffer_size': 50,
+}
+
 
 # Asset-specific overrides
 ASSET_OVERRIDES = {
