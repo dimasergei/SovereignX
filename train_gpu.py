@@ -37,6 +37,7 @@ from typing import Dict, List, Tuple, Optional
 from datetime import datetime
 
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -938,6 +939,56 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
     train_data = data['train']
     test_data = data['test']
 
+    # Columns to exclude (non-feature columns)
+    EXCLUDE_COLS = {
+        'time', 'datetime', 'date', 'timestamp',
+        'open', 'high', 'low', 'close', 'volume',
+        'tick_volume', 'spread', 'real_volume',
+        'symbol', 'timeframe'
+    }
+
+    def extract_features_labels(df):
+        """Extract numeric features and labels from dataframe."""
+        if isinstance(df, pd.DataFrame):
+            # Drop non-feature columns
+            feature_cols = [c for c in df.columns if c.lower() not in EXCLUDE_COLS]
+
+            # Also drop any non-numeric columns
+            numeric_cols = []
+            for col in feature_cols:
+                if pd.api.types.is_numeric_dtype(df[col]):
+                    numeric_cols.append(col)
+
+            if not numeric_cols:
+                # Fallback: select all numeric columns
+                numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+
+            features = df[numeric_cols].values
+
+            # Try to find label column (future_return, future_direction, target, label)
+            label_cols = ['future_return', 'future_direction', 'target', 'label', 'returns']
+            labels = None
+            for lc in label_cols:
+                if lc in df.columns:
+                    labels = df[lc].values
+                    break
+
+            if labels is None:
+                # Use returns as label if available, otherwise zeros
+                if 'returns' in numeric_cols:
+                    idx = numeric_cols.index('returns')
+                    labels = features[:, idx].copy()
+                else:
+                    labels = np.zeros(len(features))
+
+            return features, labels
+        else:
+            # Numpy array
+            if df.shape[1] > 52:
+                return df[:, :52], df[:, -1]
+            else:
+                return df, np.zeros(len(df))
+
     # Handle different data formats
     if isinstance(train_data, dict):
         # Check if it's our new format with 'features' and 'labels' keys
@@ -954,22 +1005,12 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
             test_labels = []
 
             for symbol, df in train_data.items():
-                if hasattr(df, 'values'):
-                    features = df.values[:, :-1] if df.shape[1] > 52 else df.values
-                    labels = df.values[:, -1] if df.shape[1] > 52 else np.zeros(len(df))
-                else:
-                    features = df[:, :-1] if df.shape[1] > 52 else df
-                    labels = df[:, -1] if df.shape[1] > 52 else np.zeros(len(df))
+                features, labels = extract_features_labels(df)
                 train_features.append(features)
                 train_labels.append(labels)
 
             for symbol, df in test_data.items():
-                if hasattr(df, 'values'):
-                    features = df.values[:, :-1] if df.shape[1] > 52 else df.values
-                    labels = df.values[:, -1] if df.shape[1] > 52 else np.zeros(len(df))
-                else:
-                    features = df[:, :-1] if df.shape[1] > 52 else df
-                    labels = df[:, -1] if df.shape[1] > 52 else np.zeros(len(df))
+                features, labels = extract_features_labels(df)
                 test_features.append(features)
                 test_labels.append(labels)
 
@@ -979,10 +1020,8 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
             y_test = np.concatenate(test_labels, axis=0)
     else:
         # Array format
-        X_train = train_data[:, :-1] if train_data.shape[1] > 52 else train_data
-        y_train = train_data[:, -1] if train_data.shape[1] > 52 else np.zeros(len(train_data))
-        X_test = test_data[:, :-1] if test_data.shape[1] > 52 else test_data
-        y_test = test_data[:, -1] if test_data.shape[1] > 52 else np.zeros(len(test_data))
+        X_train, y_train = extract_features_labels(train_data)
+        X_test, y_test = extract_features_labels(test_data)
 
     # Ensure correct feature dimension
     if X_train.shape[1] > 52:
