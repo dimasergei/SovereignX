@@ -30,6 +30,18 @@ from .quality import (
     SignalMetrics,
 )
 
+# Signal filters (disagreement sizing, spread filter, time filter, etc.)
+from .signal_filters import (
+    SignalFilterPipeline,
+    DisagreementSizer,
+    SpreadFilter,
+    TimeOfDayFilter,
+    VolatilityScaledStops,
+    KellyCriterionSizer,
+    FilterResult,
+    MarketData,
+)
+
 # Multi-timeframe confluence
 try:
     from .confluence import (
@@ -86,6 +98,15 @@ __all__ = [
     'SignalQuality',
     'SignalFilter',
     'SignalMetrics',
+    # Signal filters
+    'SignalFilterPipeline',
+    'DisagreementSizer',
+    'SpreadFilter',
+    'TimeOfDayFilter',
+    'VolatilityScaledStops',
+    'KellyCriterionSizer',
+    'FilterResult',
+    'MarketData',
     # Confluence
     'MultiTimeframeAnalyzer',
     'ConfluenceSignal',
