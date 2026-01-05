@@ -496,6 +496,11 @@ class MLSignalAdapter:
         self._prediction_cache = {}
         self._cache_ttl_seconds = 60
 
+        # Online learning (disabled by default)
+        self._online_learning_enabled = False
+        self._safeguards = None
+        self._mamba_context = None
+
         if load_models:
             self._load_models()
 
@@ -948,8 +953,438 @@ class MLSignalAdapter:
             'meta_norm_loaded': self.meta_mean is not None,
             'cache_size': len(self._prediction_cache),
             'model_path': str(MODEL_PATH),
+            'online_learning_enabled': self._online_learning_enabled,
+            'online_trades_recorded': len(self._pnl_history) if hasattr(self, '_pnl_history') else 0,
         }
 
     def clear_cache(self):
         """Clear prediction cache."""
         self._prediction_cache = {}
+
+    # =========================================================================
+    # ONLINE LEARNING
+    # =========================================================================
+
+    def enable_online_learning(
+        self,
+        learning_rate: float = 1e-5,
+        min_trades: int = 50,
+        outlier_std: float = 5.0,
+        notifier: Optional[Any] = None
+    ):
+        """
+        Enable online learning for real-time model adaptation.
+
+        Args:
+            learning_rate: Learning rate for online updates (very conservative)
+            min_trades: Minimum trades before starting online learning
+            outlier_std: PnL outlier threshold in standard deviations
+            notifier: Optional notifier for alerts
+        """
+        if not TORCH_AVAILABLE:
+            logger.warning("Cannot enable online learning - PyTorch not available")
+            return
+
+        self._online_learning_enabled = True
+        self._online_learning_rate = learning_rate
+        self._online_min_trades = min_trades
+        self._online_outlier_std = outlier_std
+
+        # Initialize tracking buffers
+        self._pnl_history: List[float] = []
+        self._context_buffers: Dict[str, List[Dict]] = {}
+        self._context_buffer_size = 50
+
+        # Import and initialize safeguards
+        try:
+            from core.online_learning_safeguards import (
+                OnlineLearningGuard, MambaContextBuffer
+            )
+            self._safeguards = OnlineLearningGuard(
+                config={
+                    'enabled': True,
+                    'learning_rate': learning_rate,
+                    'min_trades': min_trades,
+                    'outlier_std': outlier_std,
+                },
+                notifier=notifier
+            )
+            self._mamba_context = MambaContextBuffer(buffer_size=50)
+        except ImportError:
+            logger.warning("OnlineLearningGuard not available, using basic safeguards")
+            self._safeguards = None
+            self._mamba_context = None
+
+        # Create optimizers for online updates (if models loaded)
+        self._setup_online_optimizers()
+
+        logger.info(
+            f"Online learning enabled: lr={learning_rate}, "
+            f"min_trades={min_trades}, outlier_std={outlier_std}"
+        )
+
+    def _setup_online_optimizers(self):
+        """Set up optimizers for online model updates."""
+        if not TORCH_AVAILABLE:
+            return
+
+        # HireVAE optimizer - only update encoder, freeze decoder
+        if self.hirevae_model is not None:
+            # Freeze decoder
+            for param in self.hirevae_model.decoder.parameters():
+                param.requires_grad = False
+
+            # Only optimize encoder and regime head
+            encoder_params = list(self.hirevae_model.encoder.parameters()) + \
+                           list(self.hirevae_model.regime_head.parameters())
+            self._hirevae_optimizer = torch.optim.Adam(
+                encoder_params,
+                lr=self._online_learning_rate
+            )
+
+        # Meta-learner optimizer - update attention and combiner
+        if self.meta_model is not None:
+            self._meta_optimizer = torch.optim.Adam(
+                self.meta_model.parameters(),
+                lr=self._online_learning_rate
+            )
+
+            # Store original weights for EMA updates
+            self._meta_original_weights = {
+                name: param.clone().detach()
+                for name, param in self.meta_model.named_parameters()
+            }
+
+    def record_trade_outcome(
+        self,
+        symbol: str,
+        entry_features: np.ndarray,
+        action: int,
+        pnl: float,
+        exit_features: Optional[np.ndarray] = None,
+        model_predictions: Optional[Dict[str, float]] = None
+    ) -> Dict[str, Any]:
+        """
+        Record trade outcome for online learning.
+
+        This is the main entry point for online learning. Call this when a trade closes.
+
+        Args:
+            symbol: Trading symbol
+            entry_features: Feature array at trade entry
+            action: Action taken (1=buy, -1=sell, 0=hold)
+            pnl: Realized P&L
+            exit_features: Feature array at trade exit (optional)
+            model_predictions: Dict of model name -> predicted direction
+
+        Returns:
+            Dict with update results
+        """
+        if not getattr(self, '_online_learning_enabled', False):
+            return {'status': 'disabled'}
+
+        if not TORCH_AVAILABLE:
+            return {'status': 'no_torch'}
+
+        result = {
+            'status': 'recorded',
+            'updates': {},
+            'pnl': pnl,
+            'action': action,
+        }
+
+        # Track PnL history
+        self._pnl_history.append(pnl)
+
+        # Calculate log-scaled reward to prevent outlier dominance
+        reward = self._calculate_reward(pnl)
+
+        # Filter outliers
+        if self._is_outlier(pnl):
+            result['status'] = 'outlier_filtered'
+            logger.debug(f"Outlier PnL filtered: {pnl}")
+            return result
+
+        # Check safeguards
+        if self._safeguards:
+            self._safeguards.record_trade(pnl)
+
+            # Get regime confidence
+            regime_conf = 0.5
+            if self.hirevae_model is not None and entry_features is not None:
+                try:
+                    features_norm = self._normalize_features(entry_features)
+                    if len(features_norm.shape) == 1:
+                        features_norm = features_norm[np.newaxis, :]
+                    features_tensor = torch.FloatTensor(features_norm).to(self.device)
+                    with torch.no_grad():
+                        outputs = self.hirevae_model(features_tensor)
+                        regime_conf = outputs['regime_probs'].max().item()
+                except:
+                    pass
+
+            should_update, reason = self._safeguards.should_update(
+                regime_confidence=regime_conf
+            )
+
+            if not should_update:
+                result['status'] = 'safeguard_blocked'
+                result['reason'] = reason
+                return result
+
+        # Skip if reward signal too weak
+        if abs(reward) < 0.1:
+            result['status'] = 'weak_signal'
+            return result
+
+        # Perform online updates
+        try:
+            # 1. Update HireVAE (regime encoder)
+            if self.hirevae_model is not None and entry_features is not None:
+                hirevae_result = self._online_update_hirevae(entry_features, reward)
+                result['updates']['hirevae'] = hirevae_result
+
+            # 2. Update Meta-Learner
+            if self.meta_model is not None and model_predictions and entry_features is not None:
+                actual_outcome = 1 if pnl > 0 else (-1 if pnl < 0 else 0)
+                meta_result = self._online_update_meta(
+                    entry_features, model_predictions, actual_outcome
+                )
+                result['updates']['meta'] = meta_result
+
+            # 3. Update Mamba context (no weight updates, just context)
+            if self._mamba_context and entry_features is not None:
+                self._mamba_context.add(
+                    symbol=symbol,
+                    features=entry_features[-1] if len(entry_features.shape) > 1 else entry_features,
+                    outcome=pnl,
+                    action=action
+                )
+                result['updates']['mamba_context'] = {'added': True}
+
+            result['status'] = 'updated'
+
+        except Exception as e:
+            logger.error(f"Online update failed: {e}")
+            result['status'] = 'error'
+            result['error'] = str(e)
+
+        return result
+
+    def _calculate_reward(self, pnl: float) -> float:
+        """
+        Calculate log-scaled reward to prevent outlier dominance.
+
+        reward = sign(pnl) * log(1 + abs(pnl))
+        """
+        return np.sign(pnl) * np.log1p(abs(pnl))
+
+    def _is_outlier(self, pnl: float) -> bool:
+        """Check if PnL is an outlier based on rolling statistics."""
+        if len(self._pnl_history) < 10:
+            return False
+
+        pnl_std = np.std(self._pnl_history[-100:])  # Last 100 trades
+        threshold = self._online_outlier_std * pnl_std
+
+        return abs(pnl) > threshold
+
+    def _online_update_hirevae(
+        self,
+        features: np.ndarray,
+        reward: float
+    ) -> Dict[str, Any]:
+        """
+        Online update for HireVAE encoder.
+
+        Only updates encoder weights slightly toward features that
+        produced positive reward. Decoder is frozen.
+
+        Args:
+            features: Feature array
+            reward: Log-scaled reward
+
+        Returns:
+            Update result dict
+        """
+        if not hasattr(self, '_hirevae_optimizer'):
+            return {'status': 'no_optimizer'}
+
+        try:
+            self.hirevae_model.train()
+
+            # Normalize and prepare features
+            features_norm = self._normalize_features(features)
+            if len(features_norm.shape) == 1:
+                features_norm = features_norm[np.newaxis, :]
+            elif len(features_norm.shape) == 3:
+                features_norm = features_norm[:, -1, :]  # Take last timestep
+
+            features_tensor = torch.FloatTensor(features_norm).to(self.device)
+
+            # Forward pass
+            outputs = self.hirevae_model(features_tensor)
+
+            # Create target: reinforce regime prediction if reward is positive
+            # We want the model to be more confident in regimes that led to profits
+            regime_probs = outputs['regime_probs']
+
+            if reward > 0:
+                # Positive reward: sharpen the distribution (increase confidence)
+                target = regime_probs.detach() ** 0.5  # Sharpen
+                target = target / target.sum(dim=-1, keepdim=True)
+            else:
+                # Negative reward: soften the distribution (decrease confidence)
+                target = regime_probs.detach() ** 2  # Soften
+                target = target / target.sum(dim=-1, keepdim=True)
+
+            # KL divergence loss scaled by reward magnitude
+            loss = F.kl_div(
+                F.log_softmax(outputs['regime_probs'], dim=-1),
+                target,
+                reduction='batchmean'
+            ) * abs(reward) * 0.1  # Scale down
+
+            # Backward pass
+            self._hirevae_optimizer.zero_grad()
+            loss.backward()
+
+            # Clip gradients
+            torch.nn.utils.clip_grad_norm_(
+                self.hirevae_model.encoder.parameters(),
+                max_norm=1.0
+            )
+
+            self._hirevae_optimizer.step()
+            self.hirevae_model.eval()
+
+            return {
+                'status': 'updated',
+                'loss': loss.item(),
+                'reward': reward
+            }
+
+        except Exception as e:
+            self.hirevae_model.eval()
+            logger.debug(f"HireVAE online update failed: {e}")
+            return {'status': 'error', 'error': str(e)}
+
+    def _online_update_meta(
+        self,
+        features: np.ndarray,
+        model_predictions: Dict[str, float],
+        actual_outcome: int
+    ) -> Dict[str, Any]:
+        """
+        Online update for Meta-Learner attention weights.
+
+        Updates attention weights to favor models that predicted correctly.
+        Uses exponential moving average for stability.
+
+        Args:
+            features: Feature array
+            model_predictions: Dict of model name -> predicted direction
+            actual_outcome: Actual outcome (-1, 0, or 1)
+
+        Returns:
+            Update result dict
+        """
+        if not hasattr(self, '_meta_optimizer'):
+            return {'status': 'no_optimizer'}
+
+        try:
+            self.meta_model.train()
+
+            # Prepare features
+            features_norm = self._normalize_features(features)
+            if len(features_norm.shape) == 1:
+                features_norm = features_norm[np.newaxis, :]
+            elif len(features_norm.shape) == 3:
+                features_norm = features_norm[:, -1, :]
+
+            features_tensor = torch.FloatTensor(features_norm).to(self.device)
+
+            # Prepare model predictions tensor
+            model_preds = torch.zeros(1, 4, 2, device=self.device)
+            for i, name in enumerate(['hirevae', 'mamba', 'dt', 'ppo']):
+                if name in model_predictions:
+                    model_preds[0, i, 0] = model_predictions[name]
+                    model_preds[0, i, 1] = 0.5  # Default confidence
+
+            # Get regime
+            regime_tensor = torch.tensor([0], device=self.device)
+
+            # Forward pass
+            outputs = self.meta_model(features_tensor, model_preds, regime_tensor)
+
+            # Target: reward models that predicted correctly
+            target_direction = torch.tensor([float(actual_outcome)], device=self.device)
+            target_confidence = torch.tensor([1.0], device=self.device)
+
+            # Loss on direction and confidence
+            direction_loss = F.mse_loss(outputs['direction'], target_direction)
+            confidence_loss = F.mse_loss(outputs['confidence'], target_confidence)
+            loss = direction_loss + 0.1 * confidence_loss
+
+            # Backward pass
+            self._meta_optimizer.zero_grad()
+            loss.backward()
+
+            # Clip gradients
+            torch.nn.utils.clip_grad_norm_(
+                self.meta_model.parameters(),
+                max_norm=1.0
+            )
+
+            self._meta_optimizer.step()
+
+            # Apply EMA to keep weights stable
+            # new_weight = 0.999 * old_weight + 0.001 * current_weight
+            ema_factor = 0.999
+            with torch.no_grad():
+                for name, param in self.meta_model.named_parameters():
+                    if name in self._meta_original_weights:
+                        param.data = ema_factor * self._meta_original_weights[name] + \
+                                    (1 - ema_factor) * param.data
+                        self._meta_original_weights[name] = param.clone().detach()
+
+            self.meta_model.eval()
+
+            return {
+                'status': 'updated',
+                'loss': loss.item(),
+                'actual': actual_outcome
+            }
+
+        except Exception as e:
+            self.meta_model.eval()
+            logger.debug(f"Meta-learner online update failed: {e}")
+            return {'status': 'error', 'error': str(e)}
+
+    def get_mamba_context(self, symbol: str) -> Optional[np.ndarray]:
+        """
+        Get context features for Mamba model.
+
+        Returns recent trade context to prepend to input sequence.
+
+        Args:
+            symbol: Trading symbol
+
+        Returns:
+            Context features or None
+        """
+        if self._mamba_context:
+            return self._mamba_context.get_context(symbol)
+        return None
+
+    def get_online_learning_status(self) -> Dict[str, Any]:
+        """Get status of online learning."""
+        status = {
+            'enabled': getattr(self, '_online_learning_enabled', False),
+            'trades_recorded': len(getattr(self, '_pnl_history', [])),
+        }
+
+        if self._safeguards:
+            status.update(self._safeguards.get_status())
+
+        return status

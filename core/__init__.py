@@ -33,6 +33,13 @@ from .risk_engine import (
     create_the5ers_rules,
 )
 
+from .online_learning_safeguards import (
+    OnlineLearningGuard,
+    OnlineLearningState,
+    MambaContextBuffer,
+    OnlineUpdateTracker,
+)
+
 
 __all__ = [
     # Exceptions
@@ -62,4 +69,10 @@ __all__ = [
     'ViolationType',
     'create_gft_rules',
     'create_the5ers_rules',
+
+    # Online Learning
+    'OnlineLearningGuard',
+    'OnlineLearningState',
+    'MambaContextBuffer',
+    'OnlineUpdateTracker',
 ]
