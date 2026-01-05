@@ -944,12 +944,23 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
         'time', 'datetime', 'date', 'timestamp',
         'open', 'high', 'low', 'close', 'volume',
         'tick_volume', 'spread', 'real_volume',
-        'symbol', 'timeframe'
+        'symbol', 'timeframe', 'future_return', 'future_direction'
     }
 
     def extract_features_labels(df):
         """Extract numeric features and labels from dataframe."""
         if isinstance(df, pd.DataFrame):
+            # Calculate returns from close prices
+            if 'close' in df.columns:
+                close = df['close'].values
+                returns = np.zeros(len(close))
+                returns[1:] = (close[1:] - close[:-1]) / (close[:-1] + 1e-10)
+                labels = returns
+            elif 'future_return' in df.columns:
+                labels = df['future_return'].values
+            else:
+                labels = np.zeros(len(df))
+
             # Drop non-feature columns
             feature_cols = [c for c in df.columns if c.lower() not in EXCLUDE_COLS]
 
@@ -960,26 +971,15 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
                     numeric_cols.append(col)
 
             if not numeric_cols:
-                # Fallback: select all numeric columns
-                numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+                # Fallback: select all numeric columns excluding OHLCV
+                all_numeric = df.select_dtypes(include=[np.number]).columns.tolist()
+                numeric_cols = [c for c in all_numeric if c.lower() not in EXCLUDE_COLS]
 
-            features = df[numeric_cols].values
-
-            # Try to find label column (future_return, future_direction, target, label)
-            label_cols = ['future_return', 'future_direction', 'target', 'label', 'returns']
-            labels = None
-            for lc in label_cols:
-                if lc in df.columns:
-                    labels = df[lc].values
-                    break
-
-            if labels is None:
-                # Use returns as label if available, otherwise zeros
-                if 'returns' in numeric_cols:
-                    idx = numeric_cols.index('returns')
-                    labels = features[:, idx].copy()
-                else:
-                    labels = np.zeros(len(features))
+            if numeric_cols:
+                features = df[numeric_cols].values
+            else:
+                # Last resort: use all numeric
+                features = df.select_dtypes(include=[np.number]).values
 
             return features, labels
         else:
@@ -1008,6 +1008,7 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
                 features, labels = extract_features_labels(df)
                 train_features.append(features)
                 train_labels.append(labels)
+                logger.info(f"  {symbol} train: {features.shape}, returns range: [{labels.min():.4f}, {labels.max():.4f}]")
 
             for symbol, df in test_data.items():
                 features, labels = extract_features_labels(df)
@@ -1067,11 +1068,26 @@ def normalize_data(X_train: np.ndarray, X_test: np.ndarray) -> Tuple[np.ndarray,
     return X_train_norm, X_test_norm, mean, std
 
 
-def create_direction_labels(y: np.ndarray) -> np.ndarray:
-    """Convert returns to direction labels (0=sell, 1=hold, 2=buy)."""
+def create_direction_labels(y: np.ndarray, threshold: float = 0.001) -> np.ndarray:
+    """
+    Convert returns to direction labels (0=sell, 1=hold, 2=buy).
+
+    Thresholds:
+    - Class 0 (sell): ret < -threshold
+    - Class 1 (hold): -threshold <= ret <= threshold
+    - Class 2 (buy): ret > threshold
+    """
     labels = np.ones(len(y), dtype=np.int64)  # Default hold
-    labels[y < -0.0001] = 0  # Sell
-    labels[y > 0.0001] = 2   # Buy
+    labels[y < -threshold] = 0  # Sell
+    labels[y > threshold] = 2   # Buy
+
+    # Print distribution
+    counts = np.bincount(labels, minlength=3)
+    total = len(labels)
+    logger.info(f"Label distribution: Sell={counts[0]} ({100*counts[0]/total:.1f}%), "
+                f"Hold={counts[1]} ({100*counts[1]/total:.1f}%), "
+                f"Buy={counts[2]} ({100*counts[2]/total:.1f}%)")
+
     return labels
 
 
@@ -1584,14 +1600,35 @@ def main():
     logger.info(f"Train samples: {len(X_train):,}")
     logger.info(f"Test samples: {len(X_test):,}")
 
+    # Print returns statistics to verify labels will be correct
+    logger.info(f"\nReturns statistics:")
+    logger.info(f"  Min: {y_train.min():.6f}")
+    logger.info(f"  Max: {y_train.max():.6f}")
+    logger.info(f"  Mean: {y_train.mean():.6f}")
+    logger.info(f"  Std: {y_train.std():.6f}")
+    logger.info(f"  Non-zero: {np.sum(y_train != 0):,} / {len(y_train):,}")
+
     total_start = time.time()
 
-    # Train all models
-    # 1. MAE - 100 epochs
-    train_mae(X_train_norm, epochs=100)
+    # Check which models already exist
+    mae_exists = (MODELS_DIR / 'mae_encoder.pt').exists()
+    hirevae_exists = (MODELS_DIR / 'hirevae.pt').exists()
 
-    # 2. HireVAE - 100 epochs
-    train_hirevae(X_train_norm, mean, std, epochs=100)
+    # 1. MAE - 100 epochs (skip if exists)
+    if mae_exists:
+        logger.info("\n" + "="*60)
+        logger.info("SKIPPING MAE - Already trained (mae_encoder.pt exists)")
+        logger.info("="*60)
+    else:
+        train_mae(X_train_norm, epochs=100)
+
+    # 2. HireVAE - 100 epochs (skip if exists)
+    if hirevae_exists:
+        logger.info("\n" + "="*60)
+        logger.info("SKIPPING HireVAE - Already trained (hirevae.pt exists)")
+        logger.info("="*60)
+    else:
+        train_hirevae(X_train_norm, mean, std, epochs=100)
 
     # 3. TransformerMamba (fixed!) - 50 epochs
     train_mamba(X_train_norm, y_train, epochs=50)
