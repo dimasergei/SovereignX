@@ -7,6 +7,12 @@ Provides three operating modes:
 - 'replace': ML generates signals directly (full ML mode)
 
 Default is 'filter' mode for safe integration.
+
+Models loaded from models/ folder:
+- hirevae.pt + hirevae_norm.npz: Regime detection (4 regimes)
+- mamba.pt: TransformerMamba temporal predictions
+- dt.pt: Decision Transformer offline RL
+- meta.pt + meta_norm.npz: Attention meta-learner ensemble
 """
 
 import logging
@@ -15,13 +21,395 @@ from typing import Optional, Dict, Any, List
 from dataclasses import dataclass, field
 from datetime import datetime
 import numpy as np
-import joblib
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).parent.parent
-MODEL_PATH = PROJECT_ROOT / 'storage' / 'models'
+MODEL_PATH = PROJECT_ROOT / 'models'
 
+# Check for torch availability
+try:
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+    logger.warning("PyTorch not available - ML models will not load")
+
+
+# =============================================================================
+# MODEL ARCHITECTURES (must match train_gpu.py)
+# =============================================================================
+
+if TORCH_AVAILABLE:
+    class TransformerBlock(nn.Module):
+        """Transformer block with pre-norm."""
+        def __init__(self, d_model: int, n_heads: int, dropout: float = 0.1):
+            super().__init__()
+            self.ln1 = nn.LayerNorm(d_model)
+            self.attn = nn.MultiheadAttention(d_model, n_heads, dropout=dropout, batch_first=True)
+            self.ln2 = nn.LayerNorm(d_model)
+            self.mlp = nn.Sequential(
+                nn.Linear(d_model, d_model * 4),
+                nn.GELU(),
+                nn.Dropout(dropout),
+                nn.Linear(d_model * 4, d_model),
+                nn.Dropout(dropout),
+            )
+
+        def forward(self, x: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
+            ln_x = self.ln1(x)
+            attn_out, _ = self.attn(ln_x, ln_x, ln_x, attn_mask=mask)
+            x = x + attn_out
+            x = x + self.mlp(self.ln2(x))
+            return x
+
+
+    class HireVAE(nn.Module):
+        """Hierarchical Regime-Switch VAE for regime detection."""
+        def __init__(
+            self,
+            input_size: int = 52,
+            hidden_size: int = 128,
+            latent_size: int = 32,
+            num_regimes: int = 4,
+        ):
+            super().__init__()
+            self.input_size = input_size
+            self.hidden_size = hidden_size
+            self.latent_size = latent_size
+            self.num_regimes = num_regimes
+            self.regime_names = ['bull_volatile', 'bull_quiet', 'bear_volatile', 'bear_quiet']
+
+            self.encoder = nn.Sequential(
+                nn.Linear(input_size, hidden_size),
+                nn.LayerNorm(hidden_size),
+                nn.GELU(),
+                nn.Dropout(0.1),
+                nn.Linear(hidden_size, hidden_size),
+                nn.GELU(),
+            )
+
+            self.regime_head = nn.Linear(hidden_size, num_regimes)
+            self.mu_heads = nn.ModuleList([nn.Linear(hidden_size, latent_size) for _ in range(num_regimes)])
+            self.logvar_heads = nn.ModuleList([nn.Linear(hidden_size, latent_size) for _ in range(num_regimes)])
+
+            self.regime_embedding = nn.Embedding(num_regimes, hidden_size)
+            self.decoder = nn.Sequential(
+                nn.Linear(latent_size + hidden_size, hidden_size),
+                nn.LayerNorm(hidden_size),
+                nn.GELU(),
+                nn.Dropout(0.1),
+                nn.Linear(hidden_size, hidden_size),
+                nn.GELU(),
+                nn.Linear(hidden_size, input_size),
+            )
+
+        def forward(self, x: torch.Tensor):
+            h = self.encoder(x)
+            regime_logits = self.regime_head(h)
+            regime_probs = F.softmax(regime_logits, dim=-1)
+            regime = torch.argmax(regime_probs, dim=-1)
+            return {
+                'regime_probs': regime_probs,
+                'regime': regime,
+            }
+
+        def get_regime(self, x: torch.Tensor) -> tuple:
+            """Get regime index and name."""
+            with torch.no_grad():
+                outputs = self.forward(x)
+                regime_idx = outputs['regime'].item() if outputs['regime'].dim() == 0 else outputs['regime'][-1].item()
+                regime_name = self.regime_names[regime_idx]
+                confidence = outputs['regime_probs'].max().item()
+                return regime_idx, regime_name, confidence
+
+
+    class TransformerMamba(nn.Module):
+        """GPU-optimized replacement for Mamba using bidirectional Transformers."""
+        def __init__(
+            self,
+            input_size: int = 52,
+            d_model: int = 128,
+            n_heads: int = 4,
+            n_layers: int = 4,
+            seq_len: int = 50,
+            num_classes: int = 3,
+            dropout: float = 0.1,
+            num_regimes: int = 4,
+        ):
+            super().__init__()
+            self.input_size = input_size
+            self.d_model = d_model
+            self.seq_len = seq_len
+            self.num_classes = num_classes
+
+            self.input_proj = nn.Sequential(
+                nn.Linear(input_size, d_model),
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+                nn.Dropout(dropout),
+            )
+
+            self.pos_embed = nn.Parameter(torch.randn(1, seq_len, d_model) * 0.02)
+
+            self.forward_layers = nn.ModuleList([
+                TransformerBlock(d_model, n_heads, dropout) for _ in range(n_layers)
+            ])
+            self.forward_norm = nn.LayerNorm(d_model)
+
+            self.backward_layers = nn.ModuleList([
+                TransformerBlock(d_model, n_heads, dropout) for _ in range(n_layers)
+            ])
+            self.backward_norm = nn.LayerNorm(d_model)
+
+            self.output_norm = nn.LayerNorm(d_model * 2)
+            self.dropout = nn.Dropout(dropout)
+
+            self.direction_head = nn.Sequential(
+                nn.Linear(d_model * 2, d_model),
+                nn.GELU(),
+                nn.Dropout(dropout),
+                nn.Linear(d_model, num_classes),
+            )
+
+            self.confidence_head = nn.Sequential(
+                nn.Linear(d_model * 2, d_model // 2),
+                nn.GELU(),
+                nn.Linear(d_model // 2, 1),
+                nn.Sigmoid(),
+            )
+
+            self.regime_embedding = nn.Embedding(num_regimes, d_model * 2)
+            self.regime_gate = nn.Sequential(
+                nn.Linear(d_model * 2, d_model * 2),
+                nn.Sigmoid(),
+            )
+
+        def forward(self, x: torch.Tensor, regime: torch.Tensor = None):
+            B, T, _ = x.shape
+
+            h = self.input_proj(x)
+            if T <= self.seq_len:
+                h = h + self.pos_embed[:, :T, :]
+
+            h_fwd = h
+            for layer in self.forward_layers:
+                h_fwd = layer(h_fwd)
+            h_fwd = self.forward_norm(h_fwd)
+
+            h_bwd = torch.flip(h, dims=[1])
+            for layer in self.backward_layers:
+                h_bwd = layer(h_bwd)
+            h_bwd = self.backward_norm(h_bwd)
+            h_bwd = torch.flip(h_bwd, dims=[1])
+
+            h_cat = torch.cat([h_fwd, h_bwd], dim=-1)
+            h_last = h_cat[:, -1, :]
+            h_last = self.output_norm(h_last)
+            h_last = self.dropout(h_last)
+
+            if regime is not None:
+                regime_emb = self.regime_embedding(regime)
+                gate = self.regime_gate(regime_emb)
+                h_last = h_last * gate
+
+            direction_logits = self.direction_head(h_last)
+            confidence = self.confidence_head(h_last)
+
+            return direction_logits, confidence
+
+
+    class CausalTransformerBlock(nn.Module):
+        """Transformer block with causal masking."""
+        def __init__(self, d_model: int, n_heads: int, dropout: float = 0.1):
+            super().__init__()
+            self.ln1 = nn.LayerNorm(d_model)
+            self.attn = nn.MultiheadAttention(d_model, n_heads, dropout=dropout, batch_first=True)
+            self.ln2 = nn.LayerNorm(d_model)
+            self.mlp = nn.Sequential(
+                nn.Linear(d_model, d_model * 4),
+                nn.GELU(),
+                nn.Dropout(dropout),
+                nn.Linear(d_model * 4, d_model),
+                nn.Dropout(dropout),
+            )
+
+        def forward(self, x: torch.Tensor):
+            B, T, C = x.shape
+            causal_mask = torch.triu(torch.ones(T, T, device=x.device, dtype=torch.bool), diagonal=1)
+            ln_x = self.ln1(x)
+            attn_out, _ = self.attn(ln_x, ln_x, ln_x, attn_mask=causal_mask)
+            x = x + attn_out
+            x = x + self.mlp(self.ln2(x))
+            return x
+
+
+    class DecisionTransformer(nn.Module):
+        """Decision Transformer for offline RL trading."""
+        def __init__(
+            self,
+            state_dim: int = 52,
+            action_dim: int = 3,
+            d_model: int = 128,
+            n_heads: int = 4,
+            n_layers: int = 4,
+            max_length: int = 20,
+            dropout: float = 0.1,
+        ):
+            super().__init__()
+            self.state_dim = state_dim
+            self.action_dim = action_dim
+            self.d_model = d_model
+            self.max_length = max_length
+
+            self.state_embed = nn.Linear(state_dim, d_model)
+            self.action_embed = nn.Embedding(action_dim, d_model)
+            self.return_embed = nn.Linear(1, d_model)
+            self.pos_embed = nn.Embedding(max_length, d_model)
+            self.type_embed = nn.Embedding(3, d_model)
+
+            self.transformer = nn.ModuleList([
+                CausalTransformerBlock(d_model, n_heads, dropout) for _ in range(n_layers)
+            ])
+
+            self.ln = nn.LayerNorm(d_model)
+            self.dropout = nn.Dropout(dropout)
+            self.action_head = nn.Sequential(
+                nn.Linear(d_model, d_model),
+                nn.GELU(),
+                nn.Linear(d_model, action_dim),
+            )
+
+        def forward(self, states, actions, returns_to_go, timesteps):
+            B, T, _ = states.shape
+
+            state_emb = self.state_embed(states)
+            action_emb = self.action_embed(actions)
+            return_emb = self.return_embed(returns_to_go)
+            pos_emb = self.pos_embed(timesteps)
+
+            type_return = self.type_embed(torch.zeros_like(timesteps))
+            type_state = self.type_embed(torch.ones_like(timesteps))
+            type_action = self.type_embed(torch.full_like(timesteps, 2))
+
+            return_tokens = return_emb + pos_emb + type_return
+            state_tokens = state_emb + pos_emb + type_state
+            action_tokens = action_emb + pos_emb + type_action
+
+            tokens = torch.stack([return_tokens, state_tokens, action_tokens], dim=2)
+            tokens = tokens.reshape(B, 3 * T, self.d_model)
+            tokens = self.dropout(tokens)
+
+            for block in self.transformer:
+                tokens = block(tokens)
+
+            tokens = self.ln(tokens)
+            state_tokens = tokens[:, 1::3, :]
+
+            return self.action_head(state_tokens)
+
+        def predict_action(self, states: torch.Tensor, target_return: float = 0.01) -> tuple:
+            """Predict action given states and target return."""
+            B, T, _ = states.shape
+            device = states.device
+
+            # Create dummy actions (all hold=1)
+            actions = torch.ones(B, T, dtype=torch.long, device=device)
+
+            # Create returns-to-go (decreasing from target)
+            rtg = torch.full((B, T, 1), target_return, device=device)
+
+            # Timesteps
+            timesteps = torch.arange(T, device=device).unsqueeze(0).expand(B, -1)
+
+            with torch.no_grad():
+                logits = self.forward(states, actions, rtg, timesteps)
+                # Take last timestep prediction
+                action_probs = F.softmax(logits[:, -1, :], dim=-1)
+                action = torch.argmax(action_probs, dim=-1)
+                confidence = action_probs.max(dim=-1).values
+
+            return action, confidence
+
+
+    class AttentionMetaLearner(nn.Module):
+        """Meta-learner that combines predictions using attention."""
+        def __init__(
+            self,
+            market_dim: int = 52,
+            num_models: int = 4,
+            num_regimes: int = 4,
+            d_model: int = 64,
+            n_heads: int = 4,
+            dropout: float = 0.1,
+        ):
+            super().__init__()
+            self.market_dim = market_dim
+            self.num_models = num_models
+            self.model_names = ['hirevae', 'mamba', 'dt', 'ppo']
+
+            self.market_proj = nn.Sequential(
+                nn.Linear(market_dim, d_model),
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+            )
+
+            self.pred_proj = nn.Sequential(
+                nn.Linear(2, d_model),  # direction + confidence
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+            )
+
+            self.attn = nn.MultiheadAttention(d_model, n_heads, dropout=dropout, batch_first=True)
+            self.regime_embed = nn.Embedding(num_regimes, d_model)
+
+            self.combiner = nn.Sequential(
+                nn.Linear(d_model * 2, d_model),
+                nn.LayerNorm(d_model),
+                nn.GELU(),
+                nn.Dropout(dropout),
+                nn.Linear(d_model, d_model // 2),
+                nn.GELU(),
+            )
+
+            self.pred_head = nn.Linear(d_model // 2, 3)  # direction, confidence, uncertainty
+            self.model_bias = nn.Parameter(torch.zeros(num_models))
+
+        def forward(self, market_state, model_predictions, regime):
+            B = market_state.shape[0]
+
+            market_emb = self.market_proj(market_state).unsqueeze(1)
+            pred_emb = self.pred_proj(model_predictions)
+
+            attn_out, attn_weights = self.attn(market_emb, pred_emb, pred_emb)
+            attn_out = attn_out.squeeze(1)
+
+            weights = attn_weights.squeeze(1)
+            biased_weights = weights + F.softmax(self.model_bias, dim=0)
+            weights = F.softmax(biased_weights, dim=-1)
+
+            regime_emb = self.regime_embed(regime)
+            combined = torch.cat([attn_out, regime_emb], dim=-1)
+            hidden = self.combiner(combined)
+
+            output = self.pred_head(hidden)
+            direction = torch.tanh(output[:, 0])
+            confidence = torch.sigmoid(output[:, 1])
+            uncertainty = F.softplus(output[:, 2])
+
+            return {
+                'direction': direction,
+                'confidence': confidence,
+                'uncertainty': uncertainty,
+                'weights': weights,
+            }
+
+
+# =============================================================================
+# ML PREDICTION DATACLASS
+# =============================================================================
 
 @dataclass
 class MLPrediction:
@@ -30,15 +418,28 @@ class MLPrediction:
     confidence: float = 0.0  # 0 to 1
     magnitude: float = 0.0  # Expected move
     regime: str = "unknown"
+    regime_confidence: float = 0.0
     model_agreement: float = 0.0  # How many models agree
     individual_predictions: Dict[str, float] = field(default_factory=dict)
+    individual_confidences: Dict[str, float] = field(default_factory=dict)
+    weights: Dict[str, float] = field(default_factory=dict)
     timestamp: datetime = field(default_factory=datetime.now)
     error: Optional[str] = None
 
 
+# =============================================================================
+# ML SIGNAL ADAPTER
+# =============================================================================
+
 class MLSignalAdapter:
     """
     Adapts ML model predictions to trading signals.
+
+    Loads trained models from models/ folder:
+    - hirevae.pt: Regime detection (4 regimes)
+    - mamba.pt: TransformerMamba temporal model
+    - dt.pt: Decision Transformer
+    - meta.pt: Attention meta-learner
 
     Can operate in three modes:
     - 'filter': ML filters rule-based signals (vetoes low confidence)
@@ -53,11 +454,14 @@ class MLSignalAdapter:
             signal = adapter.filter_signal(rule_signal, features)
     """
 
+    REGIME_NAMES = ['bull_volatile', 'bull_quiet', 'bear_volatile', 'bear_quiet']
+
     def __init__(
         self,
         mode: str = 'filter',
         confidence_threshold: float = 0.5,
-        load_models: bool = True
+        load_models: bool = True,
+        device: str = 'auto'
     ):
         """
         Initialize ML signal adapter.
@@ -66,16 +470,28 @@ class MLSignalAdapter:
             mode: Operating mode ('filter', 'confirm', 'replace')
             confidence_threshold: Minimum ML confidence to act
             load_models: Whether to load models on init
+            device: 'cuda', 'cpu', or 'auto'
         """
         self.mode = mode
         self.confidence_threshold = confidence_threshold
 
+        # Set device
+        if device == 'auto':
+            self.device = torch.device('cuda' if TORCH_AVAILABLE and torch.cuda.is_available() else 'cpu')
+        else:
+            self.device = torch.device(device) if TORCH_AVAILABLE else None
+
         self.models_loaded = False
-        self.ensemble = None
-        self.hmm_model = None
-        self.lstm_model = None
-        self.transformer_model = None
-        self.ppo_model = None
+        self.hirevae_model = None
+        self.mamba_model = None
+        self.dt_model = None
+        self.meta_model = None
+
+        # Normalization parameters
+        self.hirevae_mean = None
+        self.hirevae_std = None
+        self.meta_mean = None
+        self.meta_std = None
 
         self._prediction_cache = {}
         self._cache_ttl_seconds = 60
@@ -84,82 +500,145 @@ class MLSignalAdapter:
             self._load_models()
 
     def _load_models(self) -> bool:
-        """Load trained models from disk."""
+        """Load trained models from models/ folder."""
 
-        logger.info("Loading ML models...")
+        if not TORCH_AVAILABLE:
+            logger.error("PyTorch not available - cannot load models")
+            return False
+
+        logger.info(f"Loading ML models from {MODEL_PATH}...")
+        logger.info(f"Device: {self.device}")
 
         models_found = 0
 
-        # Load HMM
-        hmm_path = MODEL_PATH / 'hmm' / 'hmm_regime.joblib'
-        if hmm_path.exists():
+        # Load HireVAE (regime detection)
+        hirevae_path = MODEL_PATH / 'hirevae.pt'
+        hirevae_norm_path = MODEL_PATH / 'hirevae_norm.npz'
+        if hirevae_path.exists():
             try:
-                from models.regime.hmm import HMMRegimeModel
-                self.hmm_model = HMMRegimeModel()
-                self.hmm_model.load(str(hmm_path))
-                models_found += 1
-                logger.info(f"  Loaded HMM model from {hmm_path}")
-            except Exception as e:
-                logger.warning(f"  Failed to load HMM: {e}")
+                checkpoint = torch.load(hirevae_path, map_location=self.device, weights_only=False)
+                config = checkpoint.get('config', {})
 
-        # Load LSTM
-        lstm_path = MODEL_PATH / 'lstm' / 'lstm_attention.joblib'
-        if lstm_path.exists():
-            try:
-                from models.temporal.lstm_attention import LSTMAttentionModel
-                self.lstm_model = LSTMAttentionModel()
-                self.lstm_model.load(str(lstm_path))
-                models_found += 1
-                logger.info(f"  Loaded LSTM model from {lstm_path}")
-            except Exception as e:
-                logger.warning(f"  Failed to load LSTM: {e}")
+                self.hirevae_model = HireVAE(
+                    input_size=config.get('input_size', 52),
+                    hidden_size=config.get('hidden_size', 128),
+                    latent_size=config.get('latent_size', 32),
+                    num_regimes=config.get('num_regimes', 4),
+                ).to(self.device)
 
-        # Load Transformer
-        transformer_path = MODEL_PATH / 'transformer' / 'transformer.joblib'
-        if transformer_path.exists():
-            try:
-                from models.temporal.transformer import TemporalTransformer
-                self.transformer_model = TemporalTransformer()
-                self.transformer_model.load(str(transformer_path))
+                self.hirevae_model.load_state_dict(checkpoint['state_dict'])
+                self.hirevae_model.eval()
                 models_found += 1
-                logger.info(f"  Loaded Transformer model from {transformer_path}")
-            except Exception as e:
-                logger.warning(f"  Failed to load Transformer: {e}")
+                logger.info(f"  Loaded HireVAE from {hirevae_path}")
 
-        # Load PPO (stable-baselines3)
-        ppo_path = MODEL_PATH / 'ppo' / 'ppo_trader.zip'
-        if ppo_path.exists():
+                # Load normalization
+                if hirevae_norm_path.exists():
+                    norm_data = np.load(hirevae_norm_path)
+                    self.hirevae_mean = norm_data['mean']
+                    self.hirevae_std = norm_data['std']
+                    logger.info(f"  Loaded HireVAE normalization")
+
+            except Exception as e:
+                logger.warning(f"  Failed to load HireVAE: {e}")
+
+        # Load TransformerMamba (temporal predictions)
+        mamba_path = MODEL_PATH / 'mamba.pt'
+        if mamba_path.exists():
             try:
-                from stable_baselines3 import PPO
-                self.ppo_model = PPO.load(str(ppo_path))
+                checkpoint = torch.load(mamba_path, map_location=self.device, weights_only=False)
+                config = checkpoint.get('config', {})
+
+                self.mamba_model = TransformerMamba(
+                    input_size=config.get('input_size', 52),
+                    d_model=config.get('d_model', 128),
+                    n_heads=config.get('n_heads', 4),
+                    n_layers=config.get('n_layers', 4),
+                    seq_len=config.get('seq_len', 50),
+                    num_classes=config.get('num_classes', 3),
+                    num_regimes=config.get('num_regimes', 4),
+                ).to(self.device)
+
+                self.mamba_model.load_state_dict(checkpoint['state_dict'])
+                self.mamba_model.eval()
                 models_found += 1
-                logger.info(f"  Loaded PPO model from {ppo_path}")
-            except ImportError:
-                logger.warning("  stable-baselines3 not installed, skipping PPO")
-            except Exception as e:
-                logger.warning(f"  Failed to load PPO: {e}")
+                logger.info(f"  Loaded TransformerMamba from {mamba_path}")
 
-        # Load ensemble config
-        ensemble_path = MODEL_PATH / 'ensemble' / 'ensemble_config.joblib'
-        if ensemble_path.exists():
-            try:
-                self.ensemble_config = joblib.load(ensemble_path)
-                logger.info(f"  Loaded ensemble config")
             except Exception as e:
-                logger.warning(f"  Failed to load ensemble config: {e}")
+                logger.warning(f"  Failed to load TransformerMamba: {e}")
+
+        # Load Decision Transformer
+        dt_path = MODEL_PATH / 'dt.pt'
+        if dt_path.exists():
+            try:
+                checkpoint = torch.load(dt_path, map_location=self.device, weights_only=False)
+                config = checkpoint.get('config', {})
+
+                self.dt_model = DecisionTransformer(
+                    state_dim=config.get('state_dim', 52),
+                    action_dim=config.get('action_dim', 3),
+                    d_model=config.get('d_model', 128),
+                    n_heads=config.get('n_heads', 4),
+                    n_layers=config.get('n_layers', 4),
+                    max_length=config.get('max_length', 20),
+                ).to(self.device)
+
+                self.dt_model.load_state_dict(checkpoint['state_dict'])
+                self.dt_model.eval()
+                models_found += 1
+                logger.info(f"  Loaded DecisionTransformer from {dt_path}")
+
+            except Exception as e:
+                logger.warning(f"  Failed to load DecisionTransformer: {e}")
+
+        # Load Meta-Learner
+        meta_path = MODEL_PATH / 'meta.pt'
+        meta_norm_path = MODEL_PATH / 'meta_norm.npz'
+        if meta_path.exists():
+            try:
+                checkpoint = torch.load(meta_path, map_location=self.device, weights_only=False)
+                config = checkpoint.get('config', {})
+
+                self.meta_model = AttentionMetaLearner(
+                    market_dim=config.get('market_dim', 52),
+                    num_models=config.get('num_models', 4),
+                    num_regimes=config.get('num_regimes', 4),
+                    d_model=config.get('d_model', 64),
+                    n_heads=config.get('n_heads', 4),
+                ).to(self.device)
+
+                self.meta_model.load_state_dict(checkpoint['state_dict'])
+                self.meta_model.eval()
+                models_found += 1
+                logger.info(f"  Loaded MetaLearner from {meta_path}")
+
+                # Load normalization
+                if meta_norm_path.exists():
+                    norm_data = np.load(meta_norm_path)
+                    self.meta_mean = norm_data['mean']
+                    self.meta_std = norm_data['std']
+                    logger.info(f"  Loaded MetaLearner normalization")
+
+            except Exception as e:
+                logger.warning(f"  Failed to load MetaLearner: {e}")
 
         if models_found > 0:
             self.models_loaded = True
-            logger.info(f"ML models loaded: {models_found} available")
+            logger.info(f"ML models loaded: {models_found}/4 available")
         else:
             logger.warning("No ML models found - run training first:")
-            logger.warning("  python scripts/train_models.py --all")
+            logger.warning("  python train_gpu.py")
 
         return self.models_loaded
 
     def is_ready(self) -> bool:
         """Check if ML models are loaded and ready."""
         return self.models_loaded
+
+    def _normalize_features(self, features: np.ndarray) -> np.ndarray:
+        """Normalize features using stored mean/std."""
+        if self.hirevae_mean is not None and self.hirevae_std is not None:
+            return (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
+        return features
 
     def get_ml_prediction(
         self,
@@ -170,17 +649,18 @@ class MLSignalAdapter:
         Get ML prediction for current market state.
 
         Args:
-            features: Feature array (sequence for LSTM/Transformer, or raw for HMM)
+            features: Feature array - shape (seq_len, 52) or (batch, seq_len, 52)
             symbol: Trading symbol for caching
 
         Returns:
-            MLPrediction with direction, confidence, and metadata
+            MLPrediction with direction, confidence, regime, and metadata
         """
 
         if not self.models_loaded:
-            return MLPrediction(
-                error="models_not_loaded"
-            )
+            return MLPrediction(error="models_not_loaded")
+
+        if not TORCH_AVAILABLE:
+            return MLPrediction(error="torch_not_available")
 
         # Check cache
         cache_key = f"{symbol}_{hash(features.tobytes()) if isinstance(features, np.ndarray) else 'no_features'}"
@@ -190,143 +670,176 @@ class MLSignalAdapter:
             if age < self._cache_ttl_seconds:
                 return cached
 
-        predictions = {}
-        directions = []
-        confidences = []
+        try:
+            # Normalize features
+            features_norm = self._normalize_features(features)
 
-        # Get HMM regime prediction
-        if self.hmm_model is not None:
-            try:
-                # HMM expects 2D observations (returns, volatility)
-                if len(features.shape) == 3:
-                    # Extract returns from sequence
-                    returns = features[:, :, 0].flatten()[-50:]  # Last 50 returns
-                    volatility = np.std(returns) * np.ones_like(returns)
-                    obs = np.column_stack([returns, volatility])
-                else:
-                    obs = features
+            # Ensure correct shape: (batch, seq_len, features)
+            if len(features_norm.shape) == 2:
+                features_norm = features_norm[np.newaxis, :, :]  # Add batch dim
+            elif len(features_norm.shape) == 1:
+                # Single feature vector - expand to sequence
+                features_norm = features_norm[np.newaxis, np.newaxis, :]
 
-                hmm_pred = self.hmm_model.predict(obs)
-                if hasattr(hmm_pred, 'direction'):
-                    predictions['hmm'] = hmm_pred.direction
-                    directions.append(hmm_pred.direction)
-                    confidences.append(getattr(hmm_pred, 'confidence', 0.5))
-            except Exception as e:
-                logger.debug(f"HMM prediction failed: {e}")
+            # Ensure we have at least 50 timesteps for Mamba
+            seq_len = features_norm.shape[1]
+            if seq_len < 50:
+                # Pad with zeros at the beginning
+                pad_len = 50 - seq_len
+                padding = np.zeros((features_norm.shape[0], pad_len, features_norm.shape[2]))
+                features_norm = np.concatenate([padding, features_norm], axis=1)
 
-        # Get LSTM prediction
-        if self.lstm_model is not None:
-            try:
-                if len(features.shape) == 2:
-                    # Add batch dimension
-                    features_batch = features.reshape(1, *features.shape)
-                else:
-                    features_batch = features
+            # Convert to tensor
+            features_tensor = torch.FloatTensor(features_norm).to(self.device)
 
-                lstm_pred = self.lstm_model.predict(features_batch)
-                predictions['lstm'] = lstm_pred.direction
-                directions.append(lstm_pred.direction)
-                confidences.append(lstm_pred.confidence)
-            except Exception as e:
-                logger.debug(f"LSTM prediction failed: {e}")
+            predictions = {}
+            confidences = {}
+            directions = []
+            conf_values = []
 
-        # Get Transformer prediction
-        if self.transformer_model is not None:
-            try:
-                if len(features.shape) == 2:
-                    features_batch = features.reshape(1, *features.shape)
-                else:
-                    features_batch = features
+            # 1. Get regime from HireVAE
+            regime_idx = 0
+            regime_name = "unknown"
+            regime_conf = 0.0
 
-                trans_pred = self.transformer_model.predict(features_batch)
-                predictions['transformer'] = trans_pred.direction
-                directions.append(trans_pred.direction)
-                confidences.append(trans_pred.confidence)
-            except Exception as e:
-                logger.debug(f"Transformer prediction failed: {e}")
+            if self.hirevae_model is not None:
+                try:
+                    with torch.no_grad():
+                        # HireVAE expects (batch, features) - use last timestep
+                        last_features = features_tensor[:, -1, :]
+                        outputs = self.hirevae_model(last_features)
+                        regime_idx = outputs['regime'][0].item()
+                        regime_name = self.REGIME_NAMES[regime_idx]
+                        regime_conf = outputs['regime_probs'][0].max().item()
 
-        # Get PPO prediction (stable-baselines3)
-        if self.ppo_model is not None:
-            try:
-                # Flatten features for PPO observation
-                if len(features.shape) == 3:
-                    # Take last timestep features
-                    ppo_obs = features[0, -1, :].flatten()
-                elif len(features.shape) == 2:
-                    ppo_obs = features[-1, :].flatten()
-                else:
-                    ppo_obs = features.flatten()
+                        # HireVAE direction based on regime
+                        # bull regimes -> positive, bear regimes -> negative
+                        if 'bull' in regime_name:
+                            hirevae_dir = 0.5
+                        elif 'bear' in regime_name:
+                            hirevae_dir = -0.5
+                        else:
+                            hirevae_dir = 0.0
 
-                # PPO predict returns (action, _states)
-                action, _ = self.ppo_model.predict(ppo_obs, deterministic=True)
+                        predictions['hirevae'] = hirevae_dir
+                        confidences['hirevae'] = regime_conf
+                        directions.append(hirevae_dir)
+                        conf_values.append(regime_conf)
 
-                # Convert discrete action to direction:
-                # 0=HOLD -> 0.0, 1=BUY -> 1.0, 2=SELL -> -1.0
-                action_val = int(action) if hasattr(action, '__len__') else int(action.item() if hasattr(action, 'item') else action)
-                if action_val == 0:
-                    ppo_direction = 0.0
-                    ppo_confidence = 0.3  # Low confidence for HOLD
-                elif action_val == 1:
-                    ppo_direction = 1.0
-                    ppo_confidence = 0.7
-                else:  # action_val == 2
-                    ppo_direction = -1.0
-                    ppo_confidence = 0.7
+                except Exception as e:
+                    logger.debug(f"HireVAE prediction failed: {e}")
 
-                predictions['ppo'] = ppo_direction
-                directions.append(ppo_direction)
-                confidences.append(ppo_confidence)
-            except Exception as e:
-                logger.debug(f"PPO prediction failed: {e}")
+            regime_tensor = torch.tensor([regime_idx], device=self.device)
 
-        if not predictions:
-            return MLPrediction(error="all_predictions_failed")
+            # 2. Get prediction from TransformerMamba
+            if self.mamba_model is not None:
+                try:
+                    with torch.no_grad():
+                        logits, conf = self.mamba_model(features_tensor, regime_tensor)
+                        probs = F.softmax(logits, dim=-1)
+                        pred_class = torch.argmax(probs, dim=-1).item()
 
-        # Combine predictions
-        directions = np.array(directions)
-        confidences = np.array(confidences)
+                        # Convert class to direction: 0=sell(-1), 1=hold(0), 2=buy(1)
+                        mamba_dir = pred_class - 1  # 0->-1, 1->0, 2->1
+                        mamba_conf = conf[0].item()
 
-        # Weighted average (confidence-weighted)
-        if len(directions) > 0:
-            weights = confidences / (confidences.sum() + 1e-10)
-            combined_direction = np.sum(directions * weights)
-            combined_confidence = np.mean(confidences)
+                        predictions['mamba'] = float(mamba_dir)
+                        confidences['mamba'] = mamba_conf
+                        directions.append(mamba_dir)
+                        conf_values.append(mamba_conf)
 
-            # Calculate agreement
-            signs = np.sign(directions)
-            if len(signs) > 1:
-                agreement = np.mean(signs == np.sign(combined_direction))
+                except Exception as e:
+                    logger.debug(f"Mamba prediction failed: {e}")
+
+            # 3. Get prediction from Decision Transformer
+            if self.dt_model is not None:
+                try:
+                    # DT expects shorter sequences (max_length=20)
+                    dt_features = features_tensor[:, -20:, :]
+                    action, dt_conf = self.dt_model.predict_action(dt_features, target_return=0.01)
+
+                    # Convert action to direction: 0=sell(-1), 1=hold(0), 2=buy(1)
+                    dt_action = action[0].item()
+                    dt_dir = dt_action - 1
+                    dt_conf_val = dt_conf[0].item()
+
+                    predictions['dt'] = float(dt_dir)
+                    confidences['dt'] = dt_conf_val
+                    directions.append(dt_dir)
+                    conf_values.append(dt_conf_val)
+
+                except Exception as e:
+                    logger.debug(f"DT prediction failed: {e}")
+
+            # 4. Combine with Meta-Learner (if available and we have predictions)
+            meta_weights = {}
+            if self.meta_model is not None and len(predictions) >= 2:
+                try:
+                    with torch.no_grad():
+                        # Prepare model predictions tensor: (batch, num_models, 2)
+                        # Each model has [direction, confidence]
+                        model_preds = torch.zeros(1, 4, 2, device=self.device)
+
+                        for i, name in enumerate(['hirevae', 'mamba', 'dt', 'ppo']):
+                            if name in predictions:
+                                model_preds[0, i, 0] = predictions[name]
+                                model_preds[0, i, 1] = confidences.get(name, 0.5)
+
+                        # Market state (last features)
+                        market_state = features_tensor[:, -1, :]
+
+                        meta_out = self.meta_model(market_state, model_preds, regime_tensor)
+
+                        final_direction = meta_out['direction'][0].item()
+                        final_confidence = meta_out['confidence'][0].item()
+                        weights = meta_out['weights'][0].cpu().numpy()
+
+                        for i, name in enumerate(['hirevae', 'mamba', 'dt', 'ppo']):
+                            meta_weights[name] = float(weights[i])
+
+                except Exception as e:
+                    logger.debug(f"Meta-learner failed: {e}")
+                    # Fall back to simple averaging
+                    final_direction = np.mean(directions) if directions else 0.0
+                    final_confidence = np.mean(conf_values) if conf_values else 0.0
             else:
-                agreement = 1.0
-        else:
-            combined_direction = 0.0
-            combined_confidence = 0.0
-            agreement = 0.0
+                # Simple weighted average if no meta-learner
+                if directions:
+                    weights_arr = np.array(conf_values)
+                    weights_arr = weights_arr / (weights_arr.sum() + 1e-10)
+                    final_direction = float(np.sum(np.array(directions) * weights_arr))
+                    final_confidence = float(np.mean(conf_values))
+                else:
+                    final_direction = 0.0
+                    final_confidence = 0.0
 
-        # Detect regime from HMM if available
-        regime = "unknown"
-        if 'hmm' in predictions and self.hmm_model is not None:
-            try:
-                if hasattr(self.hmm_model, 'regime_mapping'):
-                    regime = self.hmm_model.regime_mapping.get(
-                        int(predictions['hmm']), "unknown"
-                    )
-            except:
-                pass
+            # Calculate model agreement
+            if len(directions) > 1:
+                signs = np.sign(directions)
+                agreement = float(np.mean(signs == np.sign(final_direction)))
+            else:
+                agreement = 1.0 if directions else 0.0
 
-        result = MLPrediction(
-            direction=float(combined_direction),
-            confidence=float(combined_confidence),
-            magnitude=abs(combined_direction) * 0.01,  # Simple magnitude estimate
-            regime=regime,
-            model_agreement=float(agreement),
-            individual_predictions=predictions
-        )
+            result = MLPrediction(
+                direction=final_direction,
+                confidence=final_confidence,
+                magnitude=abs(final_direction) * 0.01,
+                regime=regime_name,
+                regime_confidence=regime_conf,
+                model_agreement=agreement,
+                individual_predictions=predictions,
+                individual_confidences=confidences,
+                weights=meta_weights,
+            )
 
-        # Cache result
-        self._prediction_cache[cache_key] = result
+            # Cache result
+            self._prediction_cache[cache_key] = result
 
-        return result
+            return result
+
+        except Exception as e:
+            logger.error(f"ML prediction failed: {e}")
+            return MLPrediction(error=str(e))
 
     def filter_signal(
         self,
@@ -373,11 +886,7 @@ class MLSignalAdapter:
             # Boost confidence if ML strongly agrees
             if abs(ml_pred.direction) > 0.5 and ml_pred.model_agreement > 0.7:
                 if np.sign(ml_pred.direction) == np.sign(rule_signal.direction):
-                    # Agreement - boost confidence
-                    rule_signal.confidence = min(
-                        1.0,
-                        rule_signal.confidence * 1.2
-                    )
+                    rule_signal.confidence = min(1.0, rule_signal.confidence * 1.2)
                     if hasattr(rule_signal, 'contributing_models'):
                         rule_signal.contributing_models.extend(
                             list(ml_pred.individual_predictions.keys())
@@ -389,18 +898,12 @@ class MLSignalAdapter:
             ml_dir = np.sign(ml_pred.direction)
 
             if rule_dir != ml_dir and rule_dir != 0:
-                # Disagreement - no trade
-                logger.debug(
-                    f"ML DISAGREE: rule={rule_dir}, ml={ml_dir}"
-                )
+                logger.debug(f"ML DISAGREE: rule={rule_dir}, ml={ml_dir}")
                 rule_signal.direction = 0.0
                 rule_signal.action = "neutral"
                 rule_signal.entry_reason = "NO_ML_CONSENSUS"
             else:
-                # Agreement - average confidences
-                rule_signal.confidence = (
-                    rule_signal.confidence + ml_pred.confidence
-                ) / 2
+                rule_signal.confidence = (rule_signal.confidence + ml_pred.confidence) / 2
 
         elif self.mode == 'replace':
             # Full ML mode - ignore rule signal
@@ -417,9 +920,9 @@ class MLSignalAdapter:
         return rule_signal
 
     def get_regime(self, features: np.ndarray) -> str:
-        """Get current market regime from HMM."""
+        """Get current market regime from HireVAE."""
 
-        if self.hmm_model is None:
+        if self.hirevae_model is None:
             return "unknown"
 
         try:
@@ -435,11 +938,16 @@ class MLSignalAdapter:
             'models_loaded': self.models_loaded,
             'mode': self.mode,
             'confidence_threshold': self.confidence_threshold,
-            'hmm_loaded': self.hmm_model is not None,
-            'lstm_loaded': self.lstm_model is not None,
-            'transformer_loaded': self.transformer_model is not None,
-            'ppo_loaded': self.ppo_model is not None,
-            'cache_size': len(self._prediction_cache)
+            'device': str(self.device) if self.device else 'none',
+            'torch_available': TORCH_AVAILABLE,
+            'hirevae_loaded': self.hirevae_model is not None,
+            'mamba_loaded': self.mamba_model is not None,
+            'dt_loaded': self.dt_model is not None,
+            'meta_loaded': self.meta_model is not None,
+            'hirevae_norm_loaded': self.hirevae_mean is not None,
+            'meta_norm_loaded': self.meta_mean is not None,
+            'cache_size': len(self._prediction_cache),
+            'model_path': str(MODEL_PATH),
         }
 
     def clear_cache(self):
