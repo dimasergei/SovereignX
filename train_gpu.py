@@ -54,39 +54,14 @@ logger = logging.getLogger('TrainGPU')
 # Configuration
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 PROJECT_ROOT = Path(__file__).parent
-DATA_PATH = PROJECT_ROOT / 'training_data.pkl'
+DATA_PATH = PROJECT_ROOT / 'training_data_69f.pkl'  # Default to 69-feature data
 MODELS_DIR = PROJECT_ROOT / 'models'
 
-# Feature configuration (52 features as specified)
-FEATURE_COLS = [
-    # Price features (6)
-    'returns', 'log_returns', 'range', 'upper_shadow', 'lower_shadow',
-    'body_size', 'price_position',
-    # EMA features (8)
-    'ema_8', 'ema_13', 'ema_21', 'ema_55',
-    'ema_8_13_ratio', 'ema_13_21_ratio', 'ema_21_55_ratio', 'ema_slope',
-    # Momentum (6)
-    'macd', 'macd_signal', 'macd_hist', 'rsi', 'roc', 'momentum',
-    # Volatility (8)
-    'atr', 'bb_upper', 'bb_middle', 'bb_lower', 'bb_width',
-    'rolling_vol_10', 'rolling_vol_20', 'rolling_vol_50', 'vol_ratio',
-    # Volume (2)
-    'volume_ma', 'volume_ratio',
-    # Statistical (2)
-    'skew', 'kurtosis',
-    # Wavelets db4 level 5 (20 = 5 levels * 4 stats)
-    'wavelet_cA5_std', 'wavelet_cD5_std', 'wavelet_cD4_std', 'wavelet_cD3_std',
-    'wavelet_cD2_std', 'wavelet_cD1_std',
-    'wavelet_cA5_mean', 'wavelet_cD5_mean', 'wavelet_cD4_mean', 'wavelet_cD3_mean',
-    'wavelet_cD2_mean', 'wavelet_cD1_mean',
-    'wavelet_energy_ratio', 'wavelet_entropy',
-]
-
-# Training configuration
+# Training configuration - input_size will be set dynamically from data
 CONFIG = {
     'seq_len': 50,
     'batch_size': 256,
-    'input_size': 52,  # 52 features
+    'input_size': 69,  # 69 features from EnhancedFeatureEngineer (updated dynamically)
     'd_model': 128,
     'n_heads': 4,
     'n_layers': 4,
@@ -143,7 +118,7 @@ class MaskedAutoencoder(nn.Module):
     """MAE for self-supervised pre-training."""
     def __init__(
         self,
-        input_size: int = 52,
+        input_size: int = 69,
         seq_len: int = 50,
         patch_size: int = 5,
         d_model: int = 128,
@@ -262,7 +237,7 @@ class HireVAE(nn.Module):
     """Hierarchical Regime-Switch VAE for regime detection."""
     def __init__(
         self,
-        input_size: int = 52,
+        input_size: int = 69,
         hidden_size: int = 128,
         latent_size: int = 32,
         num_regimes: int = 4,
@@ -360,7 +335,7 @@ class TransformerMamba(nn.Module):
     """
     def __init__(
         self,
-        input_size: int = 52,
+        input_size: int = 69,
         d_model: int = 128,
         n_heads: int = 4,
         n_layers: int = 4,
@@ -511,7 +486,7 @@ class DecisionTransformer(nn.Module):
     """Decision Transformer for offline RL trading."""
     def __init__(
         self,
-        state_dim: int = 52,
+        state_dim: int = 69,
         action_dim: int = 3,
         d_model: int = 128,
         n_heads: int = 4,
@@ -587,7 +562,7 @@ class AttentionMetaLearner(nn.Module):
     """Meta-learner that combines predictions using attention."""
     def __init__(
         self,
-        market_dim: int = 52,
+        market_dim: int = 69,
         num_models: int = 4,
         num_regimes: int = 4,
         d_model: int = 64,
@@ -1024,16 +999,10 @@ def load_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
         X_train, y_train = extract_features_labels(train_data)
         X_test, y_test = extract_features_labels(test_data)
 
-    # Ensure correct feature dimension
-    if X_train.shape[1] > 52:
-        X_train = X_train[:, :52]
-        X_test = X_test[:, :52]
-    elif X_train.shape[1] < 52:
-        # Pad with zeros if fewer features
-        pad_train = np.zeros((X_train.shape[0], 52 - X_train.shape[1]))
-        pad_test = np.zeros((X_test.shape[0], 52 - X_test.shape[1]))
-        X_train = np.concatenate([X_train, pad_train], axis=1)
-        X_test = np.concatenate([X_test, pad_test], axis=1)
+    # Dynamically set input_size from data
+    actual_features = X_train.shape[1]
+    CONFIG['input_size'] = actual_features
+    logger.info(f"Setting input_size = {actual_features} (from data)")
 
     logger.info(f"Train: {X_train.shape}, Test: {X_test.shape}")
 
@@ -1596,7 +1565,10 @@ def main():
     # Normalize
     X_train_norm, X_test_norm, mean, std = normalize_data(X_train, X_test)
 
-    logger.info(f"\nFeatures: {X_train.shape[1]}")
+    logger.info(f"\n" + "="*60)
+    logger.info(f"FEATURE CONFIGURATION")
+    logger.info(f"="*60)
+    logger.info(f"Feature count: {X_train.shape[1]} (CONFIG['input_size'] = {CONFIG['input_size']})")
     logger.info(f"Train samples: {len(X_train):,}")
     logger.info(f"Test samples: {len(X_test):,}")
 
@@ -1660,4 +1632,15 @@ def main():
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Train Sovereign V5 ML models on GPU')
+    parser.add_argument('--data', type=str, default=None,
+                       help='Path to training data pickle (default: training_data_69f.pkl)')
+    args = parser.parse_args()
+
+    if args.data:
+        DATA_PATH = Path(args.data)
+        if not DATA_PATH.is_absolute():
+            DATA_PATH = PROJECT_ROOT / args.data
+
     main()
