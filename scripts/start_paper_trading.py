@@ -66,7 +66,7 @@ except ImportError:
 # ============================================================================
 
 # Telegram Configuration
-TELEGRAM_BOT_TOKEN = "8318370597:AAEnDKHywGj28r6eoVhfJwsevDU1ldWnzk"
+TELEGRAM_BOT_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # MT5 Configuration - Use real data from MT5 demo account
@@ -1121,15 +1121,15 @@ class PaperTradingRunner:
             lots = raw_size / 100000
             return max(0.01, round(lots, 2)) * 100000
 
-        # Gold (100 oz per lot)
+        # Gold (100 oz per lot) - 0.001 lot precision for finer risk control
         elif 'XAU' in symbol_upper:
             lots = raw_size / (price * 100)
-            return max(0.01, round(lots, 2)) * 100
+            return max(0.001, round(lots, 3)) * 100  # 0.001 lot = 0.1 oz min
 
-        # Silver (5000 oz per lot)
+        # Silver (5000 oz per lot) - 0.001 lot precision for finer risk control
         elif 'XAG' in symbol_upper:
             lots = raw_size / (price * 5000)
-            return max(0.01, round(lots, 2)) * 5000
+            return max(0.001, round(lots, 3)) * 5000  # 0.001 lot = 5 oz min
 
         # Indices
         elif 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper:

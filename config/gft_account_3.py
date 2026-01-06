@@ -12,7 +12,7 @@ FIRM = "GFT"
 ACCOUNT_TYPE = "GFT"
 
 # Telegram Alerts
-TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r6eoVhfJwsevDU1ldWnzk"
+TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # Elite Portfolio - Top 6 by Sharpe ratio (projected +63% annual)
