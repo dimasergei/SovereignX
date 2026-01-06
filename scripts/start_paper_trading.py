@@ -660,6 +660,10 @@ class PaperTradingRunner:
                     # Update existing positions
                     self._update_positions()
 
+                    # CRITICAL: Active compliance monitoring on EVERY cycle
+                    # This catches DD breaches from adverse price moves
+                    self._check_all_compliance()
+
                     # Check for new signals and execute trades
                     self._scan_for_signals()
 
@@ -743,6 +747,46 @@ class PaperTradingRunner:
                     self.telegram.send_trade_closed(
                         name, pos.symbol, pos.realized_pnl, pos.status.value
                     )
+
+    def _check_all_compliance(self):
+        """
+        CRITICAL: Active compliance monitoring on every scan cycle.
+
+        This ensures DD breaches are caught even when:
+        - No new prices are fetched
+        - Positions aren't updated
+        - Market is closed but positions are still valued
+
+        Force-closes all positions if DD exceeds guardian limits.
+        """
+        for name, executor in self.executors.items():
+            try:
+                is_compliant, emergency_closed, dd_stats = executor.check_compliance()
+
+                # Log emergency closures
+                for pos in emergency_closed:
+                    self.logger.critical(
+                        f"[{name}] 🚨 EMERGENCY CLOSE: {pos.symbol} {pos.direction.value} "
+                        f"P&L=${pos.realized_pnl:+.2f} reason={pos.comment}"
+                    )
+                    # Send critical Telegram alert
+                    self.telegram.send_compliance_warning(
+                        name,
+                        f"EMERGENCY CLOSE: {pos.symbol} - {pos.comment}",
+                        dd_stats['daily_dd_pct']
+                    )
+
+                # Log if trading is blocked
+                if dd_stats['trading_blocked'] and not hasattr(self, f'_block_logged_{name}'):
+                    self.logger.critical(
+                        f"[{name}] ⛔ TRADING BLOCKED: {dd_stats['trading_blocked_reason']}"
+                    )
+                    setattr(self, f'_block_logged_{name}', True)
+                elif not dd_stats['trading_blocked'] and hasattr(self, f'_block_logged_{name}'):
+                    delattr(self, f'_block_logged_{name}')
+
+            except Exception as e:
+                self.logger.error(f"[{name}] Compliance check error: {e}")
 
     def _scan_for_signals(self):
         """Scan for trading signals across all symbols."""
