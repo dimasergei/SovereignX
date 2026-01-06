@@ -293,13 +293,19 @@ class TelegramNotifier:
             response = requests.get(url, params=params, timeout=5)
 
             if response.status_code != 200:
+                self.logger.warning(f"Telegram getUpdates failed: HTTP {response.status_code}")
                 return
 
             data = response.json()
             if not data.get("ok"):
+                self.logger.warning(f"Telegram getUpdates not ok: {data}")
                 return
 
-            for update in data.get("result", []):
+            updates = data.get("result", [])
+            if updates:
+                self.logger.debug(f"Telegram: received {len(updates)} updates")
+
+            for update in updates:
                 self.last_update_id = update["update_id"]
                 message = update.get("message", {})
                 chat_id = message.get("chat", {}).get("id")
@@ -307,14 +313,16 @@ class TelegramNotifier:
 
                 # Only respond to authorized chat IDs
                 if chat_id not in self.chat_ids:
+                    self.logger.warning(f"Telegram: unauthorized chat_id {chat_id} (authorized: {self.chat_ids})")
                     continue
 
                 # Process commands
                 if text.startswith("/"):
+                    self.logger.info(f"Telegram command received: {text} from chat_id {chat_id}")
                     self._handle_command(text, chat_id)
 
         except Exception as e:
-            pass  # Silently ignore polling errors
+            self.logger.warning(f"Telegram polling error: {e}")
 
     def _handle_command(self, text: str, chat_id: int):
         """Handle a Telegram command."""
@@ -413,10 +421,11 @@ class TelegramNotifier:
             msg += f"<b>{name}</b>\n"
             for pos in positions:
                 total_positions += 1
-                emoji = "📈" if pos.direction.upper() == "LONG" else "📉"
+                direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
+                emoji = "📈" if direction_str == "LONG" else "📉"
                 msg += (
                     f"  {emoji} {pos.symbol}\n"
-                    f"     {pos.direction.upper()} x{pos.size:.2f} @ {pos.entry_price:.2f}\n"
+                    f"     {direction_str} x{pos.size:.2f} @ {pos.entry_price:.2f}\n"
                     f"     P&L: ${pos.unrealized_pnl:+,.2f}\n"
                 )
             msg += "\n"
