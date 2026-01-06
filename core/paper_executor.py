@@ -38,10 +38,17 @@ import json
 import logging
 import os
 from dataclasses import dataclass, field, asdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from enum import Enum
 from typing import Dict, List, Optional, Any, Tuple
 import uuid
+
+# Timezone support for 5 PM EST daily reset
+try:
+    import pytz
+    PYTZ_AVAILABLE = True
+except ImportError:
+    PYTZ_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +251,12 @@ class PaperExecutor:
         self.daily_starting_equity = initial_balance
         self.daily_pnl = 0.0
         self.daily_date = datetime.now().date()
+        self.last_daily_reset: Optional[datetime] = None  # Track last reset time
+
+        # Trading blocked flag (set when DD breaches guardian)
+        self.trading_blocked = False
+        self.trading_blocked_reason: Optional[str] = None
+        self.trading_blocked_until: Optional[datetime] = None
 
         # Positions
         self.open_positions: Dict[str, PaperPosition] = {}
@@ -444,8 +457,10 @@ class PaperExecutor:
         # Update equity
         self._update_equity()
 
-        # Check account-level compliance
-        self._check_account_compliance()
+        # Check account-level compliance - may force-close positions
+        emergency_closed = self._check_account_compliance()
+        if emergency_closed:
+            closed.extend(emergency_closed)
 
         if closed:
             self._save_state()
@@ -546,6 +561,53 @@ class PaperExecutor:
         """Get completed trade history."""
         return self.trade_history
 
+    def check_compliance(self) -> Tuple[bool, List[PaperPosition], Dict[str, Any]]:
+        """
+        Public method for active compliance monitoring.
+
+        Call this on every scan cycle to:
+        1. Check if daily reset is needed
+        2. Update equity from current positions
+        3. Check DD limits and force-close if breached
+        4. Return compliance status
+
+        Returns:
+            Tuple of (is_compliant, emergency_closed_positions, dd_stats)
+        """
+        # Check for daily reset first
+        self._check_daily_reset()
+
+        # Update equity
+        self._update_equity()
+
+        # Calculate current stats
+        current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+        daily_dd = ((self.daily_starting_equity - self.equity) / self.daily_starting_equity * 100) if self.daily_starting_equity > 0 else 0
+
+        dd_stats = {
+            "current_dd_pct": current_dd,
+            "daily_dd_pct": daily_dd,
+            "guardian_total_dd_pct": self.guardian_total_dd_pct,
+            "guardian_daily_dd_pct": self.guardian_daily_dd_pct,
+            "max_total_dd_pct": self.max_total_dd_pct,
+            "max_daily_dd_pct": self.max_daily_dd_pct,
+            "trading_blocked": self.trading_blocked,
+            "trading_blocked_reason": self.trading_blocked_reason,
+            "open_positions": len(self.open_positions),
+        }
+
+        # Check compliance - this will force-close if needed
+        emergency_closed = self._check_account_compliance()
+
+        # Determine if compliant
+        is_compliant = (
+            current_dd < self.guardian_total_dd_pct and
+            daily_dd < self.guardian_daily_dd_pct and
+            not self.trading_blocked
+        )
+
+        return is_compliant, emergency_closed, dd_stats
+
     def _check_pre_trade_compliance(
         self,
         symbol: str,
@@ -554,6 +616,10 @@ class PaperExecutor:
         stop_loss: float
     ) -> Tuple[bool, str]:
         """Check compliance before opening trade."""
+        # Check if trading is blocked (DD breach earlier today)
+        if self.trading_blocked:
+            return False, f"Trading blocked: {self.trading_blocked_reason}"
+
         # Check position limit
         max_positions = self.config.get('MAX_POSITIONS', 3)
         if len(self.open_positions) >= max_positions:
@@ -597,21 +663,110 @@ class PaperExecutor:
 
         return floating_pct >= self.guardian_floating_pct
 
-    def _check_account_compliance(self):
-        """Check account-level compliance and stop trading if needed."""
+    def _check_account_compliance(self) -> List[PaperPosition]:
+        """
+        Check account-level compliance and FORCE-CLOSE positions if DD breached.
+
+        CRITICAL: This method now takes ACTION when limits are breached,
+        not just logging warnings.
+
+        Returns:
+            List of positions that were emergency-closed
+        """
+        emergency_closed = []
+
+        # Calculate current drawdowns
         current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
-
-        if current_dd >= self.guardian_total_dd_pct:
-            logger.critical(
-                f"[{self.account_name}] TOTAL DD GUARDIAN: {current_dd:.1f}% - STOP TRADING"
-            )
-
         daily_dd = ((self.daily_starting_equity - self.equity) / self.daily_starting_equity * 100) if self.daily_starting_equity > 0 else 0
 
-        if daily_dd >= self.guardian_daily_dd_pct:
+        # Check TOTAL DD guardian - FORCE CLOSE ALL
+        if current_dd >= self.guardian_total_dd_pct and self.open_positions:
             logger.critical(
-                f"[{self.account_name}] DAILY DD GUARDIAN: {daily_dd:.1f}% - STOP TRADING"
+                f"[{self.account_name}] 🚨 TOTAL DD GUARDIAN BREACH: {current_dd:.1f}% >= {self.guardian_total_dd_pct}% "
+                f"- FORCE CLOSING {len(self.open_positions)} POSITIONS"
             )
+            emergency_closed.extend(self._emergency_close_all_positions("TOTAL_DD_GUARDIAN"))
+            self.trading_blocked = True
+            self.trading_blocked_reason = f"Total DD breach: {current_dd:.1f}%"
+            self.trading_blocked_until = self._get_next_daily_reset()
+            self._save_state()
+
+        # Check DAILY DD guardian - FORCE CLOSE ALL
+        elif daily_dd >= self.guardian_daily_dd_pct and self.open_positions:
+            logger.critical(
+                f"[{self.account_name}] 🚨 DAILY DD GUARDIAN BREACH: {daily_dd:.1f}% >= {self.guardian_daily_dd_pct}% "
+                f"- FORCE CLOSING {len(self.open_positions)} POSITIONS"
+            )
+            emergency_closed.extend(self._emergency_close_all_positions("DAILY_DD_GUARDIAN"))
+            self.trading_blocked = True
+            self.trading_blocked_reason = f"Daily DD breach: {daily_dd:.1f}%"
+            self.trading_blocked_until = self._get_next_daily_reset()
+            self._save_state()
+
+        # Log warning if approaching limits (even without positions)
+        elif current_dd >= self.guardian_total_dd_pct * 0.8:
+            logger.warning(
+                f"[{self.account_name}] ⚠️ TOTAL DD WARNING: {current_dd:.1f}% approaching guardian {self.guardian_total_dd_pct}%"
+            )
+        elif daily_dd >= self.guardian_daily_dd_pct * 0.8:
+            logger.warning(
+                f"[{self.account_name}] ⚠️ DAILY DD WARNING: {daily_dd:.1f}% approaching guardian {self.guardian_daily_dd_pct}%"
+            )
+
+        return emergency_closed
+
+    def _emergency_close_all_positions(self, reason: str) -> List[PaperPosition]:
+        """
+        Emergency close ALL open positions due to compliance breach.
+
+        Args:
+            reason: Reason for emergency closure (e.g., "DAILY_DD_GUARDIAN")
+
+        Returns:
+            List of closed positions
+        """
+        closed_positions = []
+
+        for pos_id in list(self.open_positions.keys()):
+            pos = self.open_positions[pos_id]
+
+            # Use current price as exit (market close)
+            exit_price = pos.current_price if pos.current_price > 0 else pos.entry_price
+
+            # Close the position
+            pnl = pos.close(exit_price, PositionStatus.CLOSED_GUARDIAN)
+            pos.comment = f"EMERGENCY: {reason}"
+
+            self._record_trade(pos)
+            del self.open_positions[pos_id]
+            closed_positions.append(pos)
+            self._update_balance(pnl)
+
+            logger.critical(
+                f"[{self.account_name}] 🔴 EMERGENCY CLOSE: {pos.symbol} {pos.direction.value} "
+                f"@ {exit_price:.2f} P&L=${pnl:.2f} reason={reason}"
+            )
+
+        return closed_positions
+
+    def _get_next_daily_reset(self) -> datetime:
+        """Get the next 5 PM EST daily reset time."""
+        if PYTZ_AVAILABLE:
+            est = pytz.timezone('US/Eastern')
+            now_est = datetime.now(est)
+
+            # Next 5 PM EST
+            reset_today = now_est.replace(hour=17, minute=0, second=0, microsecond=0)
+
+            if now_est >= reset_today:
+                # Already past 5 PM, next reset is tomorrow
+                reset_today += timedelta(days=1)
+
+            return reset_today.astimezone(pytz.UTC).replace(tzinfo=None)
+        else:
+            # Fallback: midnight local time
+            tomorrow = datetime.now().date() + timedelta(days=1)
+            return datetime.combine(tomorrow, datetime.min.time())
 
     def _update_balance(self, pnl: float):
         """Update balance after trade closes."""
@@ -642,13 +797,80 @@ class PaperExecutor:
             self.max_dd_pct = current_dd
 
     def _check_daily_reset(self):
-        """Check if daily stats should reset (5 PM EST for GFT)."""
-        today = datetime.now().date()
-        if today != self.daily_date:
-            logger.info(f"[{self.account_name}] Daily reset: previous P&L ${self.daily_pnl:.2f}")
-            self.daily_starting_equity = self.equity
-            self.daily_pnl = 0.0
-            self.daily_date = today
+        """
+        Check if daily stats should reset at 5 PM EST (GFT rule).
+
+        GFT calculates daily drawdown from 5 PM EST to 5 PM EST,
+        NOT midnight to midnight. This is critical for compliance.
+
+        Weekend handling: Friday 5 PM to Sunday 5 PM is one "day"
+        """
+        now = datetime.now()
+
+        if PYTZ_AVAILABLE and self.account_type == "GFT":
+            # Use proper 5 PM EST reset for GFT accounts
+            est = pytz.timezone('US/Eastern')
+            now_est = datetime.now(est)
+
+            # Calculate the current "trading day" based on 5 PM EST cutoff
+            # If it's before 5 PM, we're in yesterday's trading day
+            if now_est.hour < 17:
+                trading_day = (now_est - timedelta(days=1)).date()
+            else:
+                trading_day = now_est.date()
+
+            # Handle weekends: Friday 5 PM to Sunday 5 PM is same "day"
+            # (Sunday is day 6, Saturday is day 5 in weekday())
+            if trading_day.weekday() == 5:  # Saturday -> use Friday
+                trading_day = trading_day - timedelta(days=1)
+            elif trading_day.weekday() == 6:  # Sunday -> use Friday
+                trading_day = trading_day - timedelta(days=2)
+
+            # Check if we need to reset
+            if self.last_daily_reset is None or trading_day != self.daily_date:
+                old_pnl = self.daily_pnl
+                old_date = self.daily_date
+
+                self.daily_starting_equity = self.equity
+                self.daily_pnl = 0.0
+                self.daily_date = trading_day
+                self.last_daily_reset = now
+
+                # Clear trading block on daily reset
+                if self.trading_blocked:
+                    logger.info(
+                        f"[{self.account_name}] ✅ Trading block cleared on daily reset"
+                    )
+                    self.trading_blocked = False
+                    self.trading_blocked_reason = None
+                    self.trading_blocked_until = None
+
+                logger.info(
+                    f"[{self.account_name}] 📅 DAILY RESET (5 PM EST): "
+                    f"{old_date} -> {trading_day}, previous P&L ${old_pnl:.2f}, "
+                    f"new starting equity ${self.daily_starting_equity:.2f}"
+                )
+                self._save_state()
+        else:
+            # Fallback: midnight reset for non-GFT or if pytz not available
+            today = now.date()
+            if today != self.daily_date:
+                old_pnl = self.daily_pnl
+
+                self.daily_starting_equity = self.equity
+                self.daily_pnl = 0.0
+                self.daily_date = today
+                self.last_daily_reset = now
+
+                # Clear trading block on daily reset
+                if self.trading_blocked:
+                    self.trading_blocked = False
+                    self.trading_blocked_reason = None
+                    self.trading_blocked_until = None
+
+                logger.info(
+                    f"[{self.account_name}] Daily reset: previous P&L ${old_pnl:.2f}"
+                )
 
     def _record_trade(self, pos: PaperPosition):
         """Record completed trade to history."""
@@ -692,7 +914,11 @@ class PaperExecutor:
                 "max_dd_pct": self.max_dd_pct,
                 "daily_starting_equity": self.daily_starting_equity,
                 "daily_pnl": self.daily_pnl,
-                "daily_date": self.daily_date.isoformat(),
+                "daily_date": self.daily_date.isoformat() if isinstance(self.daily_date, date) else self.daily_date,
+                "last_daily_reset": self.last_daily_reset.isoformat() if self.last_daily_reset else None,
+                "trading_blocked": self.trading_blocked,
+                "trading_blocked_reason": self.trading_blocked_reason,
+                "trading_blocked_until": self.trading_blocked_until.isoformat() if self.trading_blocked_until else None,
                 "total_trades": self.total_trades,
                 "winning_trades": self.winning_trades,
                 "losing_trades": self.losing_trades,
@@ -727,7 +953,23 @@ class PaperExecutor:
                 self.total_wins = state.get("total_wins", 0.0)
                 self.total_losses = state.get("total_losses", 0.0)
 
-                logger.info(f"[{self.account_name}] Loaded paper state: balance=${self.balance:.2f}")
+                # Load trading blocked state
+                self.trading_blocked = state.get("trading_blocked", False)
+                self.trading_blocked_reason = state.get("trading_blocked_reason")
+                if state.get("trading_blocked_until"):
+                    self.trading_blocked_until = datetime.fromisoformat(state["trading_blocked_until"])
+                if state.get("last_daily_reset"):
+                    self.last_daily_reset = datetime.fromisoformat(state["last_daily_reset"])
+
+                # Log loaded state with DD info
+                current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+                daily_dd = ((self.daily_starting_equity - self.equity) / self.daily_starting_equity * 100) if self.daily_starting_equity > 0 else 0
+
+                logger.info(
+                    f"[{self.account_name}] Loaded paper state: balance=${self.balance:.2f}, "
+                    f"total_dd={current_dd:.1f}%, daily_dd={daily_dd:.1f}%, "
+                    f"blocked={self.trading_blocked}"
+                )
 
         except Exception as e:
             logger.warning(f"Failed to load paper state: {e}")
