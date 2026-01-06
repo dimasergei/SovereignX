@@ -464,14 +464,23 @@ def setup_logging():
 
     log_file = os.path.join(LOGS_DIR, f"paper_trading_{datetime.now().strftime('%Y%m%d')}.log")
 
+    # Create handlers with proper encoding for Windows Unicode support
+    file_handler = logging.FileHandler(log_file, encoding='utf-8')
+
+    # Create stream handler with UTF-8 encoding for Windows
+    if sys.platform == 'win32':
+        import io
+        stream_handler = logging.StreamHandler(
+            io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+        )
+    else:
+        stream_handler = logging.StreamHandler(sys.stdout)
+
     logging.basicConfig(
         level=logging.INFO,
         format='%(asctime)s | %(levelname)-8s | %(name)s | %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S',
-        handlers=[
-            logging.FileHandler(log_file),
-            logging.StreamHandler(sys.stdout)
-        ]
+        handlers=[file_handler, stream_handler]
     )
 
     # Reduce noise from external libraries
