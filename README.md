@@ -2,7 +2,7 @@
 
 ## System Blueprint
 
-**Version:** 5.1
+**Version:** 5.2
 **Author:** Sovereign Trading Systems
 **Last Updated:** January 2026
 
@@ -169,7 +169,7 @@ sovereign-v5/
 
 ### Overview
 
-Sovereign V5 uses a 4-model ML ensemble for signal generation:
+Sovereign V5 uses a 4-model ML ensemble for signal generation with **69 engineered features**:
 
 | Model | Type | Purpose | Output |
 |-------|------|---------|--------|
@@ -177,6 +177,23 @@ Sovereign V5 uses a 4-model ML ensemble for signal generation:
 | **LSTM** | Temporal | Sequence-based prediction | Direction + Confidence |
 | **Transformer** | Temporal | Attention-based forecasting | Direction + Confidence |
 | **PPO** | Reinforcement | Action-value optimization | Buy/Sell/Hold |
+
+### Feature Engineering
+
+The system uses `data/enhanced_feature_engineer.py` with wavelet decomposition:
+
+| Feature Group | Count | Description |
+|---------------|-------|-------------|
+| Technical Indicators | 35 | MACD, RSI, Bollinger, ATR, etc. |
+| Wavelet Decomposition | 30 | 5-level db4 wavelet (6 features × 5 levels) |
+| Statistical Features | 4 | Skew, kurtosis, Hurst proxy, entropy |
+| **Total** | **69** | Full feature vector for ML models |
+
+**Wavelet Configuration:**
+- Wavelet: `db4` (Daubechies 4)
+- Levels: `5` (produces 30 features)
+- Minimum bars: `256` (clean decomposition without boundary effects)
+- Bars fetched: `256` per symbol
 
 ### Training Models
 
@@ -453,10 +470,12 @@ python scripts/start_paper_trading.py
 
 - Connects to MT5 for **real market data**
 - Loads 4 ML models (HMM, LSTM, Transformer, PPO)
+- Uses 69 engineered features with 5-level wavelet decomposition
 - Detects market hours per symbol
 - Simulates trades locally (no real orders)
 - Deduplicates signals (1-hour cooldown)
 - Tracks P&L in `storage/state/*.json`
+- **Periodic state persistence** (5-minute interval) to prevent data loss on crash
 - Sends Telegram notifications
 
 ### Validation Script
@@ -712,6 +731,7 @@ ALL TESTS PASSED - System ready for paper trading
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 5.2 | Jan 2026 | 69-feature pipeline with 5-level wavelet (256-bar lookback), periodic state persistence, THE5ERS symbol mapping fix |
 | 5.1 | Jan 2026 | Added PPO to ML ensemble, market hours detection, signal deduplication |
 | 5.0 | Dec 2025 | Initial release with HMM, LSTM, Transformer |
 
