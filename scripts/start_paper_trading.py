@@ -110,11 +110,12 @@ THE5ERS_SYMBOLS = ["XAUUSD", "XAGUSD", "NAS100", "UK100", "SPX500", "EURUSD", "B
 # Trading parameters
 TIMEFRAME = "M15"
 CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
-BARS_TO_FETCH = 100
+BARS_TO_FETCH = 150  # Increased to 150 for 4-level wavelet (needs 128+ after warmup)
 CRYPTO_BARS_TO_FETCH = 200  # More bars for crypto (need 4H data too)
 SCAN_INTERVAL_SECONDS = 30  # Scan every 30 seconds
 STATUS_LOG_INTERVAL_SECONDS = 300  # Log status every 5 minutes
 TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
+STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
 # Risk Management - ADJUSTED FOR STABILITY
@@ -542,6 +543,7 @@ class PaperTradingRunner:
         self.last_status_log = datetime.now()
         self.last_telegram_status = datetime.now()
         self.last_daily_report = datetime.now().date()
+        self.last_state_save = datetime.now()  # Periodic state persistence
         self.total_signals = 0  # Only actionable signals (long/short)
         self.neutral_signals = 0  # Neutral signals (for debugging)
         self.total_trades = 0
@@ -670,6 +672,9 @@ class PaperTradingRunner:
                     # Save daily report
                     self._maybe_save_daily_report()
 
+                    # Periodic state save (prevents position loss on crash)
+                    self._maybe_save_state()
+
                     # Check for Telegram commands
                     self.telegram.check_commands()
 
@@ -716,11 +721,16 @@ class PaperTradingRunner:
         """Update all open positions with current prices."""
         for name, executor in self.executors.items():
             if executor.open_positions:
-                # Map prices to symbol variants (with .x suffix for GFT)
+                # Map prices to both suffixed and unsuffixed symbol variants
+                # GFT uses "XAUUSD.x", THE5ERS uses "XAUUSD"
                 prices = {}
                 for symbol, price_data in self.current_prices.items():
+                    # Add the symbol as-is (e.g., "XAUUSD.x")
                     prices[symbol] = price_data
-                    prices[f"{symbol}.x"] = price_data
+                    # Also add base symbol without .x suffix (e.g., "XAUUSD")
+                    base_symbol = symbol.replace('.x', '')
+                    if base_symbol != symbol:
+                        prices[base_symbol] = price_data
 
                 closed = executor.update_positions(prices)
 
@@ -1140,6 +1150,17 @@ class PaperTradingRunner:
         if now.hour >= DAILY_REPORT_HOUR and now.date() > self.last_daily_report:
             self._save_daily_report()
             self.last_daily_report = now.date()
+
+    def _maybe_save_state(self):
+        """Periodically save state to prevent position loss on crash."""
+        now = datetime.now()
+        elapsed = (now - self.last_state_save).total_seconds()
+
+        if elapsed >= STATE_SAVE_INTERVAL_SECONDS:
+            for name, executor in self.executors.items():
+                executor._save_state()
+            self.last_state_save = now
+            self.logger.debug(f"[STATE] Periodic state save completed for {len(self.executors)} accounts")
 
     def _save_daily_report(self):
         """Save daily trading report."""
