@@ -66,7 +66,7 @@ except ImportError:
 # ============================================================================
 
 # Telegram Configuration
-TELEGRAM_BOT_TOKEN = "8044940173:AAE6eEz3NjXxWaHkZq3nP903m2LHZAhuYjM"
+TELEGRAM_BOT_TOKEN = "8318370597:AAEnDKHywGj28r6eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # MT5 Configuration - Use real data from MT5 demo account
