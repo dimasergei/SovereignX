@@ -135,6 +135,33 @@ STATE_DIR = "storage/state"
 
 
 # ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+
+def get_price_decimals(symbol: str) -> int:
+    """Get appropriate decimal places for price display based on symbol type."""
+    symbol_upper = symbol.upper().replace('.X', '')
+    # Forex pairs need 4-5 decimals (JPY pairs use 2-3)
+    if 'JPY' in symbol_upper:
+        return 3
+    elif any(fx in symbol_upper for fx in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF']):
+        return 5
+    # Metals
+    elif 'XAU' in symbol_upper:
+        return 2
+    elif 'XAG' in symbol_upper:
+        return 3
+    # Indices
+    elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100']):
+        return 2
+    # Crypto
+    elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return 2
+    # Default
+    return 2
+
+
+# ============================================================================
 # TELEGRAM NOTIFIER WITH COMMAND HANDLING
 # ============================================================================
 
@@ -217,20 +244,25 @@ class TelegramNotifier:
 
         self.send(msg)
 
+    def _get_price_decimals(self, symbol: str) -> int:
+        """Get appropriate decimal places for price display based on symbol type."""
+        return get_price_decimals(symbol)
+
     def send_trade_opened(self, account: str, symbol: str, direction: str,
                           size: float, price: float, sl: float, tp: float,
                           risk_amount: float = 0, risk_pct: float = 0):
         """Send trade opened notification."""
         emoji = "📈" if direction.upper() in ("LONG", "BUY") else "📉"
+        decimals = self._get_price_decimals(symbol)
         msg = (
             f"{emoji} <b>TRADE OPENED</b>\n\n"
             f"📊 <b>Account:</b> {account}\n"
             f"💱 <b>Symbol:</b> {symbol}\n"
             f"↗️ <b>Direction:</b> {direction.upper()}\n"
             f"📏 <b>Risk:</b> ${risk_amount:.2f} ({risk_pct:.2f}%)\n"
-            f"💵 <b>Entry:</b> {price:.2f}\n"
-            f"🛑 <b>SL:</b> {sl:.2f}\n"
-            f"🎯 <b>TP:</b> {tp:.2f}"
+            f"💵 <b>Entry:</b> {price:.{decimals}f}\n"
+            f"🛑 <b>SL:</b> {sl:.{decimals}f}\n"
+            f"🎯 <b>TP:</b> {tp:.{decimals}f}"
         )
         self.send(msg)
 
@@ -405,35 +437,117 @@ class TelegramNotifier:
         self._send_to(chat_id, msg)
 
     def _cmd_positions(self, chat_id: int):
-        """Send open positions."""
+        """Send open positions with detailed risk info."""
         if not self.runner:
             self._send_to(chat_id, "❌ Runner not initialized")
             return
 
         msg = "📈 <b>OPEN POSITIONS</b>\n\n"
         total_positions = 0
+        total_risk_dollars = 0
 
         for name, executor in self.runner.executors.items():
             positions = executor.get_open_positions()
             if not positions:
                 continue
 
+            state = executor.get_account_state()
+            account_equity = state.equity
+
             msg += f"<b>{name}</b>\n"
             for pos in positions:
                 total_positions += 1
                 direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
                 emoji = "📈" if direction_str == "LONG" else "📉"
+                symbol_upper = pos.symbol.upper()
+
+                # Calculate stop distance and risk
+                if direction_str == "LONG":
+                    stop_distance = pos.entry_price - pos.stop_loss
+                else:
+                    stop_distance = pos.stop_loss - pos.entry_price
+
+                # Format size and calculate risk based on asset type
+                size_str, dollar_risk = self._format_position_size(
+                    symbol_upper, pos.size, pos.entry_price, stop_distance
+                )
+
+                risk_pct = (dollar_risk / account_equity * 100) if account_equity > 0 else 0
+                total_risk_dollars += dollar_risk
+
+                # Get proper decimal places for this symbol
+                decimals = self._get_price_decimals(pos.symbol)
                 msg += (
                     f"  {emoji} {pos.symbol}\n"
-                    f"     {direction_str} x{pos.size:.2f} @ {pos.entry_price:.2f}\n"
-                    f"     P&L: ${pos.unrealized_pnl:+,.2f}\n"
+                    f"     {direction_str} {size_str} @ {pos.entry_price:.{decimals}f}\n"
+                    f"     SL: {pos.stop_loss:.{decimals}f} | TP: {pos.take_profit:.{decimals}f}\n"
+                    f"     Risk: ${dollar_risk:.0f} ({risk_pct:.2f}%) | P&L: ${pos.unrealized_pnl:+,.2f}\n"
                 )
             msg += "\n"
 
         if total_positions == 0:
             msg += "No open positions."
+        else:
+            msg += f"<b>Total Risk:</b> ${total_risk_dollars:.0f}"
 
         self._send_to(chat_id, msg)
+
+    def _format_position_size(self, symbol: str, size: float, price: float, stop_distance: float) -> tuple:
+        """
+        Format position size for display and calculate dollar risk.
+
+        Returns:
+            Tuple of (size_string, dollar_risk)
+        """
+        symbol = symbol.upper().replace('.X', '')
+
+        # Forex pairs (100,000 units per lot)
+        if 'EUR' in symbol or 'GBP' in symbol or 'JPY' in symbol or 'USD' in symbol[:3]:
+            # size is already in units (from _normalize_size)
+            lots = size / 100000
+            # For forex, pip value depends on pair, approximate $10/pip for standard lot
+            dollar_risk = abs(stop_distance) * size
+            if 'JPY' in symbol:
+                dollar_risk = abs(stop_distance) * size / 100  # JPY pairs
+            return f"{lots:.2f} lots", dollar_risk
+
+        # Gold (100 oz per lot)
+        elif 'XAU' in symbol:
+            lots = size / 100
+            dollar_risk = abs(stop_distance) * size  # size is in oz, stop in $/oz
+            return f"{size:.1f} oz ({lots:.3f} lots)", dollar_risk
+
+        # Silver (5000 oz per lot)
+        elif 'XAG' in symbol:
+            lots = size / 5000
+            dollar_risk = abs(stop_distance) * size  # size is in oz, stop in $/oz
+            return f"{size:.0f} oz ({lots:.3f} lots)", dollar_risk
+
+        # Indices (1 contract per point typically)
+        elif 'NAS' in symbol or 'SPX' in symbol or 'US500' in symbol:
+            # For indices, size is contracts, stop is points
+            # SPX500: ~$1 per point per contract
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.1f} contracts", dollar_risk
+
+        elif 'UK' in symbol or 'FTSE' in symbol:
+            # UK100/FTSE: ~£1 per point ≈ $1.25
+            dollar_risk = abs(stop_distance) * size * 1.25
+            return f"{size:.1f} contracts", dollar_risk
+
+        # Crypto
+        elif 'BTC' in symbol:
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.4f} BTC", dollar_risk
+
+        elif 'ETH' in symbol:
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.4f} ETH", dollar_risk
+
+        # Default
+        else:
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.2f} units", dollar_risk
 
     def _cmd_trades(self, chat_id: int):
         """Send recent trades."""
@@ -988,10 +1102,11 @@ class PaperTradingRunner:
 
             if success:
                 self.total_trades += 1
+                dec = get_price_decimals(symbol_for_trade)
                 self.logger.info(
                     f"[THE5ERS_1] CRYPTO TRADE OPENED: {sig.action.upper()} {symbol_for_trade} "
-                    f"size={sig.position_size:.4f} @ {sig.entry_price:.2f} "
-                    f"SL={sig.stop_loss:.2f} TP={sig.take_profit:.2f}"
+                    f"size={sig.position_size:.4f} @ {sig.entry_price:.{dec}f} "
+                    f"SL={sig.stop_loss:.{dec}f} TP={sig.take_profit:.{dec}f}"
                 )
                 # Send Telegram notification
                 self.telegram.send_trade_opened(
@@ -1102,10 +1217,11 @@ class PaperTradingRunner:
 
                 if success:
                     self.total_trades += 1
+                    dec = get_price_decimals(symbol_with_suffix)
                     self.logger.info(
                         f"[{name}] TRADE OPENED: {sig.action.upper()} {symbol_with_suffix} "
-                        f"size={position_size:.4f} @ {current_price:.2f} "
-                        f"SL={stop_loss:.2f} TP={take_profit:.2f}"
+                        f"size={position_size:.4f} @ {current_price:.{dec}f} "
+                        f"SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f}"
                     )
                     # Send Telegram notification
                     self.telegram.send_trade_opened(
