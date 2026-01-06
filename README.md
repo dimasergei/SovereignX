@@ -120,18 +120,18 @@ sovereign-v5/
 │
 ├── models/                    # ML models
 │   ├── base.py               # Base model interface
-│   ├── ensemble.py           # Model ensemble/voting
+│   ├── ensemble_attention.py # Attention-based meta-learner
 │   ├── regime/
-│   │   ├── hmm.py            # Hidden Markov Model
+│   │   ├── hirevae.py        # HireVAE regime detection
 │   │   └── volatility_regime.py
 │   ├── temporal/
-│   │   ├── lstm_attention.py # LSTM with attention
-│   │   ├── transformer.py    # Temporal transformer
-│   │   └── tcn.py            # Temporal CNN
-│   └── reinforcement/
-│       ├── ppo_trader.py     # PPO agent
-│       ├── actor_critic.py   # Actor-Critic networks
-│       └── live_ppo.py       # Live PPO updates
+│   │   ├── mamba_financial.py # Mamba selective state space
+│   │   ├── nbeats.py          # N-BEATS forecasting
+│   │   └── tcn.py             # Temporal CNN
+│   ├── reinforcement/
+│   │   └── decision_transformer.py # Decision Transformer
+│   └── pretraining/
+│       └── masked_autoencoder.py   # MAE pre-training
 │
 ├── scripts/                   # Utility scripts
 │   ├── train_models.py       # ML training pipeline (NEW)
@@ -143,11 +143,11 @@ sovereign-v5/
 ├── storage/                   # Persistent storage
 │   ├── state/                # Account state files (JSON)
 │   ├── models/               # Saved ML models
-│   │   ├── hmm/              # HMM regime models
-│   │   ├── lstm/             # LSTM attention models
-│   │   ├── transformer/      # Transformer models
-│   │   ├── ppo/              # PPO RL models
-│   │   └── ensemble/         # Ensemble config
+│   │   ├── pretrain/         # MAE pre-trained weights
+│   │   ├── hirevae/          # HireVAE regime models
+│   │   ├── mamba/            # Mamba temporal models
+│   │   ├── decision_transformer/  # DT models
+│   │   └── meta_learner/     # Ensemble weights
 │   └── logs/                 # Log files
 │
 ├── monitoring/                # System monitoring
@@ -169,14 +169,16 @@ sovereign-v5/
 
 ### Overview
 
-Sovereign V5 uses a 4-model ML ensemble for signal generation with **69 engineered features**:
+Sovereign V5 uses a cutting-edge ML ensemble for signal generation with **69 engineered features**:
 
 | Model | Type | Purpose | Output |
 |-------|------|---------|--------|
-| **HMM** | Regime Detection | Market state classification | Regime (bull/bear/sideways) |
-| **LSTM** | Temporal | Sequence-based prediction | Direction + Confidence |
-| **Transformer** | Temporal | Attention-based forecasting | Direction + Confidence |
-| **PPO** | Reinforcement | Action-value optimization | Buy/Sell/Hold |
+| **HireVAE** | Regime Detection | Hierarchical VAE for market states | Regime (bull/bear/sideways) |
+| **Mamba** | Temporal | Selective State Space Model (O(n) complexity) | Direction + Confidence |
+| **Decision Transformer** | Reinforcement | Trajectory-based action prediction | Buy/Sell/Hold |
+| **Meta-Learner** | Ensemble | Attention-weighted model combination | Final Signal |
+
+> **Note:** Mamba replaces LSTM/Transformer with linear complexity and better noise filtering. HireVAE replaces HMM with learned hierarchical representations.
 
 ### Feature Engineering
 
@@ -198,21 +200,28 @@ The system uses `data/enhanced_feature_engineer.py` with wavelet decomposition:
 ### Training Models
 
 ```bash
-# Train all models (recommended first time)
-python scripts/train_models.py --all
+# Train all cutting-edge models (recommended)
+python scripts/train_cutting_edge.py
 
-# Train specific model
-python scripts/train_models.py --model hmm
-python scripts/train_models.py --model lstm
-python scripts/train_models.py --model transformer
-python scripts/train_models.py --model ppo
+# Skip pre-training if MAE already exists
+python scripts/train_cutting_edge.py --skip-pretrain
 
-# Custom training parameters
-python scripts/train_models.py --all --symbols XAUUSD,EURUSD --years 3
+# Skip models that already exist
+python scripts/train_cutting_edge.py --skip-existing
 
-# Dry run (validate setup without training)
-python scripts/train_models.py --dry-run
+# Fast training (10 epochs for testing)
+python scripts/train_cutting_edge.py --fast
+
+# Train for specific symbols
+python scripts/train_cutting_edge.py --symbols XAUUSD,EURUSD
 ```
+
+**Training Order (handled automatically):**
+1. MAE (pre-training) - learns general representations
+2. HireVAE (regime) - market state classification
+3. Mamba (temporal) - direction prediction
+4. Decision Transformer - action optimization
+5. Meta-Learner - combines all predictions
 
 ### Model Storage
 
@@ -220,16 +229,16 @@ Trained models are saved to `storage/models/`:
 
 ```
 storage/models/
-├── hmm/
-│   └── hmm_regime.joblib        # HMM regime detector
-├── lstm/
-│   └── lstm_attention.joblib    # LSTM with attention
-├── transformer/
-│   └── transformer.joblib       # Temporal transformer
-├── ppo/
-│   └── ppo_trader.zip           # PPO agent (stable-baselines3)
-└── ensemble/
-    └── ensemble_config.joblib   # Ensemble weights
+├── pretrain/
+│   └── mae_encoder.pt           # Masked Autoencoder (pre-trained weights)
+├── hirevae/
+│   └── hirevae_regime.pt        # HireVAE regime detector
+├── mamba/
+│   └── mamba_financial.pt       # Mamba temporal model
+├── decision_transformer/
+│   └── dt_trader.pt             # Decision Transformer
+└── meta_learner/
+    └── attention_ensemble.pt    # Meta-learner ensemble
 ```
 
 ### ML Signal Adapter
@@ -244,18 +253,19 @@ adapter = MLSignalAdapter(mode='replace')   # Full ML-driven signals
 
 # Check model status
 status = adapter.get_model_status()
-# {'models_loaded': True, 'hmm_loaded': True, 'lstm_loaded': True,
-#  'transformer_loaded': True, 'ppo_loaded': True}
+# {'models_loaded': True, 'hirevae_loaded': True, 'mamba_loaded': True,
+#  'decision_transformer_loaded': True, 'meta_learner_loaded': True}
 ```
 
-### Ensemble Voting
+### Meta-Learner Ensemble
 
-Predictions are combined using confidence-weighted voting:
+The Meta-Learner uses attention-weighted combination of model predictions:
 
 ```
-Combined Direction = Sum(direction_i * confidence_i) / Sum(confidence_i)
+Attention Weights = Softmax(Linear([regime_pred, mamba_pred, dt_pred]))
+Final Signal = Sum(weight_i * prediction_i)
 
-PPO Action Mapping:
+Decision Transformer Action Mapping:
 - 0 (HOLD) -> direction=0.0, confidence=0.3
 - 1 (BUY)  -> direction=1.0, confidence=0.7
 - 2 (SELL) -> direction=-1.0, confidence=0.7
@@ -401,9 +411,10 @@ The system uses a multi-model ensemble approach:
 
 1. **Trend Following** - Momentum-based entries on confirmed trends
 2. **Mean Reversion** - Counter-trend entries at statistical extremes
-3. **Regime Detection** - HMM-based market state classification
-4. **Reinforcement Learning** - PPO-optimized action selection
-5. **Order Flow Analysis** - VPIN and trade imbalance signals
+3. **Regime Detection** - HireVAE-based market state classification
+4. **Temporal Prediction** - Mamba selective state space model
+5. **Reinforcement Learning** - Decision Transformer action optimization
+6. **Order Flow Analysis** - VPIN and trade imbalance signals
 
 ### Entry Conditions
 
@@ -469,7 +480,7 @@ python scripts/start_paper_trading.py
 ### What Paper Trading Does
 
 - Connects to MT5 for **real market data**
-- Loads 4 ML models (HMM, LSTM, Transformer, PPO)
+- Loads cutting-edge ML models (HireVAE, Mamba, Decision Transformer, Meta-Learner)
 - Uses 69 engineered features with 5-level wavelet decomposition
 - Detects market hours per symbol
 - Simulates trades locally (no real orders)
@@ -554,9 +565,8 @@ pip install -r requirements.txt
 pip install MetaTrader5        # MT5 connection (Windows only)
 pip install numpy pandas       # Data processing
 pip install scikit-learn       # ML utilities
-pip install hmmlearn           # HMM regime detection
-pip install torch              # PyTorch (LSTM, Transformer)
-pip install stable-baselines3  # PPO reinforcement learning
+pip install torch              # PyTorch (Mamba, HireVAE, Decision Transformer)
+pip install einops             # Tensor operations for Mamba
 pip install python-telegram-bot  # Telegram notifications
 pip install pytz               # Timezone handling
 ```
@@ -592,11 +602,11 @@ pip install pytz               # Timezone handling
 
 | Module | Purpose |
 |--------|---------|
-| `models/ensemble.py` | Model voting/ensemble |
-| `models/regime/hmm.py` | HMM market regime detection |
-| `models/temporal/lstm_attention.py` | LSTM with attention |
-| `models/temporal/transformer.py` | Temporal transformer |
-| `models/reinforcement/ppo_trader.py` | PPO trading agent |
+| `models/ensemble_attention.py` | Attention-based meta-learner ensemble |
+| `models/regime/hirevae.py` | HireVAE hierarchical regime detection |
+| `models/temporal/mamba_financial.py` | Mamba selective state space model |
+| `models/reinforcement/decision_transformer.py` | Decision Transformer for action prediction |
+| `models/pretraining/masked_autoencoder.py` | MAE for self-supervised pre-training |
 
 ---
 
@@ -666,9 +676,9 @@ f"Confidence: {confidence:.2f}"
 python scripts/train_models.py --all
 ```
 
-**"stable-baselines3 not installed, skipping PPO"**
+**"einops not installed"**
 ```bash
-pip install stable-baselines3
+pip install einops
 ```
 
 **"Market closed, skipping"**
@@ -679,9 +689,10 @@ pip install stable-baselines3
 - Normal deduplication behavior
 - Same direction signal already sent recently
 
-**"HMM prediction failed"**
-- Check if hmmlearn is installed: `pip install hmmlearn`
-- Verify model exists: `storage/models/hmm/hmm_regime.joblib`
+**"Mamba prediction failed"**
+- Check if PyTorch is installed: `pip install torch`
+- Check if einops is installed: `pip install einops`
+- Verify model exists: `storage/models/mamba/mamba_financial.pt`
 
 ### Validation
 
@@ -732,8 +743,8 @@ ALL TESTS PASSED - System ready for paper trading
 | Version | Date | Changes |
 |---------|------|---------|
 | 5.2 | Jan 2026 | 69-feature pipeline with 5-level wavelet (256-bar lookback), periodic state persistence, THE5ERS symbol mapping fix |
-| 5.1 | Jan 2026 | Added PPO to ML ensemble, market hours detection, signal deduplication |
-| 5.0 | Dec 2025 | Initial release with HMM, LSTM, Transformer |
+| 5.1 | Jan 2026 | Cutting-edge ML stack (Mamba, HireVAE, Decision Transformer), market hours detection |
+| 5.0 | Dec 2025 | Initial release with ML ensemble |
 
 ---
 
