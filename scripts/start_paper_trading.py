@@ -110,7 +110,7 @@ THE5ERS_SYMBOLS = ["XAUUSD", "XAGUSD", "NAS100", "UK100", "SPX500", "EURUSD", "B
 # Trading parameters
 TIMEFRAME = "M15"
 CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
-BARS_TO_FETCH = 100
+BARS_TO_FETCH = 150  # Increased to 150 for 4-level wavelet (needs 128+ after warmup)
 CRYPTO_BARS_TO_FETCH = 200  # More bars for crypto (need 4H data too)
 SCAN_INTERVAL_SECONDS = 30  # Scan every 30 seconds
 STATUS_LOG_INTERVAL_SECONDS = 300  # Log status every 5 minutes
@@ -716,11 +716,16 @@ class PaperTradingRunner:
         """Update all open positions with current prices."""
         for name, executor in self.executors.items():
             if executor.open_positions:
-                # Map prices to symbol variants (with .x suffix for GFT)
+                # Map prices to both suffixed and unsuffixed symbol variants
+                # GFT uses "XAUUSD.x", THE5ERS uses "XAUUSD"
                 prices = {}
                 for symbol, price_data in self.current_prices.items():
+                    # Add the symbol as-is (e.g., "XAUUSD.x")
                     prices[symbol] = price_data
-                    prices[f"{symbol}.x"] = price_data
+                    # Also add base symbol without .x suffix (e.g., "XAUUSD")
+                    base_symbol = symbol.replace('.x', '')
+                    if base_symbol != symbol:
+                        prices[base_symbol] = price_data
 
                 closed = executor.update_positions(prices)
 

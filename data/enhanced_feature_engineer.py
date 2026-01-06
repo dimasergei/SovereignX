@@ -40,7 +40,7 @@ class EnhancedFeatureEngineer:
         signal_period: int = 9,
         atr_period: int = 14,
         wavelet: str = 'db4',
-        wavelet_levels: int = 5,
+        wavelet_levels: int = 4,  # Changed from 5 to avoid boundary effects with 128-bar lookback
     ):
         self.fast_period = fast_period
         self.slow_period = slow_period
@@ -75,7 +75,7 @@ class EnhancedFeatureEngineer:
         df = self._add_volume_features(df)
 
         # 5. Wavelet decomposition features
-        if include_wavelet and PYWT_AVAILABLE and len(df) >= 64:  # Need enough data for wavelets
+        if include_wavelet and PYWT_AVAILABLE and len(df) >= 128:  # Need 128+ bars for 4-level decomposition
             df = self._add_wavelet_features(df)
         elif include_wavelet and not PYWT_AVAILABLE:
             logger.debug("Skipping wavelet features - pywt not available")

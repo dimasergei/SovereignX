@@ -349,7 +349,7 @@ class PaperExecutor:
 
         logger.info(
             f"[{self.account_name}] PAPER OPEN: {dir_enum.value.upper()} {symbol} "
-            f"size={size} @ {entry_price:.2f} SL={stop_loss:.2f} TP={take_profit:.2f}"
+            f"size={size:.2f} @ {entry_price:.2f} SL={stop_loss:.2f} TP={take_profit:.2f}"
         )
 
         self._save_state()
