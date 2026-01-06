@@ -53,6 +53,29 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def get_price_decimals(symbol: str) -> int:
+    """Get appropriate decimal places for price display based on symbol type."""
+    symbol_upper = symbol.upper().replace('.X', '')
+    # Forex pairs need 4-5 decimals (JPY pairs use 2-3)
+    if 'JPY' in symbol_upper:
+        return 3
+    elif any(fx in symbol_upper for fx in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF']):
+        return 5
+    # Metals
+    elif 'XAU' in symbol_upper:
+        return 2
+    elif 'XAG' in symbol_upper:
+        return 3
+    # Indices
+    elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100']):
+        return 2
+    # Crypto
+    elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return 2
+    # Default
+    return 2
+
+
 class PositionStatus(Enum):
     """Position status."""
     OPEN = "open"
@@ -360,9 +383,10 @@ class PaperExecutor:
         self.open_positions[position.id] = position
         self.total_trades += 1
 
+        dec = get_price_decimals(symbol)
         logger.info(
             f"[{self.account_name}] PAPER OPEN: {dir_enum.value.upper()} {symbol} "
-            f"size={size:.2f} @ {entry_price:.2f} SL={stop_loss:.2f} TP={take_profit:.2f}"
+            f"size={size:.2f} @ {entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f}"
         )
 
         self._save_state()
@@ -449,9 +473,10 @@ class PaperExecutor:
                             f"(min {self.min_trade_duration_seconds}s). Loss ${pnl:.2f} still counts!"
                         )
 
+                dec = get_price_decimals(pos.symbol)
                 logger.info(
                     f"[{self.account_name}] PAPER CLOSE: {pos.symbol} "
-                    f"{close_status.value} @ {exit_price:.2f} P&L=${pnl:.2f}"
+                    f"{close_status.value} @ {exit_price:.{dec}f} P&L=${pnl:.2f}"
                 )
 
         # Update equity
@@ -495,9 +520,10 @@ class PaperExecutor:
         del self.open_positions[position_id]
         self._update_balance(pnl)
 
+        dec = get_price_decimals(pos.symbol)
         logger.info(
             f"[{self.account_name}] PAPER CLOSE (manual): {pos.symbol} "
-            f"@ {exit_price:.2f} P&L=${pnl:.2f} reason={reason}"
+            f"@ {exit_price:.{dec}f} P&L=${pnl:.2f} reason={reason}"
         )
 
         self._save_state()
@@ -742,9 +768,10 @@ class PaperExecutor:
             closed_positions.append(pos)
             self._update_balance(pnl)
 
+            dec = get_price_decimals(pos.symbol)
             logger.critical(
                 f"[{self.account_name}] 🔴 EMERGENCY CLOSE: {pos.symbol} {pos.direction.value} "
-                f"@ {exit_price:.2f} P&L=${pnl:.2f} reason={reason}"
+                f"@ {exit_price:.{dec}f} P&L=${pnl:.2f} reason={reason}"
             )
 
         return closed_positions
