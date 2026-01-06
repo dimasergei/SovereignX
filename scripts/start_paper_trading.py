@@ -34,6 +34,11 @@ from typing import Dict, List, Optional, Any
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Fix Windows console Unicode encoding for emoji support
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+
 from core.paper_executor import PaperExecutor, AccountState
 from data.paper_fetcher import PaperDataFetcher
 from signals.generator import SignalGenerator, TradingSignal
