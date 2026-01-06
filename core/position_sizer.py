@@ -67,11 +67,11 @@ class PositionSizer:
 
     def __init__(
         self,
-        base_risk_pct: float = 0.75,  # Increased from 0.5 to use DD headroom
-        max_risk_pct: float = 1.0,    # Increased from 0.8
+        base_risk_pct: float = 0.5,   # Reduced from 0.75 for GFT safety
+        max_risk_pct: float = 0.75,   # Reduced from 1.0 to prevent -2% floating breach
         min_risk_pct: float = 0.2,   # Min 0.2%
         max_positions: int = 6,      # Allow up to 6 simultaneous positions
-        max_total_risk: float = 4.5  # Increased from 3.0
+        max_total_risk: float = 2.0  # Reduced from 4.5 for GFT daily DD safety
     ):
         """
         Initialize position sizer.
