@@ -110,8 +110,8 @@ THE5ERS_SYMBOLS = ["XAUUSD", "XAGUSD", "NAS100", "UK100", "SPX500", "EURUSD", "B
 # Trading parameters
 TIMEFRAME = "M15"
 CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
-BARS_TO_FETCH = 150  # Increased to 150 for 4-level wavelet (needs 128+ after warmup)
-CRYPTO_BARS_TO_FETCH = 200  # More bars for crypto (need 4H data too)
+BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet decomposition (69 features)
+CRYPTO_BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet (same as forex)
 SCAN_INTERVAL_SECONDS = 30  # Scan every 30 seconds
 STATUS_LOG_INTERVAL_SECONDS = 300  # Log status every 5 minutes
 TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
