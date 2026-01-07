@@ -76,6 +76,42 @@ def get_price_decimals(symbol: str) -> int:
     return 2
 
 
+def get_contract_size(symbol: str) -> float:
+    """
+    Get contract size (units per lot) for P&L calculation.
+
+    Standard contract sizes:
+    - Forex pairs: 100,000 units (1 lot = 100,000 base currency)
+    - Gold (XAU): 100 oz per lot
+    - Silver (XAG): 5,000 oz per lot
+    - Indices: typically 1 or 10 per lot
+    - Crypto: 1 unit per lot
+    """
+    symbol_upper = symbol.upper().replace('.X', '')
+
+    # Metals
+    if 'XAU' in symbol_upper:
+        return 100.0  # 100 oz per lot
+    elif 'XAG' in symbol_upper:
+        return 5000.0  # 5000 oz per lot
+
+    # Forex pairs (standard lot = 100,000 units)
+    forex_bases = ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'JPY', 'USD']
+    if any(fx in symbol_upper for fx in forex_bases):
+        return 100000.0
+
+    # Indices (varies, but typically small multiplier)
+    if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DAX', 'USTEC']):
+        return 1.0  # Index points
+
+    # Crypto
+    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return 1.0  # 1 coin per lot
+
+    # Default for unknown symbols
+    return 1.0
+
+
 class PositionStatus(Enum):
     """Position status."""
     OPEN = "open"
@@ -134,13 +170,16 @@ class PaperPosition:
         if price < self.lowest_price or self.lowest_price == 0:
             self.lowest_price = price
 
-        # Calculate unrealized P&L
+        # Calculate unrealized P&L with proper contract size
+        contract_size = get_contract_size(self.symbol)
         if self.direction == TradeDirection.LONG:
-            self.unrealized_pnl = (price - self.entry_price) * self.size
+            self.unrealized_pnl = (price - self.entry_price) * self.size * contract_size
         else:
-            self.unrealized_pnl = (self.entry_price - price) * self.size
+            self.unrealized_pnl = (self.entry_price - price) * self.size * contract_size
 
-        self.unrealized_pnl_pct = (self.unrealized_pnl / self.entry_price / self.size) * 100
+        # P&L percentage based on notional value
+        notional = self.entry_price * self.size * contract_size
+        self.unrealized_pnl_pct = (self.unrealized_pnl / notional * 100) if notional > 0 else 0
 
     def check_stop_target(self, high: float, low: float) -> Optional[PositionStatus]:
         """
@@ -257,10 +296,12 @@ class PaperPosition:
         self.exit_time = datetime.now()
         self.status = status
 
+        # Calculate realized P&L with proper contract size
+        contract_size = get_contract_size(self.symbol)
         if self.direction == TradeDirection.LONG:
-            self.realized_pnl = (exit_price - self.entry_price) * self.size
+            self.realized_pnl = (exit_price - self.entry_price) * self.size * contract_size
         else:
-            self.realized_pnl = (self.entry_price - exit_price) * self.size
+            self.realized_pnl = (self.entry_price - exit_price) * self.size * contract_size
 
         self.unrealized_pnl = 0.0
         return self.realized_pnl
@@ -984,7 +1025,10 @@ class PaperExecutor:
     def _record_trade(self, pos: PaperPosition):
         """Record completed trade to history."""
         duration = (pos.exit_time - pos.entry_time).total_seconds() / 60 if pos.exit_time else 0
-        pnl_pct = (pos.realized_pnl / pos.entry_price / pos.size * 100) if pos.size > 0 else 0
+        # P&L percentage based on notional value
+        contract_size = get_contract_size(pos.symbol)
+        notional = pos.entry_price * pos.size * contract_size
+        pnl_pct = (pos.realized_pnl / notional * 100) if notional > 0 else 0
 
         record = TradeRecord(
             id=pos.id,
