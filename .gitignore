@@ -84,3 +84,6 @@ Thumbs.db
 *.tmp
 *.bak
 *.backup
+
+# Paper trading state files
+storage/state/*_paper.json
