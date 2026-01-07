@@ -1025,7 +1025,7 @@ class PaperTradingRunner:
             self.correlation_manager = CorrelationManager(
                 lookback_periods=60,
                 correlation_limit=0.85,  # AGGRESSIVE: 85% correlation allowed (was 70%)
-                max_concentration=0.6    # Allow 60% concentration (was 50%)
+                max_concentration=0.75   # Allow 75% concentration - more trades, still diversified
             )
             self.logger.info("[CORRELATION] Correlation manager initialized (aggressive: 85% limit)")
 
