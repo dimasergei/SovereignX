@@ -333,7 +333,7 @@ class OrderFlowAnalyzer:
         if total == 0:
             return 0.0
 
-        return (buy_volume - sell_volume) / total
+        return (float(buy_volume) - float(sell_volume)) / float(total)
 
     def _calculate_intensity(self) -> float:
         """
@@ -510,7 +510,7 @@ class OrderFlowAnalyzer:
         if total == 0:
             return 0.0
 
-        return (buy_vol - sell_vol) / total
+        return (float(buy_vol) - float(sell_vol)) / float(total)
 
     def _calculate_net_buy_volume(self) -> float:
         """Calculate net buy volume (buy - sell)."""
