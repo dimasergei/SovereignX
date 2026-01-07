@@ -734,7 +734,15 @@ class PaperExecutor:
         self.initial_balance = initial_balance
         self.account_type = account_type.upper()
         self.account_name = account_name
-        self.state_file = state_file or f"storage/state/{account_name}_paper.json"
+
+        # Use absolute path for state file to avoid CWD issues
+        if state_file:
+            self.state_file = state_file
+        else:
+            # Get the repo root (parent of core/)
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            self.state_file = os.path.join(repo_root, "storage", "state", f"{account_name}_paper.json")
+
         self.config = config or {}
 
         # Account state
