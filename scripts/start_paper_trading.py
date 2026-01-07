@@ -202,7 +202,7 @@ TIMEFRAME = "M15"
 CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
 BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet decomposition (69 features)
 CRYPTO_BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet (same as forex)
-SCAN_INTERVAL_SECONDS = 30  # Scan every 30 seconds
+SCAN_INTERVAL_SECONDS = 15  # Scan every 15 seconds (faster for paper validation)
 STATUS_LOG_INTERVAL_SECONDS = 300  # Log status every 5 minutes
 TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
@@ -211,8 +211,8 @@ DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 # Risk Management - ADJUSTED FOR STABILITY
 STOP_LOSS_ATR_MULT = 2.5      # Wider stops to avoid whipsaws (was 1.5)
 TAKE_PROFIT_ATR_MULT = 5.0    # 2:1 reward-to-risk ratio
-MIN_SIGNAL_CONFIDENCE = 0.60  # Higher confidence threshold (was 0.40)
-SIGNAL_COOLDOWN_SECONDS = 300 # 5 min cooldown per symbol after signal
+MIN_SIGNAL_CONFIDENCE = 0.35  # Lower threshold for paper validation (was 0.60)
+SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown per symbol (was 5 min - paper validation)
 
 # Paths
 LOGS_DIR = "logs"
@@ -775,16 +775,18 @@ class PaperTradingRunner:
         # ====================================================================
 
         # Signal Filter Pipeline (Kelly, disagreement, spread, time, volatility)
+        # PAPER VALIDATION: Disabled restrictive filters to maximize trade frequency
+        # Guardian DD limits (4% total, 2% daily) protect against excessive risk
         self.signal_filter_pipeline = None
         if SIGNAL_FILTERS_AVAILABLE:
             self.signal_filter_pipeline = SignalFilterPipeline(
-                enable_disagreement=True,
-                enable_spread=True,
-                enable_time=True,
-                enable_volatility=True,
-                enable_kelly=True
+                enable_disagreement=True,   # Keep: model consensus matters
+                enable_spread=False,        # Disabled: allow wider spreads
+                enable_time=False,          # Disabled: trade all sessions
+                enable_volatility=False,    # Disabled: trade all regimes
+                enable_kelly=False          # Disabled: full position sizing
             )
-            self.logger.info("[FILTERS] Signal filter pipeline initialized (Kelly, spread, time, volatility)")
+            self.logger.info("[FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)")
 
         # Correlation Manager (portfolio correlation limits)
         self.correlation_manager = None
@@ -895,7 +897,7 @@ class PaperTradingRunner:
                 account_type=config["account_type"],
                 account_name=config["name"],
                 state_file=os.path.join(STATE_DIR, f"{config['name']}_paper.json"),
-                config={"MAX_POSITIONS": 3}
+                config={"MAX_POSITIONS": 5}  # Increased for paper validation (was 3)
             )
             self.executors[config["name"]] = executor
             self.logger.info(
@@ -1313,7 +1315,7 @@ class PaperTradingRunner:
                 last_signal = self.last_signal_time.get(symbol)
                 if last_signal:
                     cooldown_remaining = (now - last_signal).total_seconds()
-                    if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS * 2:  # Longer cooldown for crypto
+                    if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:  # Same cooldown for paper validation
                         continue
 
                 # Generate crypto signal
@@ -1421,9 +1423,10 @@ class PaperTradingRunner:
             try:
                 flow_signal = self.order_flow_analyzers[sig.symbol].get_summary()
                 if flow_signal.get('status') != 'no_data':
-                    # Skip if high adverse selection (institutional activity against us)
+                    # Skip if very high adverse selection (institutional activity against us)
+                    # PAPER VALIDATION: Raised threshold from 0.7 to 0.9
                     adverse = flow_signal.get('adverse_selection', 0)
-                    if adverse > 0.7:
+                    if adverse > 0.9:
                         self.filtered_signals += 1
                         self.filter_reasons['adverse_selection'] = self.filter_reasons.get('adverse_selection', 0) + 1
                         self.logger.info(f"[FILTER] {sig.symbol} blocked: adverse selection {adverse:.2f}")
@@ -1468,8 +1471,11 @@ class PaperTradingRunner:
                         return
 
                 # Apply position scalar from filters (Kelly, disagreement, volatility)
-                for result in filter_results.values():
-                    position_scalar *= result.position_scalar
+                # PAPER VALIDATION: Disabled scaling to maximize trade frequency
+                # Guardian DD limits (4% total, 2% daily) protect against excessive risk
+                # for result in filter_results.values():
+                #     position_scalar *= result.position_scalar
+                position_scalar = 1.0  # Full size for paper validation
 
                 # Update signal with filter modifications
                 sig = filtered_sig
@@ -1494,7 +1500,8 @@ class PaperTradingRunner:
                 state = executor.get_account_state()
 
                 # Check if we can take more positions
-                if state.open_positions >= 3:
+                # PAPER VALIDATION: Increased from 3 to 5
+                if state.open_positions >= 5:
                     continue
 
                 # Check if we already have a position in this symbol
