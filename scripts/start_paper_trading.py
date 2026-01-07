@@ -29,7 +29,7 @@ import time
 import requests
 from dataclasses import asdict
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Tuple
 
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -185,17 +185,226 @@ ACCOUNTS = [
     },
 ]
 
-# Elite Portfolio - Top 6 by Sharpe ratio (use .x suffix for GFT broker)
-SYMBOLS = ["XAUUSD.x", "XAGUSD.x", "NAS100.x", "UK100.x", "SPX500.x", "EURUSD.x"]
+# =============================================================================
+# TRADING SYMBOLS (use .x suffix for GFT broker)
+# =============================================================================
 
-# Crypto symbols for The5ers 24/7 trading
-# NOTE: Paper trading uses GFT account 1's MT5 instance which requires .x suffix
-# Live trading will use The5ers' own MT5 instance which does NOT use the suffix
+# METALS
+METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
+
+# FOREX - Major pairs and volatile crosses
+FOREX_SYMBOLS = [
+    "EURUSD.x",   # Major
+    "GBPUSD.x",   # Volatile major
+    "USDJPY.x",   # Session mover
+    "GBPJPY.x",   # Biggest mover (GBP + JPY volatility)
+    "AUDUSD.x",   # Commodity currency
+    "USDCAD.x",   # Oil correlated
+    "USDCHF.x",   # Safe haven
+]
+
+# INDICES
+INDICES_SYMBOLS = [
+    "NAS100.x",   # Tech index (NASDAQ)
+    "SPX500.x",   # S&P 500
+    "US30.x",     # Dow Jones
+    "UK100.x",    # FTSE 100
+]
+
+# COMMODITIES
+COMMODITIES_SYMBOLS = [
+    "USOIL.x",    # Crude oil - very volatile
+]
+
+# US STOCKS (CFD)
+STOCKS_SYMBOLS = [
+    "AAPL.x",     # Apple
+    "NVDA.x",     # NVIDIA
+    "TSLA.x",     # Tesla
+    "MSFT.x",     # Microsoft
+    "AMZN.x",     # Amazon
+    "GOOG.x",     # Google
+    "META.x",     # Meta
+    "JPM.x",      # JPMorgan
+]
+
+# CRYPTO
 CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
 CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x"]  # For paper trading (GFT MT5)
 
-# Combined symbols for The5ers (trades both forex/indices AND crypto)
-THE5ERS_SYMBOLS = ["XAUUSD", "XAGUSD", "NAS100", "UK100", "SPX500", "EURUSD", "BTCUSD", "ETHUSD"]
+# Combined symbol list for GFT trading
+SYMBOLS = METALS_SYMBOLS + FOREX_SYMBOLS + INDICES_SYMBOLS + COMMODITIES_SYMBOLS + STOCKS_SYMBOLS
+
+# Combined symbols for The5ers (without .x suffix)
+THE5ERS_SYMBOLS = [s.replace(".x", "") for s in SYMBOLS] + CRYPTO_SYMBOLS
+
+# =============================================================================
+# MARKET HOURS (all times in EST/EDT)
+# =============================================================================
+# Market hours by asset class
+# Note: MT5 may have slightly different hours based on broker
+
+MARKET_HOURS = {
+    # Forex: 24/5 (Sunday 5pm EST - Friday 5pm EST)
+    "forex": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "sunday_open": 17,  # 5pm EST
+        "friday_close": 17,  # 5pm EST
+        "24h": True,
+    },
+    # US Stocks: 9:30am-4pm EST Mon-Fri (no extended hours for CFD)
+    "stocks": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "open_hour": 9,
+        "open_minute": 30,
+        "close_hour": 16,
+        "close_minute": 0,
+    },
+    # US Indices: ~23 hrs/day with 1hr break (varies by broker)
+    "indices": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "sunday_open": 18,  # 6pm EST Sunday
+        "friday_close": 17,  # 5pm EST Friday
+        "break_start": 17,  # 5pm EST daily
+        "break_end": 18,    # 6pm EST daily
+    },
+    # UK100: London hours 3am-11:30am EST + US overlap
+    "uk100": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "open_hour": 3,
+        "open_minute": 0,
+        "close_hour": 16,
+        "close_minute": 0,
+    },
+    # Oil: Specific session hours
+    "oil": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "sunday_open": 18,  # 6pm EST Sunday
+        "friday_close": 17,  # 5pm EST Friday
+        "24h": True,
+    },
+    # Metals: 23 hrs/day
+    "metals": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "sunday_open": 18,  # 6pm EST Sunday
+        "friday_close": 17,  # 5pm EST Friday
+        "24h": True,
+    },
+    # Crypto: 24/7
+    "crypto": {
+        "open_days": [0, 1, 2, 3, 4, 5, 6],  # Every day
+        "24h": True,
+        "always_open": True,
+    },
+}
+
+
+def get_market_type(symbol: str) -> str:
+    """Determine market type from symbol."""
+    symbol_upper = symbol.upper().replace('.X', '')
+
+    # Crypto
+    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return "crypto"
+
+    # Stocks
+    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'META']
+    if any(stock in symbol_upper for stock in stock_symbols):
+        return "stocks"
+
+    # UK100
+    if 'UK100' in symbol_upper:
+        return "uk100"
+
+    # Indices
+    if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'DOW']):
+        return "indices"
+
+    # Oil
+    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'OIL']):
+        return "oil"
+
+    # Metals
+    if 'XAU' in symbol_upper or 'XAG' in symbol_upper:
+        return "metals"
+
+    # Default to forex
+    return "forex"
+
+
+def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, str]:
+    """
+    Check if market is open for trading.
+
+    Args:
+        symbol: Trading symbol
+        current_time: Time to check (defaults to now EST)
+
+    Returns:
+        Tuple of (is_open: bool, reason: str)
+    """
+    try:
+        import pytz
+        est = pytz.timezone('US/Eastern')
+        if current_time is None:
+            current_time = datetime.now(est)
+        elif current_time.tzinfo is None:
+            current_time = est.localize(current_time)
+        else:
+            current_time = current_time.astimezone(est)
+    except ImportError:
+        # No pytz, assume market is open (MT5 will handle it)
+        return True, "pytz not available, assuming open"
+
+    market_type = get_market_type(symbol)
+    hours = MARKET_HOURS.get(market_type, MARKET_HOURS["forex"])
+
+    # Crypto is always open
+    if hours.get("always_open"):
+        return True, "24/7 market"
+
+    weekday = current_time.weekday()  # 0=Monday, 6=Sunday
+    hour = current_time.hour
+    minute = current_time.minute
+
+    # Check if trading day
+    if weekday not in hours.get("open_days", [0, 1, 2, 3, 4]):
+        return False, f"Market closed (weekend)"
+
+    # For 24h markets, check Sunday open and Friday close
+    if hours.get("24h"):
+        # Sunday: check if after open time
+        if weekday == 6:  # Sunday
+            sunday_open = hours.get("sunday_open", 17)
+            if hour < sunday_open:
+                return False, f"Market opens Sunday {sunday_open}:00 EST"
+            return True, "Market open"
+
+        # Friday: check if before close time
+        if weekday == 4:  # Friday
+            friday_close = hours.get("friday_close", 17)
+            if hour >= friday_close:
+                return False, f"Market closed for weekend"
+
+        return True, "Market open"
+
+    # For regular hours markets (stocks)
+    open_hour = hours.get("open_hour", 9)
+    open_minute = hours.get("open_minute", 30)
+    close_hour = hours.get("close_hour", 16)
+    close_minute = hours.get("close_minute", 0)
+
+    current_minutes = hour * 60 + minute
+    open_minutes = open_hour * 60 + open_minute
+    close_minutes = close_hour * 60 + close_minute
+
+    if current_minutes < open_minutes:
+        return False, f"Market opens {open_hour}:{open_minute:02d} EST"
+    if current_minutes >= close_minutes:
+        return False, f"Market closed after {close_hour}:{close_minute:02d} EST"
+
+    return True, "Market open"
+
 
 # Trading parameters
 TIMEFRAME = "M15"
@@ -918,35 +1127,15 @@ class PaperTradingRunner:
         """
         Check if market is open for the given symbol.
 
-        Crypto: Always open (24/7)
-        Forex/Indices: Sunday 5 PM EST to Friday 5 PM EST
+        Uses asset-specific market hours:
+        - Crypto: 24/7
+        - Forex/Metals/Indices: Sunday 5-6 PM EST to Friday 5 PM EST
+        - US Stocks: 9:30 AM - 4 PM EST Mon-Fri
         """
-        # Crypto trades 24/7
-        if self._is_crypto(symbol):
-            return True
-
-        # Get current time in EST (UTC-5)
-        from datetime import timezone
-        utc_now = datetime.now(timezone.utc)
-        est_offset = timedelta(hours=-5)
-        est_now = utc_now + est_offset
-
-        weekday = est_now.weekday()  # Monday=0, Sunday=6
-        hour = est_now.hour
-
-        # Market closed: Saturday all day
-        if weekday == 5:  # Saturday
-            return False
-
-        # Market closed: Sunday before 5 PM EST
-        if weekday == 6 and hour < 17:  # Sunday before 5 PM
-            return False
-
-        # Market closed: Friday after 5 PM EST
-        if weekday == 4 and hour >= 17:  # Friday after 5 PM
-            return False
-
-        return True
+        is_open, reason = is_market_open(symbol)
+        if not is_open:
+            self.logger.debug(f"[MARKET] {symbol}: {reason}")
+        return is_open
 
     def _signal_handler(self, signum, frame):
         """Handle shutdown signals gracefully."""
@@ -1645,37 +1834,51 @@ class PaperTradingRunner:
         - Forex: 100,000 units per lot
         - Gold (XAU): 100 oz per lot
         - Silver (XAG): 5,000 oz per lot
+        - Oil: 100 barrels per lot
+        - Stocks: 1 share per lot
         - Indices: 1 contract per lot
         """
-        symbol_upper = symbol.upper()
+        symbol_upper = symbol.upper().replace('.X', '')
+
+        # US Stocks (1 share per lot) - check FIRST to avoid false forex matches
+        stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'META', 'NFLX',
+                         'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
+        if any(stock in symbol_upper for stock in stock_symbols):
+            # For stocks, 1 lot = 1 share, contract_size = 1
+            lots = raw_size / price
+            return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
+
+        # Oil/Energy (100 barrels per lot)
+        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL']):
+            lots = raw_size / (price * 100)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
+
+        # Gold (100 oz per lot)
+        if 'XAU' in symbol_upper:
+            lots = raw_size / (price * 100)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
+
+        # Silver (5000 oz per lot)
+        if 'XAG' in symbol_upper:
+            lots = raw_size / (price * 5000)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Forex pairs (100,000 unit lots)
         if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
            'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
            'CHF' in symbol_upper:
-            # raw_size = risk_amount / stop_pct
-            # lots = raw_size / (price * contract_size)
             lots = raw_size / (price * 100000)
             return max(0.01, round(lots, 2))  # Min 0.01 lots
 
-        # Gold (100 oz per lot)
-        elif 'XAU' in symbol_upper:
-            lots = raw_size / (price * 100)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
-
-        # Silver (5000 oz per lot)
-        elif 'XAG' in symbol_upper:
-            lots = raw_size / (price * 5000)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
-
         # Indices (1 contract per lot typically)
-        elif 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
-             'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper:
+        if 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
+           'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
+           'DOW' in symbol_upper:
             lots = raw_size / price
             return max(0.1, round(lots, 1))  # Min 0.1 lots
 
         # Crypto (1 unit per lot)
-        elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
             lots = raw_size / price
             return max(0.001, round(lots, 3))  # Min 0.001 lots
 

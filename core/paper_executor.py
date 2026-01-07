@@ -84,7 +84,9 @@ def get_contract_size(symbol: str) -> float:
     - Forex pairs: 100,000 units (1 lot = 100,000 base currency)
     - Gold (XAU): 100 oz per lot
     - Silver (XAG): 5,000 oz per lot
-    - Indices: typically 1 or 10 per lot
+    - Oil (USOIL/WTI): 100 barrels per lot (CFD)
+    - Indices: typically 1 per point
+    - Stocks: 1 share per lot (CFD)
     - Crypto: 1 unit per lot
     """
     symbol_upper = symbol.upper().replace('.X', '')
@@ -95,13 +97,32 @@ def get_contract_size(symbol: str) -> float:
     elif 'XAG' in symbol_upper:
         return 5000.0  # 5000 oz per lot
 
+    # Oil/Energy
+    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL']):
+        return 100.0  # 100 barrels per lot (CFD standard)
+
+    # US Stocks (CFD = 1 share per lot)
+    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'GOOGL', 'META', 'NFLX',
+                     'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
+    if any(stock in symbol_upper for stock in stock_symbols):
+        return 1.0  # 1 share per lot
+
     # Forex pairs (standard lot = 100,000 units)
-    forex_bases = ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'JPY', 'USD']
-    if any(fx in symbol_upper for fx in forex_bases):
+    # Check forex AFTER stocks to avoid false matches (e.g., USDJPY vs stock symbols)
+    forex_pairs = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'NZDUSD', 'USDCAD',
+                   'EURGBP', 'EURJPY', 'GBPJPY', 'AUDJPY', 'CADJPY', 'CHFJPY', 'NZDJPY',
+                   'EURAUD', 'EURNZD', 'EURCAD', 'EURCHF', 'GBPAUD', 'GBPNZD', 'GBPCAD', 'GBPCHF',
+                   'AUDNZD', 'AUDCAD', 'AUDCHF', 'NZDCAD', 'NZDCHF', 'CADCHF']
+    if any(pair in symbol_upper for pair in forex_pairs):
+        return 100000.0
+
+    # Fallback forex check by currency
+    forex_bases = ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'JPY']
+    if any(fx in symbol_upper for fx in forex_bases) and 'USD' in symbol_upper:
         return 100000.0
 
     # Indices (varies, but typically small multiplier)
-    if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DAX', 'USTEC']):
+    if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DAX', 'USTEC', 'DOW']):
         return 1.0  # Index points
 
     # Crypto
@@ -119,6 +140,11 @@ class PositionStatus(Enum):
     CLOSED_TARGET = "closed_target"
     CLOSED_MANUAL = "closed_manual"
     CLOSED_GUARDIAN = "closed_guardian"
+    PARTIAL_CLOSE = "partial_close"  # For partial take profits
+
+
+# Profit-based trailing stop thresholds (in dollars)
+PROFIT_TRAIL_THRESHOLDS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000]
 
 
 class TradeDirection(Enum):
@@ -150,6 +176,16 @@ class PaperPosition:
     highest_price: float = 0.0  # For trailing stop
     lowest_price: float = 0.0   # For trailing stop
 
+    # Profit-based trailing stop tracking
+    highest_profit: float = 0.0  # Highest unrealized P&L reached (in $)
+    locked_profit_level: int = 0  # Index into PROFIT_TRAIL_THRESHOLDS (0 = none)
+    original_stop_loss: float = 0.0  # Store original SL before modifications
+
+    # Partial take profit tracking
+    original_size: float = 0.0  # Original position size before partials
+    partial_closes: List = field(default_factory=list)  # List of {size, price, pnl, time}
+    first_tp_taken: bool = False  # Whether 50% has been closed at first TP
+
     # Closure info
     status: PositionStatus = PositionStatus.OPEN
     exit_price: Optional[float] = None
@@ -159,6 +195,13 @@ class PaperPosition:
     # Metadata
     signal_info: Dict = field(default_factory=dict)
     comment: str = ""
+
+    def __post_init__(self):
+        """Initialize tracking fields after creation."""
+        if self.original_size == 0.0:
+            self.original_size = self.size
+        if self.original_stop_loss == 0.0:
+            self.original_stop_loss = self.stop_loss
 
     def update_price(self, price: float) -> None:
         """Update position with current price."""
@@ -177,116 +220,196 @@ class PaperPosition:
         else:
             self.unrealized_pnl = (self.entry_price - price) * self.size * contract_size
 
+        # Track highest profit reached (for profit-based trailing)
+        if self.unrealized_pnl > self.highest_profit:
+            self.highest_profit = self.unrealized_pnl
+
         # P&L percentage based on notional value
         notional = self.entry_price * self.size * contract_size
         self.unrealized_pnl_pct = (self.unrealized_pnl / notional * 100) if notional > 0 else 0
 
+        # Update profit-based trailing stop
+        self._update_profit_trailing_stop()
+
+    def _update_profit_trailing_stop(self) -> None:
+        """
+        Update stop loss based on profit thresholds.
+
+        Logic:
+        - At +$100: move SL to breakeven
+        - At +$200: move SL to +$100
+        - At +$300: move SL to +$200
+        - Continue stepping up, never step down
+        """
+        if self.status != PositionStatus.OPEN or self.highest_profit <= 0:
+            return
+
+        contract_size = get_contract_size(self.symbol)
+        dec = get_price_decimals(self.symbol)
+
+        # Find the highest threshold we've crossed
+        new_level = 0
+        for i, threshold in enumerate(PROFIT_TRAIL_THRESHOLDS):
+            if self.highest_profit >= threshold:
+                new_level = i + 1  # 1-indexed (0 = no threshold crossed)
+
+        # Only update if we've crossed a new higher level
+        if new_level > self.locked_profit_level:
+            old_level = self.locked_profit_level
+            self.locked_profit_level = new_level
+
+            # Calculate new stop loss that locks in the previous threshold's profit
+            if new_level == 1:
+                # First threshold ($100): move to breakeven
+                locked_profit_price = 0
+            else:
+                # Lock in previous threshold (e.g., at $200, lock in $100)
+                locked_profit_price = PROFIT_TRAIL_THRESHOLDS[new_level - 2]
+
+            # Calculate the price that gives us locked_profit_price profit
+            price_diff = locked_profit_price / (self.size * contract_size) if (self.size * contract_size) > 0 else 0
+
+            if self.direction == TradeDirection.LONG:
+                new_stop = self.entry_price + price_diff
+                if new_stop > self.stop_loss:  # Never move stop down
+                    old_stop = self.stop_loss
+                    self.stop_loss = new_stop
+                    logger.info(
+                        f"[PROFIT TRAIL] {self.symbol} SL moved: ${old_stop:.{dec}f} -> ${new_stop:.{dec}f} "
+                        f"(locked ${locked_profit_price} at ${self.highest_profit:.0f} profit)"
+                    )
+            else:  # SHORT
+                new_stop = self.entry_price - price_diff
+                if new_stop < self.stop_loss:  # Never move stop up for shorts
+                    old_stop = self.stop_loss
+                    self.stop_loss = new_stop
+                    logger.info(
+                        f"[PROFIT TRAIL] {self.symbol} SL moved: ${old_stop:.{dec}f} -> ${new_stop:.{dec}f} "
+                        f"(locked ${locked_profit_price} at ${self.highest_profit:.0f} profit)"
+                    )
+
     def check_stop_target(self, high: float, low: float) -> Optional[PositionStatus]:
         """
-        Check if stop, trailing stop, or target hit using bar high/low.
-
-        Trailing stop logic:
-        - Activates when profit reaches 1R (original risk amount)
-        - Initially set at breakeven + 0.1R buffer
-        - Trails 0.5R behind the highest/lowest price
-        - Locks in profit as price moves favorably
+        Check if stop or target hit using bar high/low.
 
         Returns PositionStatus if closed, None if still open.
+        Note: Partial take profits are handled separately in executor.
         """
         if self.status != PositionStatus.OPEN:
             return None
 
         if self.direction == TradeDirection.LONG:
-            # Update highest price for trailing
+            # Update highest price
             if high > self.highest_price:
                 self.highest_price = high
 
-            # Calculate original risk (R)
-            risk = self.entry_price - self.stop_loss
-            if risk <= 0:
-                risk = self.entry_price * 0.01  # Fallback: 1% of entry
-
-            current_profit = self.highest_price - self.entry_price
-
-            # Check if trailing stop should activate (when profit >= 1R)
-            if current_profit >= risk and self.trailing_stop is None:
-                # Activate trailing stop at breakeven + small buffer (0.1R)
-                self.trailing_stop = self.entry_price + (risk * 0.1)
-                self.trailing_trigger = self.entry_price + risk  # 1R profit level
-                logger.info(
-                    f"[TRAILING] {self.symbol} ACTIVATED: entry={self.entry_price:.{get_price_decimals(self.symbol)}f} "
-                    f"trail={self.trailing_stop:.{get_price_decimals(self.symbol)}f} (profit={current_profit/risk:.1f}R)"
-                )
-
-            # Update trailing stop if active (trail at 50% of max profit)
-            if self.trailing_stop is not None:
-                new_trail = self.highest_price - (risk * 0.5)  # Trail 0.5R behind
-                if new_trail > self.trailing_stop:
-                    old_trail = self.trailing_stop
-                    self.trailing_stop = new_trail
-                    logger.debug(
-                        f"[TRAILING] {self.symbol} UPDATED: {old_trail:.{get_price_decimals(self.symbol)}f} -> "
-                        f"{self.trailing_stop:.{get_price_decimals(self.symbol)}f}"
-                    )
-
-            # Check trailing stop first (if active)
-            if self.trailing_stop is not None and low <= self.trailing_stop:
-                self.stop_loss = self.trailing_stop  # Update for exit price calc
-                return PositionStatus.CLOSED_STOP
-
-            # Check original stop loss
+            # Check stop loss (may have been moved by profit trailing)
             if low <= self.stop_loss:
                 return PositionStatus.CLOSED_STOP
 
-            # Check take profit
+            # Check take profit (full close if no partial taken, or runner TP)
             if high >= self.take_profit:
                 return PositionStatus.CLOSED_TARGET
 
         else:  # SHORT position
-            # Update lowest price for trailing
+            # Update lowest price
             if low < self.lowest_price or self.lowest_price == 0:
                 self.lowest_price = low
 
-            # Calculate original risk (R)
-            risk = self.stop_loss - self.entry_price
-            if risk <= 0:
-                risk = self.entry_price * 0.01  # Fallback: 1% of entry
-
-            current_profit = self.entry_price - self.lowest_price
-
-            # Check if trailing stop should activate (when profit >= 1R)
-            if current_profit >= risk and self.trailing_stop is None:
-                # Activate trailing stop at breakeven + small buffer (0.1R)
-                self.trailing_stop = self.entry_price - (risk * 0.1)
-                self.trailing_trigger = self.entry_price - risk  # 1R profit level
-                logger.info(
-                    f"[TRAILING] {self.symbol} ACTIVATED: entry={self.entry_price:.{get_price_decimals(self.symbol)}f} "
-                    f"trail={self.trailing_stop:.{get_price_decimals(self.symbol)}f} (profit={current_profit/risk:.1f}R)"
-                )
-
-            # Update trailing stop if active
-            if self.trailing_stop is not None:
-                new_trail = self.lowest_price + (risk * 0.5)  # Trail 0.5R behind
-                if new_trail < self.trailing_stop:
-                    old_trail = self.trailing_stop
-                    self.trailing_stop = new_trail
-                    logger.debug(
-                        f"[TRAILING] {self.symbol} UPDATED: {old_trail:.{get_price_decimals(self.symbol)}f} -> "
-                        f"{self.trailing_stop:.{get_price_decimals(self.symbol)}f}"
-                    )
-
-            # Check trailing stop first (if active)
-            if self.trailing_stop is not None and high >= self.trailing_stop:
-                self.stop_loss = self.trailing_stop  # Update for exit price calc
-                return PositionStatus.CLOSED_STOP
-
-            # Check original stop loss
+            # Check stop loss
             if high >= self.stop_loss:
                 return PositionStatus.CLOSED_STOP
 
             # Check take profit
             if low <= self.take_profit:
                 return PositionStatus.CLOSED_TARGET
+
+        return None
+
+    def check_partial_tp(self, current_price: float) -> Optional[Dict]:
+        """
+        Check if first partial take profit should trigger.
+
+        Returns dict with partial close info if triggered, None otherwise.
+        At first TP (0.5 ATR): close 50%, move SL to breakeven.
+        """
+        if self.status != PositionStatus.OPEN or self.first_tp_taken:
+            return None
+
+        # Check if we've reached take profit level
+        if self.direction == TradeDirection.LONG:
+            if current_price >= self.take_profit:
+                # Close 50% at TP
+                close_size = self.size * 0.5
+                contract_size = get_contract_size(self.symbol)
+                partial_pnl = (current_price - self.entry_price) * close_size * contract_size
+
+                # Mark first TP taken
+                self.first_tp_taken = True
+
+                # Reduce position size
+                self.size -= close_size
+
+                # Move SL to breakeven
+                self.stop_loss = self.entry_price
+
+                # Set new TP for runner (2x original distance)
+                original_tp_dist = self.take_profit - self.entry_price
+                self.take_profit = self.entry_price + (original_tp_dist * 2)
+
+                # Record partial close
+                partial_record = {
+                    "size": close_size,
+                    "price": current_price,
+                    "pnl": partial_pnl,
+                    "time": datetime.now().isoformat(),
+                    "type": "first_tp_50pct"
+                }
+                self.partial_closes.append(partial_record)
+
+                logger.info(
+                    f"[PARTIAL TP] {self.symbol} closed 50% ({close_size:.4f} lots) @ {current_price:.{get_price_decimals(self.symbol)}f} "
+                    f"P&L=${partial_pnl:.2f}, SL->BE, remaining {self.size:.4f} lots"
+                )
+
+                return partial_record
+
+        else:  # SHORT
+            if current_price <= self.take_profit:
+                # Close 50% at TP
+                close_size = self.size * 0.5
+                contract_size = get_contract_size(self.symbol)
+                partial_pnl = (self.entry_price - current_price) * close_size * contract_size
+
+                # Mark first TP taken
+                self.first_tp_taken = True
+
+                # Reduce position size
+                self.size -= close_size
+
+                # Move SL to breakeven
+                self.stop_loss = self.entry_price
+
+                # Set new TP for runner (2x original distance)
+                original_tp_dist = self.entry_price - self.take_profit
+                self.take_profit = self.entry_price - (original_tp_dist * 2)
+
+                # Record partial close
+                partial_record = {
+                    "size": close_size,
+                    "price": current_price,
+                    "pnl": partial_pnl,
+                    "time": datetime.now().isoformat(),
+                    "type": "first_tp_50pct"
+                }
+                self.partial_closes.append(partial_record)
+
+                logger.info(
+                    f"[PARTIAL TP] {self.symbol} closed 50% ({close_size:.4f} lots) @ {current_price:.{get_price_decimals(self.symbol)}f} "
+                    f"P&L=${partial_pnl:.2f}, SL->BE, remaining {self.size:.4f} lots"
+                )
+
+                return partial_record
 
         return None
 
@@ -302,6 +425,10 @@ class PaperPosition:
             self.realized_pnl = (exit_price - self.entry_price) * self.size * contract_size
         else:
             self.realized_pnl = (self.entry_price - exit_price) * self.size * contract_size
+
+        # Add any partial close P&L to realized
+        partial_pnl = sum(p.get("pnl", 0) for p in self.partial_closes)
+        self.realized_pnl += partial_pnl
 
         self.unrealized_pnl = 0.0
         return self.realized_pnl
@@ -566,6 +693,18 @@ class PaperExecutor:
                     f"floating loss approaching -2% limit"
                 )
                 continue
+
+            # Check partial take profit (50% at first TP)
+            partial_result = pos.check_partial_tp(current)
+            if partial_result:
+                # Record partial P&L to balance
+                self._update_balance(partial_result["pnl"])
+                logger.info(
+                    f"[{self.account_name}] PARTIAL CLOSE: {pos.symbol} "
+                    f"50% @ {partial_result['price']:.{get_price_decimals(pos.symbol)}f} "
+                    f"P&L=${partial_result['pnl']:.2f}"
+                )
+                # Don't delete position - still have 50% running
 
             # Check stop/target
             close_status = pos.check_stop_target(high, low)
