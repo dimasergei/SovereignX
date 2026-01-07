@@ -165,7 +165,6 @@ RE_ENTRY_WINDOW_SECONDS = 300   # Only re-enter within 5 min of close
 # GFT INSTANT GOAT COMPLIANCE - MINIMAL
 # ============================================================================
 MAX_TRADE_IDEA_RISK_PCT = 2.0   # Max 2% per trade idea (base + pyramids + scale-ins)
-MAX_MARGIN_USAGE_PCT = 75.0     # Reject trades if margin would exceed 75%
 
 
 class TradeDirection(Enum):
@@ -1257,65 +1256,7 @@ class PaperExecutor:
         if self.daily_pnl >= self.daily_profit_cap * 0.9:
             return False, f"Approaching daily profit cap (${self.daily_pnl:.0f})"
 
-        # MARGIN CHECK: Reject if post-trade margin would exceed 75%
-        margin_usage = self._calculate_margin_usage(symbol, size, entry_price)
-        if margin_usage > MAX_MARGIN_USAGE_PCT:
-            logger.warning(f"[MARGIN] Rejected: {symbol} size={size:.4f} @ {entry_price:.2f} would use {margin_usage:.1f}% margin")
-            return False, f"Margin would exceed 75% ({margin_usage:.1f}%)"
-
         return True, "OK"
-
-    def _calculate_margin_usage(self, new_symbol: str, new_size: float, new_price: float) -> float:
-        """
-        Calculate post-trade margin usage percentage.
-
-        Returns margin % of equity after adding the new position.
-        """
-        # GFT leverage by asset class
-        def get_leverage(sym: str) -> float:
-            s = sym.upper().replace('.X', '')
-            if any(fx in s for fx in ['EUR', 'GBP', 'USD', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD']) and \
-               not any(idx in s for idx in ['XAU', 'XAG', 'NAS', 'SPX', 'US30', 'UK100']):
-                return 50.0  # Forex 1:50
-            elif any(m in s for m in ['XAU', 'XAG', 'OIL', 'BRENT', 'WTI']):
-                return 10.0  # Commodities/Metals 1:10
-            elif any(idx in s for idx in ['NAS', 'SPX', 'US30', 'UK100', 'DAX']):
-                return 10.0  # Indices 1:10
-            elif any(stock in s for stock in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM']):
-                return 5.0   # Stocks 1:5
-            else:
-                return 10.0  # Default
-
-        if self.equity <= 0:
-            return 100.0
-
-        # Calculate current margin used
-        current_margin = 0.0
-        for pos in self.open_positions.values():
-            contract_size = get_contract_size(pos.symbol)
-            notional = pos.current_price * pos.size * contract_size
-            leverage = get_leverage(pos.symbol)
-            current_margin += notional / leverage
-
-        # Calculate margin for new position
-        new_contract_size = get_contract_size(new_symbol)
-        new_notional = new_price * new_size * new_contract_size
-        new_leverage = get_leverage(new_symbol)
-        new_margin = new_notional / new_leverage
-
-        # Total margin as % of equity
-        total_margin = current_margin + new_margin
-        margin_pct = (total_margin / self.equity) * 100
-
-        logger.debug(
-            f"[MARGIN CALC] {new_symbol}: size={new_size:.4f} lots, price={new_price:.2f}, "
-            f"contract_size={new_contract_size:.0f}, leverage={new_leverage:.0f}, "
-            f"notional=${new_notional:,.0f}, new_margin=${new_margin:,.0f}, "
-            f"current_margin=${current_margin:,.0f}, total=${total_margin:,.0f}, "
-            f"equity=${self.equity:,.0f}, margin_pct={margin_pct:.1f}%"
-        )
-
-        return margin_pct
 
     def _check_floating_loss_breach(self, pos: PaperPosition) -> bool:
         """Check if position is approaching floating loss limit."""
