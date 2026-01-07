@@ -1002,10 +1002,10 @@ class PaperTradingRunner:
         if CORRELATION_MANAGER_AVAILABLE:
             self.correlation_manager = CorrelationManager(
                 lookback_periods=60,
-                correlation_limit=0.7,  # Max 70% correlation between positions
-                max_concentration=0.5   # Max 50% in single position
+                correlation_limit=0.85,  # AGGRESSIVE: 85% correlation allowed (was 70%)
+                max_concentration=0.6    # Allow 60% concentration (was 50%)
             )
-            self.logger.info("[CORRELATION] Correlation manager initialized")
+            self.logger.info("[CORRELATION] Correlation manager initialized (aggressive: 85% limit)")
 
         # Order Flow Analyzer (microstructure signals)
         self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
@@ -1106,7 +1106,7 @@ class PaperTradingRunner:
                 account_type=config["account_type"],
                 account_name=config["name"],
                 state_file=os.path.join(STATE_DIR, f"{config['name']}_paper.json"),
-                config={"MAX_POSITIONS": 5}  # Increased for paper validation (was 3)
+                config={"MAX_POSITIONS": 10}  # AGGRESSIVE: 10 positions (Guardian protects DD)
             )
             self.executors[config["name"]] = executor
             self.logger.info(
@@ -1689,8 +1689,8 @@ class PaperTradingRunner:
                 state = executor.get_account_state()
 
                 # Check if we can take more positions
-                # PAPER VALIDATION: Increased from 3 to 5
-                if state.open_positions >= 5:
+                # AGGRESSIVE: 10 positions max (Guardian protects DD)
+                if state.open_positions >= 10:
                     continue
 
                 # Check if we already have a position in this symbol

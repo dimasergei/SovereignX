@@ -67,11 +67,11 @@ class PositionSizer:
 
     def __init__(
         self,
-        base_risk_pct: float = 0.5,   # Reduced from 0.75 for GFT safety
-        max_risk_pct: float = 0.75,   # Reduced from 1.0 to prevent -2% floating breach
-        min_risk_pct: float = 0.2,   # Min 0.2%
-        max_positions: int = 6,      # Allow up to 6 simultaneous positions
-        max_total_risk: float = 2.0  # Reduced from 4.5 for GFT daily DD safety
+        base_risk_pct: float = 2.0,   # AGGRESSIVE: 2% per trade (was 0.5%)
+        max_risk_pct: float = 2.0,    # Cap at 2% to stay within GFT floating limit
+        min_risk_pct: float = 0.5,    # Min 0.5%
+        max_positions: int = 10,      # AGGRESSIVE: up to 10 positions (was 6)
+        max_total_risk: float = 10.0  # Allow more total exposure, Guardian protects DD
     ):
         """
         Initialize position sizer.

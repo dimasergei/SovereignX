@@ -146,6 +146,21 @@ class PositionStatus(Enum):
 # Profit-based trailing stop thresholds (in dollars)
 PROFIT_TRAIL_THRESHOLDS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000]
 
+# Pyramiding thresholds (add to winners)
+PYRAMID_THRESHOLDS = [
+    {"profit": 100, "add_pct": 0.50},  # At +$100: add 50% more
+    {"profit": 200, "add_pct": 0.25},  # At +$200: add 25% more
+]
+MAX_PYRAMIDS = 2  # Max pyramid additions per trade
+
+# Scale-in threshold (add on pullbacks)
+SCALE_IN_PULLBACK_PCT = 0.003  # 0.3% pullback triggers scale-in
+SCALE_IN_ADD_PCT = 0.50  # Add 50% more size on scale-in
+
+# Fast re-entry after close
+RE_ENTRY_COOLDOWN_SECONDS = 30  # Wait 30 seconds before re-entry
+RE_ENTRY_WINDOW_SECONDS = 300   # Only re-enter within 5 min of close
+
 
 class TradeDirection(Enum):
     """Trade direction."""
@@ -185,6 +200,16 @@ class PaperPosition:
     original_size: float = 0.0  # Original position size before partials
     partial_closes: List = field(default_factory=list)  # List of {size, price, pnl, time}
     first_tp_taken: bool = False  # Whether 50% has been closed at first TP
+
+    # Pyramiding tracking (add to winners)
+    pyramid_count: int = 0  # Number of pyramid additions made
+    pyramid_adds: List = field(default_factory=list)  # List of {size, price, time, profit_at_add}
+    pyramid_breakeven_set: bool = False  # Whether SL moved to BE after first pyramid
+
+    # Scale-in tracking (add on pullbacks)
+    scale_in_done: bool = False  # Whether scale-in has been used
+    scale_in_info: Optional[Dict] = None  # {size, price, time}
+    best_price_after_entry: float = 0.0  # Best price seen (for detecting pullback)
 
     # Closure info
     status: PositionStatus = PositionStatus.OPEN
@@ -413,6 +438,143 @@ class PaperPosition:
 
         return None
 
+    def check_pyramid(self, current_price: float) -> Optional[Dict]:
+        """
+        Check if we should pyramid (add to winner).
+
+        Returns dict with pyramid info if triggered, None otherwise.
+        At +$100: add 50% more, move SL to breakeven
+        At +$200: add 25% more
+        """
+        if self.status != PositionStatus.OPEN:
+            return None
+        if self.pyramid_count >= MAX_PYRAMIDS:
+            return None
+
+        # Check if we've reached the next pyramid threshold
+        for i, threshold in enumerate(PYRAMID_THRESHOLDS):
+            if i < self.pyramid_count:
+                continue  # Already pyramided at this level
+
+            if self.unrealized_pnl >= threshold["profit"]:
+                add_size = self.original_size * threshold["add_pct"]
+                self.pyramid_count += 1
+
+                # Record pyramid
+                pyramid_record = {
+                    "size": add_size,
+                    "price": current_price,
+                    "time": datetime.now().isoformat(),
+                    "profit_at_add": self.unrealized_pnl,
+                    "threshold": threshold["profit"]
+                }
+                self.pyramid_adds.append(pyramid_record)
+
+                # Move SL to breakeven on first pyramid
+                if not self.pyramid_breakeven_set:
+                    self.stop_loss = self.entry_price
+                    self.pyramid_breakeven_set = True
+
+                # Increase position size
+                self.size += add_size
+
+                logger.info(
+                    f"[PYRAMID] {self.symbol} added {add_size:.4f} lots @ {current_price:.{get_price_decimals(self.symbol)}f} "
+                    f"(+${self.unrealized_pnl:.0f} profit), total size now {self.size:.4f} lots, SL->BE"
+                )
+
+                return pyramid_record
+
+        return None
+
+    def check_scale_in(self, current_price: float, signal_still_valid: bool) -> Optional[Dict]:
+        """
+        Check if we should scale-in on pullback.
+
+        Returns dict with scale-in info if triggered, None otherwise.
+        After entry, if price pulls back 0.3% against position but signal still valid,
+        add 50% more at better price.
+        """
+        if self.status != PositionStatus.OPEN:
+            return None
+        if self.scale_in_done:
+            return None
+        if not signal_still_valid:
+            return None
+
+        contract_size = get_contract_size(self.symbol)
+        dec = get_price_decimals(self.symbol)
+
+        if self.direction == TradeDirection.LONG:
+            # Track best price (highest for longs)
+            if current_price > self.best_price_after_entry:
+                self.best_price_after_entry = current_price
+
+            # Check for pullback from best price
+            if self.best_price_after_entry > 0:
+                pullback_pct = (self.best_price_after_entry - current_price) / self.best_price_after_entry
+                if pullback_pct >= SCALE_IN_PULLBACK_PCT and current_price < self.entry_price:
+                    # Scale-in at better price
+                    add_size = self.original_size * SCALE_IN_ADD_PCT
+                    self.scale_in_done = True
+                    self.size += add_size
+
+                    # Calculate new average entry
+                    old_cost = self.entry_price * (self.size - add_size)
+                    new_cost = current_price * add_size
+                    self.entry_price = (old_cost + new_cost) / self.size
+
+                    scale_in_record = {
+                        "size": add_size,
+                        "price": current_price,
+                        "time": datetime.now().isoformat(),
+                        "pullback_pct": pullback_pct * 100
+                    }
+                    self.scale_in_info = scale_in_record
+
+                    logger.info(
+                        f"[SCALE-IN] {self.symbol} added {add_size:.4f} lots @ {current_price:.{dec}f} "
+                        f"(pullback {pullback_pct*100:.2f}%), avg entry now {self.entry_price:.{dec}f}"
+                    )
+
+                    return scale_in_record
+
+        else:  # SHORT
+            # Track best price (lowest for shorts)
+            if self.best_price_after_entry == 0 or current_price < self.best_price_after_entry:
+                self.best_price_after_entry = current_price
+
+            # Check for pullback from best price
+            if self.best_price_after_entry > 0:
+                pullback_pct = (current_price - self.best_price_after_entry) / self.best_price_after_entry
+                if pullback_pct >= SCALE_IN_PULLBACK_PCT and current_price > self.entry_price:
+                    # Scale-in at better price
+                    add_size = self.original_size * SCALE_IN_ADD_PCT
+                    self.scale_in_done = True
+                    self.size += add_size
+
+                    # Calculate new average entry
+                    old_cost = self.entry_price * (self.size - add_size)
+                    new_cost = current_price * add_size
+                    self.entry_price = (old_cost + new_cost) / self.size
+
+                    scale_in_record = {
+                        "size": add_size,
+                        "price": current_price,
+                        "time": datetime.now().isoformat(),
+                        "pullback_pct": pullback_pct * 100
+                    }
+                    self.scale_in_info = scale_in_record
+
+                    logger.info(
+                        f"[SCALE-IN] {self.symbol} added {add_size:.4f} lots @ {current_price:.{dec}f} "
+                        f"(pullback {pullback_pct*100:.2f}%), avg entry now {self.entry_price:.{dec}f}"
+                    )
+
+                    return scale_in_record
+
+        return None
+
     def close(self, exit_price: float, status: PositionStatus) -> float:
         """Close position and calculate realized P&L."""
         self.exit_price = exit_price
@@ -535,6 +697,9 @@ class PaperExecutor:
         self.open_positions: Dict[str, PaperPosition] = {}
         self.closed_positions: List[PaperPosition] = []
         self.trade_history: List[TradeRecord] = []
+
+        # Fast re-entry tracking {symbol: {close_time, direction, close_price, signal_info}}
+        self.re_entry_candidates: Dict[str, Dict] = {}
 
         # Statistics
         self.total_trades = 0
@@ -706,6 +871,27 @@ class PaperExecutor:
                 )
                 # Don't delete position - still have 50% running
 
+            # Check pyramiding (add to winners)
+            pyramid_result = pos.check_pyramid(current)
+            if pyramid_result:
+                logger.info(
+                    f"[{self.account_name}] PYRAMID: {pos.symbol} "
+                    f"added {pyramid_result['size']:.4f} lots at +${pyramid_result['profit_at_add']:.0f}"
+                )
+                # No balance update - just size increase
+
+            # Check scale-in (add on pullback) - signal validity check simplified
+            # In real implementation, would re-check signal; here assume valid if recently opened
+            time_since_entry = (datetime.now() - pos.entry_time).total_seconds()
+            signal_still_valid = time_since_entry < 300  # Within 5 min of entry
+            scale_in_result = pos.check_scale_in(current, signal_still_valid)
+            if scale_in_result:
+                logger.info(
+                    f"[{self.account_name}] SCALE-IN: {pos.symbol} "
+                    f"added {scale_in_result['size']:.4f} lots on {scale_in_result['pullback_pct']:.1f}% pullback"
+                )
+                # No balance update - just size increase
+
             # Check stop/target
             close_status = pos.check_stop_target(high, low)
 
@@ -740,6 +926,16 @@ class PaperExecutor:
                     f"[{self.account_name}] PAPER CLOSE: {pos.symbol} "
                     f"{close_status.value} @ {exit_price:.{dec}f} P&L=${pnl:.2f}"
                 )
+
+                # Track for fast re-entry
+                self.re_entry_candidates[pos.symbol] = {
+                    "close_time": datetime.now(),
+                    "direction": pos.direction.value,
+                    "close_price": exit_price,
+                    "signal_info": pos.signal_info,
+                    "original_size": pos.original_size
+                }
+                logger.debug(f"[{self.account_name}] RE-ENTRY: {pos.symbol} marked for potential re-entry")
 
         # Update equity
         self._update_equity()
@@ -802,6 +998,68 @@ class PaperExecutor:
             total_pnl += pnl
 
         return total_pnl
+
+    def check_re_entry(self, symbol: str, current_signal_direction: str) -> Optional[Dict]:
+        """
+        Check if fast re-entry should trigger for a symbol.
+
+        Args:
+            symbol: Trading symbol
+            current_signal_direction: Current signal direction ("long" or "short")
+
+        Returns:
+            Re-entry info dict if should re-enter, None otherwise
+        """
+        if symbol not in self.re_entry_candidates:
+            return None
+
+        candidate = self.re_entry_candidates[symbol]
+        now = datetime.now()
+        close_time = candidate["close_time"]
+        time_since_close = (now - close_time).total_seconds()
+
+        # Check cooldown (minimum wait)
+        if time_since_close < RE_ENTRY_COOLDOWN_SECONDS:
+            return None
+
+        # Check window (maximum wait)
+        if time_since_close > RE_ENTRY_WINDOW_SECONDS:
+            # Too old, remove candidate
+            del self.re_entry_candidates[symbol]
+            return None
+
+        # Check if signal direction matches original trade direction
+        if current_signal_direction != candidate["direction"]:
+            # Signal reversed, no re-entry
+            del self.re_entry_candidates[symbol]
+            return None
+
+        # Check if we already have a position in this symbol
+        for pos in self.open_positions.values():
+            if pos.symbol == symbol:
+                # Already have position, no re-entry
+                del self.re_entry_candidates[symbol]
+                return None
+
+        # All checks passed - re-entry is valid
+        re_entry_info = {
+            "symbol": symbol,
+            "direction": candidate["direction"],
+            "original_size": candidate["original_size"],
+            "close_price": candidate["close_price"],
+            "time_since_close": time_since_close,
+            "signal_info": candidate["signal_info"]
+        }
+
+        # Remove from candidates (only re-enter once)
+        del self.re_entry_candidates[symbol]
+
+        logger.info(
+            f"[{self.account_name}] RE-ENTRY TRIGGERED: {symbol} {candidate['direction']} "
+            f"({time_since_close:.0f}s after close)"
+        )
+
+        return re_entry_info
 
     def get_account_state(self) -> AccountState:
         """Get current account state."""
