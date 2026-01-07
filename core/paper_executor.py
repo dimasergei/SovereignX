@@ -161,6 +161,12 @@ SCALE_IN_ADD_PCT = 0.50  # Add 50% more size on scale-in
 RE_ENTRY_COOLDOWN_SECONDS = 30  # Wait 30 seconds before re-entry
 RE_ENTRY_WINDOW_SECONDS = 300   # Only re-enter within 5 min of close
 
+# ============================================================================
+# GFT INSTANT GOAT COMPLIANCE - MINIMAL
+# ============================================================================
+MAX_TRADE_IDEA_RISK_PCT = 2.0   # Max 2% per trade idea (base + pyramids + scale-ins)
+MAX_MARGIN_USAGE_PCT = 75.0     # Reject trades if margin would exceed 75%
+
 
 class TradeDirection(Enum):
     """Trade direction."""
@@ -210,6 +216,9 @@ class PaperPosition:
     scale_in_done: bool = False  # Whether scale-in has been used
     scale_in_info: Optional[Dict] = None  # {size, price, time}
     best_price_after_entry: float = 0.0  # Best price seen (for detecting pullback)
+
+    # GFT Trade Idea Risk Tracking (base + pyramids + scale-ins must stay ≤ 2%)
+    trade_idea_risk_pct: float = 0.0  # Total risk % used by this trade idea
 
     # Closure info
     status: PositionStatus = PositionStatus.OPEN
@@ -438,13 +447,15 @@ class PaperPosition:
 
         return None
 
-    def check_pyramid(self, current_price: float) -> Optional[Dict]:
+    def check_pyramid(self, current_price: float, account_equity: float = 0.0) -> Optional[Dict]:
         """
         Check if we should pyramid (add to winner).
 
         Returns dict with pyramid info if triggered, None otherwise.
         At +$100: add 50% more, move SL to breakeven
         At +$200: add 25% more
+
+        GFT COMPLIANCE: Blocks pyramid if total trade idea risk would exceed 2%
         """
         if self.status != PositionStatus.OPEN:
             return None
@@ -458,6 +469,24 @@ class PaperPosition:
 
             if self.unrealized_pnl >= threshold["profit"]:
                 add_size = self.original_size * threshold["add_pct"]
+
+                # GFT COMPLIANCE: Check if pyramid would exceed 2% trade idea risk
+                if account_equity > 0:
+                    contract_size = get_contract_size(self.symbol)
+                    stop_dist = abs(current_price - self.stop_loss)
+                    add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+                    new_total_risk = self.trade_idea_risk_pct + add_risk
+
+                    if new_total_risk > MAX_TRADE_IDEA_RISK_PCT:
+                        logger.warning(
+                            f"[PYRAMID BLOCKED] {self.symbol} - would exceed 2% trade idea cap "
+                            f"(current {self.trade_idea_risk_pct:.2f}% + add {add_risk:.2f}% = {new_total_risk:.2f}%)"
+                        )
+                        return None
+
+                    # Update risk tracking
+                    self.trade_idea_risk_pct = new_total_risk
+
                 self.pyramid_count += 1
 
                 # Record pyramid
@@ -480,20 +509,22 @@ class PaperPosition:
 
                 logger.info(
                     f"[PYRAMID] {self.symbol} added {add_size:.4f} lots @ {current_price:.{get_price_decimals(self.symbol)}f} "
-                    f"(+${self.unrealized_pnl:.0f} profit), total size now {self.size:.4f} lots, SL->BE"
+                    f"(+${self.unrealized_pnl:.0f} profit), total size now {self.size:.4f} lots, risk {self.trade_idea_risk_pct:.1f}%"
                 )
 
                 return pyramid_record
 
         return None
 
-    def check_scale_in(self, current_price: float, signal_still_valid: bool) -> Optional[Dict]:
+    def check_scale_in(self, current_price: float, signal_still_valid: bool, account_equity: float = 0.0) -> Optional[Dict]:
         """
         Check if we should scale-in on pullback.
 
         Returns dict with scale-in info if triggered, None otherwise.
         After entry, if price pulls back 0.3% against position but signal still valid,
         add 50% more at better price.
+
+        GFT COMPLIANCE: Blocks scale-in if total trade idea risk would exceed 2%
         """
         if self.status != PositionStatus.OPEN:
             return None
@@ -505,6 +536,22 @@ class PaperPosition:
         contract_size = get_contract_size(self.symbol)
         dec = get_price_decimals(self.symbol)
 
+        # Pre-calculate add size and risk for compliance check
+        add_size = self.original_size * SCALE_IN_ADD_PCT
+
+        # GFT COMPLIANCE: Check if scale-in would exceed 2% trade idea risk
+        if account_equity > 0:
+            stop_dist = abs(current_price - self.stop_loss)
+            add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+            new_total_risk = self.trade_idea_risk_pct + add_risk
+
+            if new_total_risk > MAX_TRADE_IDEA_RISK_PCT:
+                logger.warning(
+                    f"[SCALE-IN BLOCKED] {self.symbol} - would exceed 2% trade idea cap "
+                    f"(current {self.trade_idea_risk_pct:.2f}% + add {add_risk:.2f}% = {new_total_risk:.2f}%)"
+                )
+                return None
+
         if self.direction == TradeDirection.LONG:
             # Track best price (highest for longs)
             if current_price > self.best_price_after_entry:
@@ -515,9 +562,14 @@ class PaperPosition:
                 pullback_pct = (self.best_price_after_entry - current_price) / self.best_price_after_entry
                 if pullback_pct >= SCALE_IN_PULLBACK_PCT and current_price < self.entry_price:
                     # Scale-in at better price
-                    add_size = self.original_size * SCALE_IN_ADD_PCT
                     self.scale_in_done = True
                     self.size += add_size
+
+                    # Update risk tracking
+                    if account_equity > 0:
+                        stop_dist = abs(current_price - self.stop_loss)
+                        add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+                        self.trade_idea_risk_pct += add_risk
 
                     # Calculate new average entry
                     old_cost = self.entry_price * (self.size - add_size)
@@ -534,7 +586,7 @@ class PaperPosition:
 
                     logger.info(
                         f"[SCALE-IN] {self.symbol} added {add_size:.4f} lots @ {current_price:.{dec}f} "
-                        f"(pullback {pullback_pct*100:.2f}%), avg entry now {self.entry_price:.{dec}f}"
+                        f"(pullback {pullback_pct*100:.2f}%), risk {self.trade_idea_risk_pct:.1f}%"
                     )
 
                     return scale_in_record
@@ -549,9 +601,14 @@ class PaperPosition:
                 pullback_pct = (current_price - self.best_price_after_entry) / self.best_price_after_entry
                 if pullback_pct >= SCALE_IN_PULLBACK_PCT and current_price > self.entry_price:
                     # Scale-in at better price
-                    add_size = self.original_size * SCALE_IN_ADD_PCT
                     self.scale_in_done = True
                     self.size += add_size
+
+                    # Update risk tracking
+                    if account_equity > 0:
+                        stop_dist = abs(current_price - self.stop_loss)
+                        add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+                        self.trade_idea_risk_pct += add_risk
 
                     # Calculate new average entry
                     old_cost = self.entry_price * (self.size - add_size)
@@ -568,7 +625,7 @@ class PaperPosition:
 
                     logger.info(
                         f"[SCALE-IN] {self.symbol} added {add_size:.4f} lots @ {current_price:.{dec}f} "
-                        f"(pullback {pullback_pct*100:.2f}%), avg entry now {self.entry_price:.{dec}f}"
+                        f"(pullback {pullback_pct*100:.2f}%), risk {self.trade_idea_risk_pct:.1f}%"
                     )
 
                     return scale_in_record
@@ -795,13 +852,20 @@ class PaperExecutor:
             comment=comment
         )
 
+        # Calculate initial trade idea risk %
+        contract_size = get_contract_size(symbol)
+        stop_dist = abs(entry_price - stop_loss)
+        initial_risk = stop_dist * size * contract_size
+        position.trade_idea_risk_pct = (initial_risk / self.equity * 100) if self.equity > 0 else 0
+
         self.open_positions[position.id] = position
         self.total_trades += 1
 
         dec = get_price_decimals(symbol)
         logger.info(
             f"[{self.account_name}] PAPER OPEN: {dir_enum.value.upper()} {symbol} "
-            f"size={size:.2f} @ {entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f}"
+            f"size={size:.4f} @ {entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f} "
+            f"risk={position.trade_idea_risk_pct:.2f}%"
         )
 
         self._save_state()
@@ -871,8 +935,8 @@ class PaperExecutor:
                 )
                 # Don't delete position - still have 50% running
 
-            # Check pyramiding (add to winners)
-            pyramid_result = pos.check_pyramid(current)
+            # Check pyramiding (add to winners) - pass equity for 2% cap check
+            pyramid_result = pos.check_pyramid(current, self.equity)
             if pyramid_result:
                 logger.info(
                     f"[{self.account_name}] PYRAMID: {pos.symbol} "
@@ -880,11 +944,10 @@ class PaperExecutor:
                 )
                 # No balance update - just size increase
 
-            # Check scale-in (add on pullback) - signal validity check simplified
-            # In real implementation, would re-check signal; here assume valid if recently opened
+            # Check scale-in (add on pullback) - pass equity for 2% cap check
             time_since_entry = (datetime.now() - pos.entry_time).total_seconds()
             signal_still_valid = time_since_entry < 300  # Within 5 min of entry
-            scale_in_result = pos.check_scale_in(current, signal_still_valid)
+            scale_in_result = pos.check_scale_in(current, signal_still_valid, self.equity)
             if scale_in_result:
                 logger.info(
                     f"[{self.account_name}] SCALE-IN: {pos.symbol} "
@@ -1194,7 +1257,56 @@ class PaperExecutor:
         if self.daily_pnl >= self.daily_profit_cap * 0.9:
             return False, f"Approaching daily profit cap (${self.daily_pnl:.0f})"
 
+        # MARGIN CHECK: Reject if post-trade margin would exceed 75%
+        margin_usage = self._calculate_margin_usage(symbol, size, entry_price)
+        if margin_usage > MAX_MARGIN_USAGE_PCT:
+            return False, f"Margin would exceed 75% ({margin_usage:.1f}%)"
+
         return True, "OK"
+
+    def _calculate_margin_usage(self, new_symbol: str, new_size: float, new_price: float) -> float:
+        """
+        Calculate post-trade margin usage percentage.
+
+        Returns margin % of equity after adding the new position.
+        """
+        # GFT leverage by asset class
+        def get_leverage(sym: str) -> float:
+            s = sym.upper().replace('.X', '')
+            if any(fx in s for fx in ['EUR', 'GBP', 'USD', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD']) and \
+               not any(idx in s for idx in ['XAU', 'XAG', 'NAS', 'SPX', 'US30', 'UK100']):
+                return 50.0  # Forex 1:50
+            elif any(m in s for m in ['XAU', 'XAG', 'OIL', 'BRENT', 'WTI']):
+                return 10.0  # Commodities/Metals 1:10
+            elif any(idx in s for idx in ['NAS', 'SPX', 'US30', 'UK100', 'DAX']):
+                return 10.0  # Indices 1:10
+            elif any(stock in s for stock in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'GOOG', 'META', 'JPM']):
+                return 5.0   # Stocks 1:5
+            else:
+                return 10.0  # Default
+
+        if self.equity <= 0:
+            return 100.0
+
+        # Calculate current margin used
+        current_margin = 0.0
+        for pos in self.open_positions.values():
+            contract_size = get_contract_size(pos.symbol)
+            notional = pos.current_price * pos.size * contract_size
+            leverage = get_leverage(pos.symbol)
+            current_margin += notional / leverage
+
+        # Calculate margin for new position
+        new_contract_size = get_contract_size(new_symbol)
+        new_notional = new_price * new_size * new_contract_size
+        new_leverage = get_leverage(new_symbol)
+        new_margin = new_notional / new_leverage
+
+        # Total margin as % of equity
+        total_margin = current_margin + new_margin
+        margin_pct = (total_margin / self.equity) * 100
+
+        return margin_pct
 
     def _check_floating_loss_breach(self, pos: PaperPosition) -> bool:
         """Check if position is approaching floating loss limit."""

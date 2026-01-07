@@ -67,11 +67,12 @@ class PositionSizer:
 
     def __init__(
         self,
-        base_risk_pct: float = 2.0,   # AGGRESSIVE: 2% per trade (was 0.5%)
-        max_risk_pct: float = 2.0,    # Cap at 2% to stay within GFT floating limit
-        min_risk_pct: float = 0.5,    # Min 0.5%
-        max_positions: int = 10,      # AGGRESSIVE: up to 10 positions (was 6)
-        max_total_risk: float = 10.0  # Allow more total exposure, Guardian protects DD
+        base_risk_pct: float = 1.0,   # GFT COMPLIANT: 1% base (leaves room for 1 pyramid OR 1 scale-in to reach 2%)
+        max_risk_pct: float = 2.0,    # Hard cap at 2% per trade idea (GFT rule)
+        min_risk_pct: float = 0.3,    # Min 0.3%
+        max_positions: int = 10,      # Up to 10 positions
+        max_total_risk: float = 10.0, # Allow total exposure, Guardian protects DD
+        max_trade_idea_risk_pct: float = 2.0  # GFT: Max 2% per symbol+direction
     ):
         """
         Initialize position sizer.
@@ -88,6 +89,7 @@ class PositionSizer:
         self.min_risk_pct = min_risk_pct
         self.max_positions = max_positions
         self.max_total_risk = max_total_risk
+        self.max_trade_idea_risk_pct = max_trade_idea_risk_pct
 
         # Performance tracking for Kelly calculation
         self.win_count = 0
