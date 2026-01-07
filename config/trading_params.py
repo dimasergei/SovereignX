@@ -43,6 +43,12 @@ PARAMS = {
     'target_rr_ratio': 2.5,
     'stop_atr_multiplier': 1.5,  # Default stop distance
 
+    # Trailing stop configuration
+    'trailing_enabled': True,
+    'trailing_activation_r': 1.0,    # Activate after 1R profit
+    'trailing_distance_r': 0.5,      # Trail 0.5R behind high/low
+    'trailing_breakeven_buffer': 0.1, # Initial trail at entry + 0.1R
+
     # Guardian and risk management
     'guardian_dd_pct': 4.0,     # Stop new trades at 4% DD (2% buffer from 6% limit)
     'guardian_buffer': 1.5,     # Reduce size when within 1.5% of guardian

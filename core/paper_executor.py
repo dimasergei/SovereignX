@@ -144,7 +144,13 @@ class PaperPosition:
 
     def check_stop_target(self, high: float, low: float) -> Optional[PositionStatus]:
         """
-        Check if stop or target hit using bar high/low.
+        Check if stop, trailing stop, or target hit using bar high/low.
+
+        Trailing stop logic:
+        - Activates when profit reaches 1R (original risk amount)
+        - Initially set at breakeven + 0.1R buffer
+        - Trails 0.5R behind the highest/lowest price
+        - Locks in profit as price moves favorably
 
         Returns PositionStatus if closed, None if still open.
         """
@@ -152,18 +158,94 @@ class PaperPosition:
             return None
 
         if self.direction == TradeDirection.LONG:
-            # Check stop loss (use bar low)
+            # Update highest price for trailing
+            if high > self.highest_price:
+                self.highest_price = high
+
+            # Calculate original risk (R)
+            risk = self.entry_price - self.stop_loss
+            if risk <= 0:
+                risk = self.entry_price * 0.01  # Fallback: 1% of entry
+
+            current_profit = self.highest_price - self.entry_price
+
+            # Check if trailing stop should activate (when profit >= 1R)
+            if current_profit >= risk and self.trailing_stop is None:
+                # Activate trailing stop at breakeven + small buffer (0.1R)
+                self.trailing_stop = self.entry_price + (risk * 0.1)
+                self.trailing_trigger = self.entry_price + risk  # 1R profit level
+                logger.info(
+                    f"[TRAILING] {self.symbol} ACTIVATED: entry={self.entry_price:.{get_price_decimals(self.symbol)}f} "
+                    f"trail={self.trailing_stop:.{get_price_decimals(self.symbol)}f} (profit={current_profit/risk:.1f}R)"
+                )
+
+            # Update trailing stop if active (trail at 50% of max profit)
+            if self.trailing_stop is not None:
+                new_trail = self.highest_price - (risk * 0.5)  # Trail 0.5R behind
+                if new_trail > self.trailing_stop:
+                    old_trail = self.trailing_stop
+                    self.trailing_stop = new_trail
+                    logger.debug(
+                        f"[TRAILING] {self.symbol} UPDATED: {old_trail:.{get_price_decimals(self.symbol)}f} -> "
+                        f"{self.trailing_stop:.{get_price_decimals(self.symbol)}f}"
+                    )
+
+            # Check trailing stop first (if active)
+            if self.trailing_stop is not None and low <= self.trailing_stop:
+                self.stop_loss = self.trailing_stop  # Update for exit price calc
+                return PositionStatus.CLOSED_STOP
+
+            # Check original stop loss
             if low <= self.stop_loss:
                 return PositionStatus.CLOSED_STOP
-            # Check take profit (use bar high)
+
+            # Check take profit
             if high >= self.take_profit:
                 return PositionStatus.CLOSED_TARGET
-        else:
-            # Short position
-            # Check stop loss (use bar high)
+
+        else:  # SHORT position
+            # Update lowest price for trailing
+            if low < self.lowest_price or self.lowest_price == 0:
+                self.lowest_price = low
+
+            # Calculate original risk (R)
+            risk = self.stop_loss - self.entry_price
+            if risk <= 0:
+                risk = self.entry_price * 0.01  # Fallback: 1% of entry
+
+            current_profit = self.entry_price - self.lowest_price
+
+            # Check if trailing stop should activate (when profit >= 1R)
+            if current_profit >= risk and self.trailing_stop is None:
+                # Activate trailing stop at breakeven + small buffer (0.1R)
+                self.trailing_stop = self.entry_price - (risk * 0.1)
+                self.trailing_trigger = self.entry_price - risk  # 1R profit level
+                logger.info(
+                    f"[TRAILING] {self.symbol} ACTIVATED: entry={self.entry_price:.{get_price_decimals(self.symbol)}f} "
+                    f"trail={self.trailing_stop:.{get_price_decimals(self.symbol)}f} (profit={current_profit/risk:.1f}R)"
+                )
+
+            # Update trailing stop if active
+            if self.trailing_stop is not None:
+                new_trail = self.lowest_price + (risk * 0.5)  # Trail 0.5R behind
+                if new_trail < self.trailing_stop:
+                    old_trail = self.trailing_stop
+                    self.trailing_stop = new_trail
+                    logger.debug(
+                        f"[TRAILING] {self.symbol} UPDATED: {old_trail:.{get_price_decimals(self.symbol)}f} -> "
+                        f"{self.trailing_stop:.{get_price_decimals(self.symbol)}f}"
+                    )
+
+            # Check trailing stop first (if active)
+            if self.trailing_stop is not None and high >= self.trailing_stop:
+                self.stop_loss = self.trailing_stop  # Update for exit price calc
+                return PositionStatus.CLOSED_STOP
+
+            # Check original stop loss
             if high >= self.stop_loss:
                 return PositionStatus.CLOSED_STOP
-            # Check take profit (use bar low)
+
+            # Check take profit
             if low <= self.take_profit:
                 return PositionStatus.CLOSED_TARGET
 
