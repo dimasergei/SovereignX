@@ -76,6 +76,63 @@ def get_price_decimals(symbol: str) -> int:
     return 2
 
 
+def get_contract_size(symbol: str) -> float:
+    """
+    Get contract size (units per lot) for P&L calculation.
+
+    Standard contract sizes:
+    - Forex pairs: 100,000 units (1 lot = 100,000 base currency)
+    - Gold (XAU): 100 oz per lot
+    - Silver (XAG): 5,000 oz per lot
+    - Oil (USOIL/WTI): 100 barrels per lot (CFD)
+    - Indices: typically 1 per point
+    - Stocks: 1 share per lot (CFD)
+    - Crypto: 1 unit per lot
+    """
+    symbol_upper = symbol.upper().replace('.X', '')
+
+    # Metals
+    if 'XAU' in symbol_upper:
+        return 100.0  # 100 oz per lot
+    elif 'XAG' in symbol_upper:
+        return 5000.0  # 5000 oz per lot
+
+    # Oil/Energy
+    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL']):
+        return 100.0  # 100 barrels per lot (CFD standard)
+
+    # US Stocks (CFD = 1 share per lot)
+    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'GOOGL', 'META', 'NFLX',
+                     'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
+    if any(stock in symbol_upper for stock in stock_symbols):
+        return 1.0  # 1 share per lot
+
+    # Forex pairs (standard lot = 100,000 units)
+    # Check forex AFTER stocks to avoid false matches (e.g., USDJPY vs stock symbols)
+    forex_pairs = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'NZDUSD', 'USDCAD',
+                   'EURGBP', 'EURJPY', 'GBPJPY', 'AUDJPY', 'CADJPY', 'CHFJPY', 'NZDJPY',
+                   'EURAUD', 'EURNZD', 'EURCAD', 'EURCHF', 'GBPAUD', 'GBPNZD', 'GBPCAD', 'GBPCHF',
+                   'AUDNZD', 'AUDCAD', 'AUDCHF', 'NZDCAD', 'NZDCHF', 'CADCHF']
+    if any(pair in symbol_upper for pair in forex_pairs):
+        return 100000.0
+
+    # Fallback forex check by currency
+    forex_bases = ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'JPY']
+    if any(fx in symbol_upper for fx in forex_bases) and 'USD' in symbol_upper:
+        return 100000.0
+
+    # Indices (varies, but typically small multiplier)
+    if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DAX', 'USTEC', 'DOW']):
+        return 1.0  # Index points
+
+    # Crypto
+    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return 1.0  # 1 coin per lot
+
+    # Default for unknown symbols
+    return 1.0
+
+
 class PositionStatus(Enum):
     """Position status."""
     OPEN = "open"
@@ -83,6 +140,32 @@ class PositionStatus(Enum):
     CLOSED_TARGET = "closed_target"
     CLOSED_MANUAL = "closed_manual"
     CLOSED_GUARDIAN = "closed_guardian"
+    PARTIAL_CLOSE = "partial_close"  # For partial take profits
+
+
+# Profit-based trailing stop thresholds (in dollars)
+PROFIT_TRAIL_THRESHOLDS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000]
+
+# Pyramiding thresholds (add to winners)
+PYRAMID_THRESHOLDS = [
+    {"profit": 100, "add_pct": 0.50},  # At +$100: add 50% more
+    {"profit": 200, "add_pct": 0.25},  # At +$200: add 25% more
+]
+MAX_PYRAMIDS = 2  # Max pyramid additions per trade
+
+# Scale-in threshold (add on pullbacks)
+SCALE_IN_PULLBACK_PCT = 0.003  # 0.3% pullback triggers scale-in
+SCALE_IN_ADD_PCT = 0.50  # Add 50% more size on scale-in
+
+# Fast re-entry after close
+RE_ENTRY_COOLDOWN_SECONDS = 30  # Wait 30 seconds before re-entry
+RE_ENTRY_WINDOW_SECONDS = 300   # Only re-enter within 5 min of close
+
+# ============================================================================
+# GFT INSTANT GOAT COMPLIANCE - MINIMAL
+# ============================================================================
+MAX_TRADE_IDEA_RISK_PCT = 2.0   # Max 2% per trade idea (base + pyramids + scale-ins)
+MAX_MARGIN_USAGE_PCT = 75.0     # Reject trades if margin would exceed 75%
 
 
 class TradeDirection(Enum):
@@ -114,6 +197,29 @@ class PaperPosition:
     highest_price: float = 0.0  # For trailing stop
     lowest_price: float = 0.0   # For trailing stop
 
+    # Profit-based trailing stop tracking
+    highest_profit: float = 0.0  # Highest unrealized P&L reached (in $)
+    locked_profit_level: int = 0  # Index into PROFIT_TRAIL_THRESHOLDS (0 = none)
+    original_stop_loss: float = 0.0  # Store original SL before modifications
+
+    # Partial take profit tracking
+    original_size: float = 0.0  # Original position size before partials
+    partial_closes: List = field(default_factory=list)  # List of {size, price, pnl, time}
+    first_tp_taken: bool = False  # Whether 50% has been closed at first TP
+
+    # Pyramiding tracking (add to winners)
+    pyramid_count: int = 0  # Number of pyramid additions made
+    pyramid_adds: List = field(default_factory=list)  # List of {size, price, time, profit_at_add}
+    pyramid_breakeven_set: bool = False  # Whether SL moved to BE after first pyramid
+
+    # Scale-in tracking (add on pullbacks)
+    scale_in_done: bool = False  # Whether scale-in has been used
+    scale_in_info: Optional[Dict] = None  # {size, price, time}
+    best_price_after_entry: float = 0.0  # Best price seen (for detecting pullback)
+
+    # GFT Trade Idea Risk Tracking (base + pyramids + scale-ins must stay ≤ 2%)
+    trade_idea_risk_pct: float = 0.0  # Total risk % used by this trade idea
+
     # Closure info
     status: PositionStatus = PositionStatus.OPEN
     exit_price: Optional[float] = None
@@ -123,6 +229,13 @@ class PaperPosition:
     # Metadata
     signal_info: Dict = field(default_factory=dict)
     comment: str = ""
+
+    def __post_init__(self):
+        """Initialize tracking fields after creation."""
+        if self.original_size == 0.0:
+            self.original_size = self.size
+        if self.original_stop_loss == 0.0:
+            self.original_stop_loss = self.stop_loss
 
     def update_price(self, price: float) -> None:
         """Update position with current price."""
@@ -134,114 +247,110 @@ class PaperPosition:
         if price < self.lowest_price or self.lowest_price == 0:
             self.lowest_price = price
 
-        # Calculate unrealized P&L
+        # Calculate unrealized P&L with proper contract size
+        contract_size = get_contract_size(self.symbol)
         if self.direction == TradeDirection.LONG:
-            self.unrealized_pnl = (price - self.entry_price) * self.size
+            self.unrealized_pnl = (price - self.entry_price) * self.size * contract_size
         else:
-            self.unrealized_pnl = (self.entry_price - price) * self.size
+            self.unrealized_pnl = (self.entry_price - price) * self.size * contract_size
 
-        self.unrealized_pnl_pct = (self.unrealized_pnl / self.entry_price / self.size) * 100
+        # Track highest profit reached (for profit-based trailing)
+        if self.unrealized_pnl > self.highest_profit:
+            self.highest_profit = self.unrealized_pnl
+
+        # P&L percentage based on notional value
+        notional = self.entry_price * self.size * contract_size
+        self.unrealized_pnl_pct = (self.unrealized_pnl / notional * 100) if notional > 0 else 0
+
+        # Update profit-based trailing stop
+        self._update_profit_trailing_stop()
+
+    def _update_profit_trailing_stop(self) -> None:
+        """
+        Update stop loss based on profit thresholds.
+
+        Logic:
+        - At +$100: move SL to breakeven
+        - At +$200: move SL to +$100
+        - At +$300: move SL to +$200
+        - Continue stepping up, never step down
+        """
+        if self.status != PositionStatus.OPEN or self.highest_profit <= 0:
+            return
+
+        contract_size = get_contract_size(self.symbol)
+        dec = get_price_decimals(self.symbol)
+
+        # Find the highest threshold we've crossed
+        new_level = 0
+        for i, threshold in enumerate(PROFIT_TRAIL_THRESHOLDS):
+            if self.highest_profit >= threshold:
+                new_level = i + 1  # 1-indexed (0 = no threshold crossed)
+
+        # Only update if we've crossed a new higher level
+        if new_level > self.locked_profit_level:
+            old_level = self.locked_profit_level
+            self.locked_profit_level = new_level
+
+            # Calculate new stop loss that locks in the previous threshold's profit
+            if new_level == 1:
+                # First threshold ($100): move to breakeven
+                locked_profit_price = 0
+            else:
+                # Lock in previous threshold (e.g., at $200, lock in $100)
+                locked_profit_price = PROFIT_TRAIL_THRESHOLDS[new_level - 2]
+
+            # Calculate the price that gives us locked_profit_price profit
+            price_diff = locked_profit_price / (self.size * contract_size) if (self.size * contract_size) > 0 else 0
+
+            if self.direction == TradeDirection.LONG:
+                new_stop = self.entry_price + price_diff
+                if new_stop > self.stop_loss:  # Never move stop down
+                    old_stop = self.stop_loss
+                    self.stop_loss = new_stop
+                    logger.info(
+                        f"[PROFIT TRAIL] {self.symbol} SL moved: ${old_stop:.{dec}f} -> ${new_stop:.{dec}f} "
+                        f"(locked ${locked_profit_price} at ${self.highest_profit:.0f} profit)"
+                    )
+            else:  # SHORT
+                new_stop = self.entry_price - price_diff
+                if new_stop < self.stop_loss:  # Never move stop up for shorts
+                    old_stop = self.stop_loss
+                    self.stop_loss = new_stop
+                    logger.info(
+                        f"[PROFIT TRAIL] {self.symbol} SL moved: ${old_stop:.{dec}f} -> ${new_stop:.{dec}f} "
+                        f"(locked ${locked_profit_price} at ${self.highest_profit:.0f} profit)"
+                    )
 
     def check_stop_target(self, high: float, low: float) -> Optional[PositionStatus]:
         """
-        Check if stop, trailing stop, or target hit using bar high/low.
-
-        Trailing stop logic:
-        - Activates when profit reaches 1R (original risk amount)
-        - Initially set at breakeven + 0.1R buffer
-        - Trails 0.5R behind the highest/lowest price
-        - Locks in profit as price moves favorably
+        Check if stop or target hit using bar high/low.
 
         Returns PositionStatus if closed, None if still open.
+        Note: Partial take profits are handled separately in executor.
         """
         if self.status != PositionStatus.OPEN:
             return None
 
         if self.direction == TradeDirection.LONG:
-            # Update highest price for trailing
+            # Update highest price
             if high > self.highest_price:
                 self.highest_price = high
 
-            # Calculate original risk (R)
-            risk = self.entry_price - self.stop_loss
-            if risk <= 0:
-                risk = self.entry_price * 0.01  # Fallback: 1% of entry
-
-            current_profit = self.highest_price - self.entry_price
-
-            # Check if trailing stop should activate (when profit >= 1R)
-            if current_profit >= risk and self.trailing_stop is None:
-                # Activate trailing stop at breakeven + small buffer (0.1R)
-                self.trailing_stop = self.entry_price + (risk * 0.1)
-                self.trailing_trigger = self.entry_price + risk  # 1R profit level
-                logger.info(
-                    f"[TRAILING] {self.symbol} ACTIVATED: entry={self.entry_price:.{get_price_decimals(self.symbol)}f} "
-                    f"trail={self.trailing_stop:.{get_price_decimals(self.symbol)}f} (profit={current_profit/risk:.1f}R)"
-                )
-
-            # Update trailing stop if active (trail at 50% of max profit)
-            if self.trailing_stop is not None:
-                new_trail = self.highest_price - (risk * 0.5)  # Trail 0.5R behind
-                if new_trail > self.trailing_stop:
-                    old_trail = self.trailing_stop
-                    self.trailing_stop = new_trail
-                    logger.debug(
-                        f"[TRAILING] {self.symbol} UPDATED: {old_trail:.{get_price_decimals(self.symbol)}f} -> "
-                        f"{self.trailing_stop:.{get_price_decimals(self.symbol)}f}"
-                    )
-
-            # Check trailing stop first (if active)
-            if self.trailing_stop is not None and low <= self.trailing_stop:
-                self.stop_loss = self.trailing_stop  # Update for exit price calc
-                return PositionStatus.CLOSED_STOP
-
-            # Check original stop loss
+            # Check stop loss (may have been moved by profit trailing)
             if low <= self.stop_loss:
                 return PositionStatus.CLOSED_STOP
 
-            # Check take profit
+            # Check take profit (full close if no partial taken, or runner TP)
             if high >= self.take_profit:
                 return PositionStatus.CLOSED_TARGET
 
         else:  # SHORT position
-            # Update lowest price for trailing
+            # Update lowest price
             if low < self.lowest_price or self.lowest_price == 0:
                 self.lowest_price = low
 
-            # Calculate original risk (R)
-            risk = self.stop_loss - self.entry_price
-            if risk <= 0:
-                risk = self.entry_price * 0.01  # Fallback: 1% of entry
-
-            current_profit = self.entry_price - self.lowest_price
-
-            # Check if trailing stop should activate (when profit >= 1R)
-            if current_profit >= risk and self.trailing_stop is None:
-                # Activate trailing stop at breakeven + small buffer (0.1R)
-                self.trailing_stop = self.entry_price - (risk * 0.1)
-                self.trailing_trigger = self.entry_price - risk  # 1R profit level
-                logger.info(
-                    f"[TRAILING] {self.symbol} ACTIVATED: entry={self.entry_price:.{get_price_decimals(self.symbol)}f} "
-                    f"trail={self.trailing_stop:.{get_price_decimals(self.symbol)}f} (profit={current_profit/risk:.1f}R)"
-                )
-
-            # Update trailing stop if active
-            if self.trailing_stop is not None:
-                new_trail = self.lowest_price + (risk * 0.5)  # Trail 0.5R behind
-                if new_trail < self.trailing_stop:
-                    old_trail = self.trailing_stop
-                    self.trailing_stop = new_trail
-                    logger.debug(
-                        f"[TRAILING] {self.symbol} UPDATED: {old_trail:.{get_price_decimals(self.symbol)}f} -> "
-                        f"{self.trailing_stop:.{get_price_decimals(self.symbol)}f}"
-                    )
-
-            # Check trailing stop first (if active)
-            if self.trailing_stop is not None and high >= self.trailing_stop:
-                self.stop_loss = self.trailing_stop  # Update for exit price calc
-                return PositionStatus.CLOSED_STOP
-
-            # Check original stop loss
+            # Check stop loss
             if high >= self.stop_loss:
                 return PositionStatus.CLOSED_STOP
 
@@ -251,16 +360,294 @@ class PaperPosition:
 
         return None
 
+    def check_partial_tp(self, current_price: float) -> Optional[Dict]:
+        """
+        Check if first partial take profit should trigger.
+
+        Returns dict with partial close info if triggered, None otherwise.
+        At first TP (0.5 ATR): close 50%, move SL to breakeven.
+        """
+        if self.status != PositionStatus.OPEN or self.first_tp_taken:
+            return None
+
+        # Check if we've reached take profit level
+        if self.direction == TradeDirection.LONG:
+            if current_price >= self.take_profit:
+                # Close 50% at TP
+                close_size = self.size * 0.5
+                contract_size = get_contract_size(self.symbol)
+                partial_pnl = (current_price - self.entry_price) * close_size * contract_size
+
+                # Mark first TP taken
+                self.first_tp_taken = True
+
+                # Reduce position size
+                self.size -= close_size
+
+                # Move SL to breakeven
+                self.stop_loss = self.entry_price
+
+                # Set new TP for runner (2x original distance)
+                original_tp_dist = self.take_profit - self.entry_price
+                self.take_profit = self.entry_price + (original_tp_dist * 2)
+
+                # Record partial close
+                partial_record = {
+                    "size": close_size,
+                    "price": current_price,
+                    "pnl": partial_pnl,
+                    "time": datetime.now().isoformat(),
+                    "type": "first_tp_50pct"
+                }
+                self.partial_closes.append(partial_record)
+
+                logger.info(
+                    f"[PARTIAL TP] {self.symbol} closed 50% ({close_size:.4f} lots) @ {current_price:.{get_price_decimals(self.symbol)}f} "
+                    f"P&L=${partial_pnl:.2f}, SL->BE, remaining {self.size:.4f} lots"
+                )
+
+                return partial_record
+
+        else:  # SHORT
+            if current_price <= self.take_profit:
+                # Close 50% at TP
+                close_size = self.size * 0.5
+                contract_size = get_contract_size(self.symbol)
+                partial_pnl = (self.entry_price - current_price) * close_size * contract_size
+
+                # Mark first TP taken
+                self.first_tp_taken = True
+
+                # Reduce position size
+                self.size -= close_size
+
+                # Move SL to breakeven
+                self.stop_loss = self.entry_price
+
+                # Set new TP for runner (2x original distance)
+                original_tp_dist = self.entry_price - self.take_profit
+                self.take_profit = self.entry_price - (original_tp_dist * 2)
+
+                # Record partial close
+                partial_record = {
+                    "size": close_size,
+                    "price": current_price,
+                    "pnl": partial_pnl,
+                    "time": datetime.now().isoformat(),
+                    "type": "first_tp_50pct"
+                }
+                self.partial_closes.append(partial_record)
+
+                logger.info(
+                    f"[PARTIAL TP] {self.symbol} closed 50% ({close_size:.4f} lots) @ {current_price:.{get_price_decimals(self.symbol)}f} "
+                    f"P&L=${partial_pnl:.2f}, SL->BE, remaining {self.size:.4f} lots"
+                )
+
+                return partial_record
+
+        return None
+
+    def check_pyramid(self, current_price: float, account_equity: float = 0.0) -> Optional[Dict]:
+        """
+        Check if we should pyramid (add to winner).
+
+        Returns dict with pyramid info if triggered, None otherwise.
+        At +$100: add 50% more, move SL to breakeven
+        At +$200: add 25% more
+
+        GFT COMPLIANCE: Blocks pyramid if total trade idea risk would exceed 2%
+        """
+        if self.status != PositionStatus.OPEN:
+            return None
+        if self.pyramid_count >= MAX_PYRAMIDS:
+            return None
+
+        # Check if we've reached the next pyramid threshold
+        for i, threshold in enumerate(PYRAMID_THRESHOLDS):
+            if i < self.pyramid_count:
+                continue  # Already pyramided at this level
+
+            if self.unrealized_pnl >= threshold["profit"]:
+                add_size = self.original_size * threshold["add_pct"]
+
+                # GFT COMPLIANCE: Check if pyramid would exceed 2% trade idea risk
+                if account_equity > 0:
+                    contract_size = get_contract_size(self.symbol)
+                    stop_dist = abs(current_price - self.stop_loss)
+                    add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+                    new_total_risk = self.trade_idea_risk_pct + add_risk
+
+                    if new_total_risk > MAX_TRADE_IDEA_RISK_PCT:
+                        logger.warning(
+                            f"[PYRAMID BLOCKED] {self.symbol} - would exceed 2% trade idea cap "
+                            f"(current {self.trade_idea_risk_pct:.2f}% + add {add_risk:.2f}% = {new_total_risk:.2f}%)"
+                        )
+                        return None
+
+                    # Update risk tracking
+                    self.trade_idea_risk_pct = new_total_risk
+
+                self.pyramid_count += 1
+
+                # Record pyramid
+                pyramid_record = {
+                    "size": add_size,
+                    "price": current_price,
+                    "time": datetime.now().isoformat(),
+                    "profit_at_add": self.unrealized_pnl,
+                    "threshold": threshold["profit"]
+                }
+                self.pyramid_adds.append(pyramid_record)
+
+                # Move SL to breakeven on first pyramid
+                if not self.pyramid_breakeven_set:
+                    self.stop_loss = self.entry_price
+                    self.pyramid_breakeven_set = True
+
+                # Increase position size
+                self.size += add_size
+
+                logger.info(
+                    f"[PYRAMID] {self.symbol} added {add_size:.4f} lots @ {current_price:.{get_price_decimals(self.symbol)}f} "
+                    f"(+${self.unrealized_pnl:.0f} profit), total size now {self.size:.4f} lots, risk {self.trade_idea_risk_pct:.1f}%"
+                )
+
+                return pyramid_record
+
+        return None
+
+    def check_scale_in(self, current_price: float, signal_still_valid: bool, account_equity: float = 0.0) -> Optional[Dict]:
+        """
+        Check if we should scale-in on pullback.
+
+        Returns dict with scale-in info if triggered, None otherwise.
+        After entry, if price pulls back 0.3% against position but signal still valid,
+        add 50% more at better price.
+
+        GFT COMPLIANCE: Blocks scale-in if total trade idea risk would exceed 2%
+        """
+        if self.status != PositionStatus.OPEN:
+            return None
+        if self.scale_in_done:
+            return None
+        if not signal_still_valid:
+            return None
+
+        contract_size = get_contract_size(self.symbol)
+        dec = get_price_decimals(self.symbol)
+
+        # Pre-calculate add size and risk for compliance check
+        add_size = self.original_size * SCALE_IN_ADD_PCT
+
+        # GFT COMPLIANCE: Check if scale-in would exceed 2% trade idea risk
+        if account_equity > 0:
+            stop_dist = abs(current_price - self.stop_loss)
+            add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+            new_total_risk = self.trade_idea_risk_pct + add_risk
+
+            if new_total_risk > MAX_TRADE_IDEA_RISK_PCT:
+                logger.warning(
+                    f"[SCALE-IN BLOCKED] {self.symbol} - would exceed 2% trade idea cap "
+                    f"(current {self.trade_idea_risk_pct:.2f}% + add {add_risk:.2f}% = {new_total_risk:.2f}%)"
+                )
+                return None
+
+        if self.direction == TradeDirection.LONG:
+            # Track best price (highest for longs)
+            if current_price > self.best_price_after_entry:
+                self.best_price_after_entry = current_price
+
+            # Check for pullback from best price
+            if self.best_price_after_entry > 0:
+                pullback_pct = (self.best_price_after_entry - current_price) / self.best_price_after_entry
+                if pullback_pct >= SCALE_IN_PULLBACK_PCT and current_price < self.entry_price:
+                    # Scale-in at better price
+                    self.scale_in_done = True
+                    self.size += add_size
+
+                    # Update risk tracking
+                    if account_equity > 0:
+                        stop_dist = abs(current_price - self.stop_loss)
+                        add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+                        self.trade_idea_risk_pct += add_risk
+
+                    # Calculate new average entry
+                    old_cost = self.entry_price * (self.size - add_size)
+                    new_cost = current_price * add_size
+                    self.entry_price = (old_cost + new_cost) / self.size
+
+                    scale_in_record = {
+                        "size": add_size,
+                        "price": current_price,
+                        "time": datetime.now().isoformat(),
+                        "pullback_pct": pullback_pct * 100
+                    }
+                    self.scale_in_info = scale_in_record
+
+                    logger.info(
+                        f"[SCALE-IN] {self.symbol} added {add_size:.4f} lots @ {current_price:.{dec}f} "
+                        f"(pullback {pullback_pct*100:.2f}%), risk {self.trade_idea_risk_pct:.1f}%"
+                    )
+
+                    return scale_in_record
+
+        else:  # SHORT
+            # Track best price (lowest for shorts)
+            if self.best_price_after_entry == 0 or current_price < self.best_price_after_entry:
+                self.best_price_after_entry = current_price
+
+            # Check for pullback from best price
+            if self.best_price_after_entry > 0:
+                pullback_pct = (current_price - self.best_price_after_entry) / self.best_price_after_entry
+                if pullback_pct >= SCALE_IN_PULLBACK_PCT and current_price > self.entry_price:
+                    # Scale-in at better price
+                    self.scale_in_done = True
+                    self.size += add_size
+
+                    # Update risk tracking
+                    if account_equity > 0:
+                        stop_dist = abs(current_price - self.stop_loss)
+                        add_risk = (stop_dist * add_size * contract_size / account_equity) * 100
+                        self.trade_idea_risk_pct += add_risk
+
+                    # Calculate new average entry
+                    old_cost = self.entry_price * (self.size - add_size)
+                    new_cost = current_price * add_size
+                    self.entry_price = (old_cost + new_cost) / self.size
+
+                    scale_in_record = {
+                        "size": add_size,
+                        "price": current_price,
+                        "time": datetime.now().isoformat(),
+                        "pullback_pct": pullback_pct * 100
+                    }
+                    self.scale_in_info = scale_in_record
+
+                    logger.info(
+                        f"[SCALE-IN] {self.symbol} added {add_size:.4f} lots @ {current_price:.{dec}f} "
+                        f"(pullback {pullback_pct*100:.2f}%), risk {self.trade_idea_risk_pct:.1f}%"
+                    )
+
+                    return scale_in_record
+
+        return None
+
     def close(self, exit_price: float, status: PositionStatus) -> float:
         """Close position and calculate realized P&L."""
         self.exit_price = exit_price
         self.exit_time = datetime.now()
         self.status = status
 
+        # Calculate realized P&L with proper contract size
+        contract_size = get_contract_size(self.symbol)
         if self.direction == TradeDirection.LONG:
-            self.realized_pnl = (exit_price - self.entry_price) * self.size
+            self.realized_pnl = (exit_price - self.entry_price) * self.size * contract_size
         else:
-            self.realized_pnl = (self.entry_price - exit_price) * self.size
+            self.realized_pnl = (self.entry_price - exit_price) * self.size * contract_size
+
+        # Add any partial close P&L to realized
+        partial_pnl = sum(p.get("pnl", 0) for p in self.partial_closes)
+        self.realized_pnl += partial_pnl
 
         self.unrealized_pnl = 0.0
         return self.realized_pnl
@@ -368,6 +755,9 @@ class PaperExecutor:
         self.closed_positions: List[PaperPosition] = []
         self.trade_history: List[TradeRecord] = []
 
+        # Fast re-entry tracking {symbol: {close_time, direction, close_price, signal_info}}
+        self.re_entry_candidates: Dict[str, Dict] = {}
+
         # Statistics
         self.total_trades = 0
         self.winning_trades = 0
@@ -462,13 +852,20 @@ class PaperExecutor:
             comment=comment
         )
 
+        # Calculate initial trade idea risk %
+        contract_size = get_contract_size(symbol)
+        stop_dist = abs(entry_price - stop_loss)
+        initial_risk = stop_dist * size * contract_size
+        position.trade_idea_risk_pct = (initial_risk / self.equity * 100) if self.equity > 0 else 0
+
         self.open_positions[position.id] = position
         self.total_trades += 1
 
         dec = get_price_decimals(symbol)
         logger.info(
             f"[{self.account_name}] PAPER OPEN: {dir_enum.value.upper()} {symbol} "
-            f"size={size:.2f} @ {entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f}"
+            f"size={size:.4f} @ {entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f} "
+            f"risk={position.trade_idea_risk_pct:.2f}%"
         )
 
         self._save_state()
@@ -526,6 +923,38 @@ class PaperExecutor:
                 )
                 continue
 
+            # Check partial take profit (50% at first TP)
+            partial_result = pos.check_partial_tp(current)
+            if partial_result:
+                # Record partial P&L to balance
+                self._update_balance(partial_result["pnl"])
+                logger.info(
+                    f"[{self.account_name}] PARTIAL CLOSE: {pos.symbol} "
+                    f"50% @ {partial_result['price']:.{get_price_decimals(pos.symbol)}f} "
+                    f"P&L=${partial_result['pnl']:.2f}"
+                )
+                # Don't delete position - still have 50% running
+
+            # Check pyramiding (add to winners) - pass equity for 2% cap check
+            pyramid_result = pos.check_pyramid(current, self.equity)
+            if pyramid_result:
+                logger.info(
+                    f"[{self.account_name}] PYRAMID: {pos.symbol} "
+                    f"added {pyramid_result['size']:.4f} lots at +${pyramid_result['profit_at_add']:.0f}"
+                )
+                # No balance update - just size increase
+
+            # Check scale-in (add on pullback) - pass equity for 2% cap check
+            time_since_entry = (datetime.now() - pos.entry_time).total_seconds()
+            signal_still_valid = time_since_entry < 300  # Within 5 min of entry
+            scale_in_result = pos.check_scale_in(current, signal_still_valid, self.equity)
+            if scale_in_result:
+                logger.info(
+                    f"[{self.account_name}] SCALE-IN: {pos.symbol} "
+                    f"added {scale_in_result['size']:.4f} lots on {scale_in_result['pullback_pct']:.1f}% pullback"
+                )
+                # No balance update - just size increase
+
             # Check stop/target
             close_status = pos.check_stop_target(high, low)
 
@@ -560,6 +989,16 @@ class PaperExecutor:
                     f"[{self.account_name}] PAPER CLOSE: {pos.symbol} "
                     f"{close_status.value} @ {exit_price:.{dec}f} P&L=${pnl:.2f}"
                 )
+
+                # Track for fast re-entry
+                self.re_entry_candidates[pos.symbol] = {
+                    "close_time": datetime.now(),
+                    "direction": pos.direction.value,
+                    "close_price": exit_price,
+                    "signal_info": pos.signal_info,
+                    "original_size": pos.original_size
+                }
+                logger.debug(f"[{self.account_name}] RE-ENTRY: {pos.symbol} marked for potential re-entry")
 
         # Update equity
         self._update_equity()
@@ -622,6 +1061,68 @@ class PaperExecutor:
             total_pnl += pnl
 
         return total_pnl
+
+    def check_re_entry(self, symbol: str, current_signal_direction: str) -> Optional[Dict]:
+        """
+        Check if fast re-entry should trigger for a symbol.
+
+        Args:
+            symbol: Trading symbol
+            current_signal_direction: Current signal direction ("long" or "short")
+
+        Returns:
+            Re-entry info dict if should re-enter, None otherwise
+        """
+        if symbol not in self.re_entry_candidates:
+            return None
+
+        candidate = self.re_entry_candidates[symbol]
+        now = datetime.now()
+        close_time = candidate["close_time"]
+        time_since_close = (now - close_time).total_seconds()
+
+        # Check cooldown (minimum wait)
+        if time_since_close < RE_ENTRY_COOLDOWN_SECONDS:
+            return None
+
+        # Check window (maximum wait)
+        if time_since_close > RE_ENTRY_WINDOW_SECONDS:
+            # Too old, remove candidate
+            del self.re_entry_candidates[symbol]
+            return None
+
+        # Check if signal direction matches original trade direction
+        if current_signal_direction != candidate["direction"]:
+            # Signal reversed, no re-entry
+            del self.re_entry_candidates[symbol]
+            return None
+
+        # Check if we already have a position in this symbol
+        for pos in self.open_positions.values():
+            if pos.symbol == symbol:
+                # Already have position, no re-entry
+                del self.re_entry_candidates[symbol]
+                return None
+
+        # All checks passed - re-entry is valid
+        re_entry_info = {
+            "symbol": symbol,
+            "direction": candidate["direction"],
+            "original_size": candidate["original_size"],
+            "close_price": candidate["close_price"],
+            "time_since_close": time_since_close,
+            "signal_info": candidate["signal_info"]
+        }
+
+        # Remove from candidates (only re-enter once)
+        del self.re_entry_candidates[symbol]
+
+        logger.info(
+            f"[{self.account_name}] RE-ENTRY TRIGGERED: {symbol} {candidate['direction']} "
+            f"({time_since_close:.0f}s after close)"
+        )
+
+        return re_entry_info
 
     def get_account_state(self) -> AccountState:
         """Get current account state."""
@@ -756,7 +1257,56 @@ class PaperExecutor:
         if self.daily_pnl >= self.daily_profit_cap * 0.9:
             return False, f"Approaching daily profit cap (${self.daily_pnl:.0f})"
 
+        # MARGIN CHECK: Reject if post-trade margin would exceed 75%
+        margin_usage = self._calculate_margin_usage(symbol, size, entry_price)
+        if margin_usage > MAX_MARGIN_USAGE_PCT:
+            return False, f"Margin would exceed 75% ({margin_usage:.1f}%)"
+
         return True, "OK"
+
+    def _calculate_margin_usage(self, new_symbol: str, new_size: float, new_price: float) -> float:
+        """
+        Calculate post-trade margin usage percentage.
+
+        Returns margin % of equity after adding the new position.
+        """
+        # GFT leverage by asset class
+        def get_leverage(sym: str) -> float:
+            s = sym.upper().replace('.X', '')
+            if any(fx in s for fx in ['EUR', 'GBP', 'USD', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD']) and \
+               not any(idx in s for idx in ['XAU', 'XAG', 'NAS', 'SPX', 'US30', 'UK100']):
+                return 50.0  # Forex 1:50
+            elif any(m in s for m in ['XAU', 'XAG', 'OIL', 'BRENT', 'WTI']):
+                return 10.0  # Commodities/Metals 1:10
+            elif any(idx in s for idx in ['NAS', 'SPX', 'US30', 'UK100', 'DAX']):
+                return 10.0  # Indices 1:10
+            elif any(stock in s for stock in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'GOOG', 'META', 'JPM']):
+                return 5.0   # Stocks 1:5
+            else:
+                return 10.0  # Default
+
+        if self.equity <= 0:
+            return 100.0
+
+        # Calculate current margin used
+        current_margin = 0.0
+        for pos in self.open_positions.values():
+            contract_size = get_contract_size(pos.symbol)
+            notional = pos.current_price * pos.size * contract_size
+            leverage = get_leverage(pos.symbol)
+            current_margin += notional / leverage
+
+        # Calculate margin for new position
+        new_contract_size = get_contract_size(new_symbol)
+        new_notional = new_price * new_size * new_contract_size
+        new_leverage = get_leverage(new_symbol)
+        new_margin = new_notional / new_leverage
+
+        # Total margin as % of equity
+        total_margin = current_margin + new_margin
+        margin_pct = (total_margin / self.equity) * 100
+
+        return margin_pct
 
     def _check_floating_loss_breach(self, pos: PaperPosition) -> bool:
         """Check if position is approaching floating loss limit."""
@@ -984,7 +1534,10 @@ class PaperExecutor:
     def _record_trade(self, pos: PaperPosition):
         """Record completed trade to history."""
         duration = (pos.exit_time - pos.entry_time).total_seconds() / 60 if pos.exit_time else 0
-        pnl_pct = (pos.realized_pnl / pos.entry_price / pos.size * 100) if pos.size > 0 else 0
+        # P&L percentage based on notional value
+        contract_size = get_contract_size(pos.symbol)
+        notional = pos.entry_price * pos.size * contract_size
+        pnl_pct = (pos.realized_pnl / notional * 100) if notional > 0 else 0
 
         record = TradeRecord(
             id=pos.id,
