@@ -948,16 +948,21 @@ class PaperExecutor:
                 continue
 
             # Check partial take profit (50% at first TP)
-            partial_result = pos.check_partial_tp(current)
-            if partial_result:
-                # Record partial P&L to balance
-                self._update_balance(partial_result["pnl"])
-                logger.info(
-                    f"[{self.account_name}] PARTIAL CLOSE: {pos.symbol} "
-                    f"50% @ {partial_result['price']:.{get_price_decimals(pos.symbol)}f} "
-                    f"P&L=${partial_result['pnl']:.2f}"
-                )
-                # Don't delete position - still have 50% running
+            # GFT 2-MINUTE RULE: Don't take partial profits before 2 minutes
+            time_since_entry = (datetime.now() - pos.entry_time).total_seconds()
+            if self.min_trade_duration_seconds > 0 and time_since_entry < self.min_trade_duration_seconds:
+                pass  # Skip partial TP check - too early
+            else:
+                partial_result = pos.check_partial_tp(current)
+                if partial_result:
+                    # Record partial P&L to balance
+                    self._update_balance(partial_result["pnl"])
+                    logger.info(
+                        f"[{self.account_name}] PARTIAL CLOSE: {pos.symbol} "
+                        f"50% @ {partial_result['price']:.{get_price_decimals(pos.symbol)}f} "
+                        f"P&L=${partial_result['pnl']:.2f} (held {time_since_entry:.0f}s)"
+                    )
+                    # Don't delete position - still have 50% running
 
             # Check pyramiding (add to winners) - pass equity for 2% cap check
             pyramid_result = pos.check_pyramid(current, self.equity)
@@ -983,6 +988,19 @@ class PaperExecutor:
             close_status = pos.check_stop_target(high, low)
 
             if close_status:
+                # GFT 2-MINUTE RULE: Don't close winners before 2 minutes
+                # Profits from trades < 2 min are DEDUCTED by GFT
+                # Losses still count regardless, so SL closes are allowed
+                if close_status == PositionStatus.CLOSED_TARGET:
+                    trade_duration = (datetime.now() - pos.entry_time).total_seconds()
+                    if self.min_trade_duration_seconds > 0 and trade_duration < self.min_trade_duration_seconds:
+                        remaining = self.min_trade_duration_seconds - trade_duration
+                        logger.info(
+                            f"[{self.account_name}] TP HIT but holding {pos.symbol} - "
+                            f"only {trade_duration:.0f}s held, need {remaining:.0f}s more for GFT 2-min rule"
+                        )
+                        continue  # Don't close yet, let it run
+
                 if close_status == PositionStatus.CLOSED_STOP:
                     exit_price = pos.stop_loss
                 else:
@@ -994,24 +1012,12 @@ class PaperExecutor:
                 closed.append(pos)
                 self._update_balance(pnl)
 
-                # Check 2-minute trade duration rule (GFT)
-                trade_duration = (pos.exit_time - pos.entry_time).total_seconds()
-                if self.min_trade_duration_seconds > 0 and trade_duration < self.min_trade_duration_seconds:
-                    if pnl > 0:
-                        logger.warning(
-                            f"[{self.account_name}] WARNING: Trade closed in {trade_duration:.0f}s "
-                            f"(min {self.min_trade_duration_seconds}s). Profit ${pnl:.2f} would be DEDUCTED by GFT!"
-                        )
-                    else:
-                        logger.warning(
-                            f"[{self.account_name}] WARNING: Trade closed in {trade_duration:.0f}s "
-                            f"(min {self.min_trade_duration_seconds}s). Loss ${pnl:.2f} still counts!"
-                        )
-
                 dec = get_price_decimals(pos.symbol)
+                trade_duration = (pos.exit_time - pos.entry_time).total_seconds()
                 logger.info(
                     f"[{self.account_name}] PAPER CLOSE: {pos.symbol} "
-                    f"{close_status.value} @ {exit_price:.{dec}f} P&L=${pnl:.2f}"
+                    f"{close_status.value} @ {exit_price:.{dec}f} P&L=${pnl:.2f} "
+                    f"(held {trade_duration:.0f}s)"
                 )
 
                 # Track for fast re-entry
