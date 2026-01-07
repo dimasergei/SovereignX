@@ -1,0 +1,1011 @@
+2026-01-04 01:31:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:31:52 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-04 01:31:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:31:52 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-04 01:31:52 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-04 01:31:52 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-04 01:31:52 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-04 01:31:52 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-04 01:31:52 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-04 01:31:52 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:31:52 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-04 01:31:52 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:31:52 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-04 01:31:52 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:31:52 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-04 01:31:52 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-04 01:31:52 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-04 01:31:52 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:31:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:31:52 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-04 01:31:52 | INFO     | PaperTrading | [CONFIG] Scan interval: 30s
+2026-01-04 01:31:52 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-04 01:31:52 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-04 01:31:52 | WARNING  | PaperTrading | [MARKET] Closed: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:31:52 | WARNING  | PaperTrading | [MARKET] All markets closed - no trading until markets reopen
+2026-01-04 01:31:52 | INFO     | core.news_calendar | News calendar refreshed: 2 high-impact events
+2026-01-04 01:31:53 | ERROR    | data.mt5_fetcher | Failed to select symbol BTCUSD
+2026-01-04 01:31:53 | WARNING  | PaperTrading | Crypto scan error for BTCUSD: Symbol BTCUSD not available
+2026-01-04 01:31:53 | ERROR    | data.mt5_fetcher | Failed to select symbol ETHUSD
+2026-01-04 01:31:53 | WARNING  | PaperTrading | Crypto scan error for ETHUSD: Symbol ETHUSD not available
+2026-01-04 01:32:25 | ERROR    | data.mt5_fetcher | Failed to select symbol BTCUSD
+2026-01-04 01:32:25 | WARNING  | PaperTrading | Crypto scan error for BTCUSD: Symbol BTCUSD not available
+2026-01-04 01:32:25 | ERROR    | data.mt5_fetcher | Failed to select symbol ETHUSD
+2026-01-04 01:32:25 | WARNING  | PaperTrading | Crypto scan error for ETHUSD: Symbol ETHUSD not available
+2026-01-04 01:32:33 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-04 01:32:56 | INFO     | PaperTrading | 
+
+2026-01-04 01:32:56 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:32:56 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-04 01:32:56 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Start Time:     2026-01-04 01:31:52
+2026-01-04 01:32:56 | INFO     | PaperTrading |   End Time:       2026-01-04 01:32:56
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Runtime:        0:01:04.039669
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Total Signals:  0 (actionable)
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Neutral Signals: 0
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-04 01:32:56 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:32:56 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-04 01:32:56 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:32:56 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-04 01:32:56 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:32:56 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:32:57 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-04 01:32:57 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:32:57 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-04 01:32:57 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Current Balance:  $  5,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Current Equity:   $  5,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:32:57 | INFO     | PaperTrading | 
+============================================================
+2026-01-04 01:32:57 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-04 01:32:57 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total Equity:     $ 35,000.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:32:57 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:32:57 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260104.json
+2026-01-04 01:32:57 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-04 01:32:57 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-04 01:32:57 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-04 01:32:57 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-04 01:48:32 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:48:32 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-04 01:48:32 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:48:32 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-04 01:48:32 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-04 01:48:32 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-04 01:48:32 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-04 01:48:32 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-04 01:48:33 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-04 01:48:33 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:48:33 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-04 01:48:33 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:48:33 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-04 01:48:33 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:48:33 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-04 01:48:33 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-04 01:48:33 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-04 01:48:33 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:48:33 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:48:33 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-04 01:48:33 | INFO     | PaperTrading | [CONFIG] Scan interval: 30s
+2026-01-04 01:48:33 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-04 01:48:33 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-04 01:48:33 | WARNING  | PaperTrading | [MARKET] Closed: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:48:33 | WARNING  | PaperTrading | [MARKET] All markets closed - no trading until markets reopen
+2026-01-04 01:48:33 | INFO     | core.news_calendar | News calendar refreshed: 2 high-impact events
+2026-01-04 01:48:33 | ERROR    | data.mt5_fetcher | Failed to select symbol BTCUSD
+2026-01-04 01:48:33 | WARNING  | PaperTrading | Crypto scan error for BTCUSD: Symbol BTCUSD not available
+2026-01-04 01:48:33 | ERROR    | data.mt5_fetcher | Failed to select symbol ETHUSD
+2026-01-04 01:48:33 | WARNING  | PaperTrading | Crypto scan error for ETHUSD: Symbol ETHUSD not available
+2026-01-04 01:48:52 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+
+2026-01-04 01:49:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:05 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-04 01:49:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Start Time:     2026-01-04 01:48:33
+2026-01-04 01:49:05 | INFO     | PaperTrading |   End Time:       2026-01-04 01:49:05
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Runtime:        0:00:32.007764
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Signals:  0 (actionable)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Neutral Signals: 0
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-04 01:49:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Balance:  $  5,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Current Equity:   $  5,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+============================================================
+2026-01-04 01:49:05 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-04 01:49:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total Equity:     $ 35,000.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:49:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:05 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260104.json
+2026-01-04 01:49:05 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-04 01:49:05 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-04 01:49:05 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-04 01:49:05 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-04 01:49:45 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:45 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-04 01:49:45 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:45 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-04 01:49:45 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-04 01:49:45 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-04 01:49:52 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-04 01:49:52 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-04 01:49:52 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-04 01:49:52 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:49:52 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-04 01:49:52 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:49:52 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-04 01:49:52 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:49:52 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-04 01:49:52 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-04 01:49:52 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-04 01:49:52 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:49:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:49:52 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-04 01:49:52 | INFO     | PaperTrading | [CONFIG] Scan interval: 30s
+2026-01-04 01:49:52 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-04 01:49:52 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-04 01:49:52 | WARNING  | PaperTrading | [MARKET] Closed: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:49:52 | WARNING  | PaperTrading | [MARKET] All markets closed - no trading until markets reopen
+2026-01-04 01:49:53 | ERROR    | data.mt5_fetcher | Failed to select symbol BTCUSD
+2026-01-04 01:49:53 | WARNING  | PaperTrading | Crypto scan error for BTCUSD: Symbol BTCUSD not available
+2026-01-04 01:49:53 | ERROR    | data.mt5_fetcher | Failed to select symbol ETHUSD
+2026-01-04 01:49:53 | WARNING  | PaperTrading | Crypto scan error for ETHUSD: Symbol ETHUSD not available
+2026-01-04 01:50:20 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-04 01:50:24 | INFO     | PaperTrading | 
+
+2026-01-04 01:50:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:50:24 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-04 01:50:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Start Time:     2026-01-04 01:49:52
+2026-01-04 01:50:24 | INFO     | PaperTrading |   End Time:       2026-01-04 01:50:24
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Runtime:        0:00:32.059067
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Signals:  0 (actionable)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Neutral Signals: 0
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-04 01:50:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:50:24 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:50:24 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:50:24 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:50:24 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Balance:  $  5,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Current Equity:   $  5,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:50:24 | INFO     | PaperTrading | 
+============================================================
+2026-01-04 01:50:24 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-04 01:50:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total Equity:     $ 35,000.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:50:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:50:24 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260104.json
+2026-01-04 01:50:25 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-04 01:50:25 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-04 01:50:25 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-04 01:50:25 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-04 01:51:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:51:52 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-04 01:51:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:51:52 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-04 01:51:52 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-04 01:51:52 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-04 01:51:52 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-04 01:51:52 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-04 01:51:52 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-04 01:51:52 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:51:52 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-04 01:51:52 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:51:52 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-04 01:51:52 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:51:52 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-04 01:51:52 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-04 01:51:52 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-04 01:51:52 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:51:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:51:52 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-04 01:51:52 | INFO     | PaperTrading | [CONFIG] Scan interval: 30s
+2026-01-04 01:51:52 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-04 01:51:52 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-04 01:51:52 | WARNING  | PaperTrading | [MARKET] Closed: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:51:52 | WARNING  | PaperTrading | [MARKET] All markets closed - no trading until markets reopen
+2026-01-04 01:51:53 | ERROR    | data.mt5_fetcher | Failed to select symbol BTCUSD
+2026-01-04 01:51:53 | WARNING  | PaperTrading | Crypto scan error for BTCUSD: Symbol BTCUSD not available
+2026-01-04 01:51:53 | ERROR    | data.mt5_fetcher | Failed to select symbol ETHUSD
+2026-01-04 01:51:53 | WARNING  | PaperTrading | Crypto scan error for ETHUSD: Symbol ETHUSD not available
+2026-01-04 01:52:14 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-04 01:52:24 | INFO     | PaperTrading | 
+
+2026-01-04 01:52:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:52:24 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-04 01:52:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Start Time:     2026-01-04 01:51:52
+2026-01-04 01:52:24 | INFO     | PaperTrading |   End Time:       2026-01-04 01:52:24
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Runtime:        0:00:32.014061
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Signals:  0 (actionable)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Neutral Signals: 0
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-04 01:52:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:52:24 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:52:24 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:52:24 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:52:24 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Balance:  $  5,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Current Equity:   $  5,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:52:24 | INFO     | PaperTrading | 
+============================================================
+2026-01-04 01:52:24 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-04 01:52:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total Equity:     $ 35,000.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:52:24 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:52:24 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260104.json
+2026-01-04 01:52:25 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-04 01:52:25 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-04 01:52:25 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-04 01:52:25 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-04 01:55:20 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:20 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-04 01:55:20 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:20 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-04 01:55:20 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-04 01:55:20 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-04 01:55:20 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-04 01:55:20 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-04 01:55:20 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-04 01:55:20 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:55:20 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-04 01:55:20 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:55:20 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-04 01:55:20 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 01:55:20 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-04 01:55:20 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-04 01:55:20 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-04 01:55:20 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:55:20 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:20 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-04 01:55:20 | INFO     | PaperTrading | [CONFIG] Scan interval: 30s
+2026-01-04 01:55:20 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-04 01:55:20 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-04 01:55:20 | WARNING  | PaperTrading | [MARKET] Closed: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 01:55:20 | WARNING  | PaperTrading | [MARKET] All markets closed - no trading until markets reopen
+2026-01-04 01:55:21 | ERROR    | data.mt5_fetcher | Failed to select symbol BTCUSD
+2026-01-04 01:55:21 | WARNING  | PaperTrading | Crypto scan error for BTCUSD: Symbol BTCUSD not available
+2026-01-04 01:55:21 | ERROR    | data.mt5_fetcher | Failed to select symbol ETHUSD
+2026-01-04 01:55:21 | WARNING  | PaperTrading | Crypto scan error for ETHUSD: Symbol ETHUSD not available
+2026-01-04 01:55:44 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-04 01:55:52 | INFO     | PaperTrading | 
+
+2026-01-04 01:55:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:52 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-04 01:55:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Start Time:     2026-01-04 01:55:20
+2026-01-04 01:55:52 | INFO     | PaperTrading |   End Time:       2026-01-04 01:55:52
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Runtime:        0:00:31.924053
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Signals:  0 (actionable)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Neutral Signals: 0
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-04 01:55:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:52 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:55:52 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:55:52 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:55:52 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Balance:  $  5,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Current Equity:   $  5,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 01:55:52 | INFO     | PaperTrading | 
+============================================================
+2026-01-04 01:55:52 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-04 01:55:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total Equity:     $ 35,000.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 01:55:52 | INFO     | PaperTrading | ============================================================
+2026-01-04 01:55:52 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260104.json
+2026-01-04 01:55:53 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-04 01:55:53 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-04 01:55:53 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-04 01:55:53 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-04 02:00:26 | INFO     | PaperTrading | ============================================================
+2026-01-04 02:00:26 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-04 02:00:26 | INFO     | PaperTrading | ============================================================
+2026-01-04 02:00:26 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-04 02:00:26 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-04 02:00:26 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-04 02:00:26 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-04 02:00:26 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-04 02:00:26 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-04 02:00:26 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 02:00:26 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-04 02:00:26 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 02:00:26 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-04 02:00:26 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-04 02:00:26 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-04 02:00:26 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-04 02:00:26 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-04 02:00:26 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 02:00:26 | INFO     | PaperTrading | ============================================================
+2026-01-04 02:00:26 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-04 02:00:26 | INFO     | PaperTrading | [CONFIG] Scan interval: 30s
+2026-01-04 02:00:26 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-04 02:00:26 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-04 02:00:26 | WARNING  | PaperTrading | [MARKET] Closed: XAUUSD.x, XAGUSD.x, NAS100.x, UK100.x, SPX500.x, EURUSD.x
+2026-01-04 02:00:26 | WARNING  | PaperTrading | [MARKET] All markets closed - no trading until markets reopen
+2026-01-04 02:05:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:05:41 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:05:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:05:41 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:05:41 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:05:41 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:05:41 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:05:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:05:41 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:05:41 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 22 | Trades: 0 | Runtime: 0:05:14.844534
+2026-01-04 02:05:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:10:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:10:55 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:10:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:10:55 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:10:55 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:10:55 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:10:55 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:10:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:10:55 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:10:55 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 42 | Trades: 0 | Runtime: 0:10:29.228698
+2026-01-04 02:10:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:16:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:16:10 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:16:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:16:10 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:16:10 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:16:10 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:16:10 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:16:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:16:10 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:16:10 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 62 | Trades: 0 | Runtime: 0:15:43.636110
+2026-01-04 02:16:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:21:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:21:24 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:21:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:21:24 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:21:24 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:21:24 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:21:24 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:21:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:21:24 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:21:24 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 82 | Trades: 0 | Runtime: 0:20:57.965467
+2026-01-04 02:21:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:26:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:26:38 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:26:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:26:38 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:26:38 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:26:38 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:26:38 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:26:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:26:38 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:26:38 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 102 | Trades: 0 | Runtime: 0:26:12.313694
+2026-01-04 02:26:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:31:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:31:53 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:31:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:31:53 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:31:53 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:31:53 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:31:53 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:31:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:31:53 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:31:53 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 122 | Trades: 0 | Runtime: 0:31:27.117813
+2026-01-04 02:31:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:37:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:37:07 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:37:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:37:07 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:37:07 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:37:07 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:37:07 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:37:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:37:07 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:37:07 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 142 | Trades: 0 | Runtime: 0:36:41.407126
+2026-01-04 02:37:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:42:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:42:22 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:42:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:42:22 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:42:22 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:42:22 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:42:22 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:42:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:42:22 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:42:22 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 162 | Trades: 0 | Runtime: 0:41:55.580617
+2026-01-04 02:42:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:47:36 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:47:36 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:47:36 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:47:36 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:47:36 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:47:36 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:47:36 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:47:36 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:47:36 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:47:36 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 182 | Trades: 0 | Runtime: 0:47:09.835577
+2026-01-04 02:47:36 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:52:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:52:50 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:52:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:52:50 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:52:50 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:52:50 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:52:50 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:52:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:52:50 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:52:50 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 202 | Trades: 0 | Runtime: 0:52:24.198949
+2026-01-04 02:52:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:58:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:58:04 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 02:58:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:58:04 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:58:04 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:58:04 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:58:04 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 02:58:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 02:58:04 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 02:58:04 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 222 | Trades: 0 | Runtime: 0:57:38.518277
+2026-01-04 02:58:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:03:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:03:19 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:03:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:03:19 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:03:19 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:03:19 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:03:19 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:03:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:03:19 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:03:19 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 242 | Trades: 0 | Runtime: 1:02:53.496878
+2026-01-04 03:03:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:08:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:08:34 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:08:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:08:34 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:08:34 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:08:34 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:08:34 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:08:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:08:34 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:08:34 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 262 | Trades: 0 | Runtime: 1:08:07.959465
+2026-01-04 03:08:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:13:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:13:48 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:13:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:13:48 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:13:48 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:13:48 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:13:48 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:13:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:13:48 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:13:48 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 282 | Trades: 0 | Runtime: 1:13:22.467898
+2026-01-04 03:13:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:19:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:19:03 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:19:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:19:03 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:19:03 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:19:03 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:19:03 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:19:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:19:03 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:19:03 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 302 | Trades: 0 | Runtime: 1:18:36.720764
+2026-01-04 03:19:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:24:17 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:24:17 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:24:17 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:24:17 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:24:17 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:24:17 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:24:17 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:24:17 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:24:17 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:24:17 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 322 | Trades: 0 | Runtime: 1:23:51.082767
+2026-01-04 03:24:17 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:29:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:29:31 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:29:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:29:31 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:29:31 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:29:31 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:29:31 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:29:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:29:31 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:29:31 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 342 | Trades: 0 | Runtime: 1:29:05.521814
+2026-01-04 03:29:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:34:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:34:46 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:34:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:34:46 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:34:46 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:34:46 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:34:46 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:34:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:34:46 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:34:46 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 362 | Trades: 0 | Runtime: 1:34:20.273091
+2026-01-04 03:34:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:40:00 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:40:00 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:40:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:40:01 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:40:01 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:40:01 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:40:01 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:40:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:40:01 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:40:01 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 382 | Trades: 0 | Runtime: 1:39:34.670048
+2026-01-04 03:40:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:45:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:45:15 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:45:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:45:15 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:45:15 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:45:15 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:45:15 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:45:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:45:15 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:45:15 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 402 | Trades: 0 | Runtime: 1:44:48.980412
+2026-01-04 03:45:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:50:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:50:29 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:50:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:50:29 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:50:29 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:50:29 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:50:29 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:50:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:50:29 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:50:29 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 422 | Trades: 0 | Runtime: 1:50:03.426432
+2026-01-04 03:50:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:55:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:55:44 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 03:55:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:55:44 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:55:44 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:55:44 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:55:44 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 03:55:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 03:55:44 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 03:55:44 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 442 | Trades: 0 | Runtime: 1:55:17.693256
+2026-01-04 03:55:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:00:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:00:58 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:00:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:00:58 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:00:58 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:00:58 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:00:58 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:00:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:00:58 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:00:58 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 462 | Trades: 0 | Runtime: 2:00:31.916058
+2026-01-04 04:00:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:06:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:06:13 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:06:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:06:13 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:06:13 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:06:13 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:06:13 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:06:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:06:13 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:06:13 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 482 | Trades: 0 | Runtime: 2:05:46.954283
+2026-01-04 04:06:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:11:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:11:27 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:11:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:11:27 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:11:27 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:11:27 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:11:27 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:11:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:11:27 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:11:27 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 502 | Trades: 0 | Runtime: 2:11:01.401652
+2026-01-04 04:11:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:16:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:16:41 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:16:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:16:42 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:16:42 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:16:42 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:16:42 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:16:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:16:42 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:16:42 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 522 | Trades: 0 | Runtime: 2:16:15.570648
+2026-01-04 04:16:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:21:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:21:56 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:21:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:21:56 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:21:56 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:21:56 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:21:56 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:21:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:21:56 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:21:56 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 542 | Trades: 0 | Runtime: 2:21:29.911216
+2026-01-04 04:21:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:27:10 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:27:10 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:27:10 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:27:10 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:27:10 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:27:10 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:27:10 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 562 | Trades: 0 | Runtime: 2:26:43.903439
+2026-01-04 04:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:32:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:32:24 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-04 04:32:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:32:24 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:32:24 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:32:24 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:32:24 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,000.00 | P&L: $   +0.00 | DD:  0.00% | Pos: 0
+2026-01-04 04:32:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:32:24 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,000.00 | P&L: $   +0.00
+2026-01-04 04:32:24 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 582 | Trades: 0 | Runtime: 2:31:58.059730
+2026-01-04 04:32:24 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-04 04:35:59 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+
+2026-01-04 04:36:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 04:36:05 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-04 04:36:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Start Time:     2026-01-04 02:00:26
+2026-01-04 04:36:05 | INFO     | PaperTrading |   End Time:       2026-01-04 04:36:05
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Runtime:        2:35:38.647441
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Signals:  0 (actionable)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Neutral Signals: 594
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-04 04:36:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Balance:  $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Equity:   $ 10,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Balance:  $  5,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Current Equity:   $  5,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Max Drawdown:           0.00%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Trades:              0
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+============================================================
+2026-01-04 04:36:05 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-04 04:36:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total Equity:     $ 35,000.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Total P&L:        $     +0.00 (+0.00%)
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Realized P&L:     $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-04 04:36:05 | INFO     | PaperTrading | ============================================================
+2026-01-04 04:36:05 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260104.json
+2026-01-04 04:36:05 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-04 04:36:05 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-04 04:36:05 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-04 04:36:05 | INFO     | PaperTrading | 
+[END] Paper trading session complete

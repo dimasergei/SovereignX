@@ -1,0 +1,79 @@
+{
+  "date": "2026-01-06T14:07:24.158724",
+  "runtime_hours": 0.12602229527777778,
+  "total_signals": 6,
+  "neutral_signals": 78,
+  "total_trades": 12,
+  "accounts": {
+    "GFT_1": {
+      "account_type": "GFT",
+      "initial_balance": 10000.0,
+      "balance": 10000.0,
+      "equity": 10031.413736799987,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": 31.413736799986147,
+      "total_pnl": 31.413736799986147,
+      "pnl_pct": 0.3141373679998651,
+      "current_dd_pct": 0,
+      "max_dd_pct": 0.6492922674650553,
+      "total_trades": 9,
+      "win_rate": 0,
+      "profit_factor": Infinity,
+      "open_positions": 3
+    },
+    "GFT_2": {
+      "account_type": "GFT",
+      "initial_balance": 10000.0,
+      "balance": 10000.0,
+      "equity": 10031.413736799987,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": 31.413736799986147,
+      "total_pnl": 31.413736799986147,
+      "pnl_pct": 0.3141373679998651,
+      "current_dd_pct": 0,
+      "max_dd_pct": 0.6492922674650553,
+      "total_trades": 9,
+      "win_rate": 0,
+      "profit_factor": Infinity,
+      "open_positions": 3
+    },
+    "GFT_3": {
+      "account_type": "GFT",
+      "initial_balance": 10000.0,
+      "balance": 10000.0,
+      "equity": 10031.413736799987,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": 31.413736799986147,
+      "total_pnl": 31.413736799986147,
+      "pnl_pct": 0.3141373679998651,
+      "current_dd_pct": 0,
+      "max_dd_pct": 0.6492922674650553,
+      "total_trades": 9,
+      "win_rate": 0,
+      "profit_factor": Infinity,
+      "open_positions": 3
+    },
+    "THE5ERS_1": {
+      "account_type": "THE5ERS",
+      "initial_balance": 5000.0,
+      "balance": 5000.0,
+      "equity": 5015.555383899993,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": 15.555383899993164,
+      "total_pnl": 15.555383899993164,
+      "pnl_pct": 0.31110767799986205,
+      "current_dd_pct": 0,
+      "max_dd_pct": 0.6559223065936146,
+      "total_trades": 9,
+      "win_rate": 0,
+      "profit_factor": Infinity,
+      "open_positions": 3
+    }
+  },
+  "summary": {
+    "total_initial_balance": 35000.0,
+    "total_equity": 35109.79659429995,
+    "total_pnl": 109.79659429995161,
+    "total_pnl_pct": 0.3137045551427189
+  }
+}
