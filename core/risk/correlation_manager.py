@@ -223,12 +223,15 @@ class CorrelationManager:
                 if same_direction:
                     return False, f"High correlation ({corr:.2f}) with {pos.symbol} in same direction"
 
-        # Check concentration
+        # Check concentration (only meaningful with 2+ existing positions)
+        # Skip check if this is the 1st, 2nd, or 3rd position - concentration risk
+        # only applies when we have multiple positions to compare
         all_positions = existing_positions + [new_position]
-        concentration = self._calculate_concentration(all_positions)
+        if len(existing_positions) >= 2:
+            concentration = self._calculate_concentration(all_positions)
 
-        if concentration > self.max_concentration:
-            return False, f"Concentration risk too high ({concentration:.2%})"
+            if concentration > self.max_concentration:
+                return False, f"Concentration risk too high ({concentration:.2%})"
 
         return True, "Correlation check passed"
 
