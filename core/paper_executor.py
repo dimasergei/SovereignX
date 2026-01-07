@@ -102,7 +102,7 @@ def get_contract_size(symbol: str) -> float:
         return 100.0  # 100 barrels per lot (CFD standard)
 
     # US Stocks (CFD = 1 share per lot)
-    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'GOOGL', 'META', 'NFLX',
+    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
                      'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
     if any(stock in symbol_upper for stock in stock_symbols):
         return 1.0  # 1 share per lot
@@ -1260,6 +1260,7 @@ class PaperExecutor:
         # MARGIN CHECK: Reject if post-trade margin would exceed 75%
         margin_usage = self._calculate_margin_usage(symbol, size, entry_price)
         if margin_usage > MAX_MARGIN_USAGE_PCT:
+            logger.warning(f"[MARGIN] Rejected: {symbol} size={size:.4f} @ {entry_price:.2f} would use {margin_usage:.1f}% margin")
             return False, f"Margin would exceed 75% ({margin_usage:.1f}%)"
 
         return True, "OK"
@@ -1280,7 +1281,7 @@ class PaperExecutor:
                 return 10.0  # Commodities/Metals 1:10
             elif any(idx in s for idx in ['NAS', 'SPX', 'US30', 'UK100', 'DAX']):
                 return 10.0  # Indices 1:10
-            elif any(stock in s for stock in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'GOOG', 'META', 'JPM']):
+            elif any(stock in s for stock in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM']):
                 return 5.0   # Stocks 1:5
             else:
                 return 10.0  # Default
@@ -1305,6 +1306,14 @@ class PaperExecutor:
         # Total margin as % of equity
         total_margin = current_margin + new_margin
         margin_pct = (total_margin / self.equity) * 100
+
+        logger.debug(
+            f"[MARGIN CALC] {new_symbol}: size={new_size:.4f} lots, price={new_price:.2f}, "
+            f"contract_size={new_contract_size:.0f}, leverage={new_leverage:.0f}, "
+            f"notional=${new_notional:,.0f}, new_margin=${new_margin:,.0f}, "
+            f"current_margin=${current_margin:,.0f}, total=${total_margin:,.0f}, "
+            f"equity=${self.equity:,.0f}, margin_pct={margin_pct:.1f}%"
+        )
 
         return margin_pct
 

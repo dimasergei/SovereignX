@@ -213,7 +213,7 @@ INDICES_SYMBOLS = [
 
 # COMMODITIES
 COMMODITIES_SYMBOLS = [
-    "USOIL.x",    # Crude oil - very volatile
+    "WTI.x",      # Crude oil - very volatile
 ]
 
 # US STOCKS (CFD)
@@ -223,7 +223,6 @@ STOCKS_SYMBOLS = [
     "TSLA.x",     # Tesla
     "MSFT.x",     # Microsoft
     "AMZN.x",     # Amazon
-    "GOOG.x",     # Google
     "META.x",     # Meta
     "JPM.x",      # JPMorgan
 ]
@@ -308,7 +307,7 @@ def get_market_type(symbol: str) -> str:
         return "crypto"
 
     # Stocks
-    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'META']
+    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META']
     if any(stock in symbol_upper for stock in stock_symbols):
         return "stocks"
 
@@ -1841,7 +1840,7 @@ class PaperTradingRunner:
         symbol_upper = symbol.upper().replace('.X', '')
 
         # US Stocks (1 share per lot) - check FIRST to avoid false forex matches
-        stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'GOOG', 'META', 'NFLX',
+        stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
                          'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
         if any(stock in symbol_upper for stock in stock_symbols):
             # For stocks, 1 lot = 1 share, contract_size = 1
