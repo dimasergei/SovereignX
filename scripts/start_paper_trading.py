@@ -1635,33 +1635,52 @@ class PaperTradingRunner:
                 self.logger.error(f"[{name}] Execution error: {e}", exc_info=True)
 
     def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
-        """Normalize position size based on symbol type."""
+        """
+        Normalize position size to LOTS based on symbol type.
+
+        Returns size in LOTS (not units). P&L calculation uses:
+            P&L = price_diff * lots * contract_size
+
+        Contract sizes:
+        - Forex: 100,000 units per lot
+        - Gold (XAU): 100 oz per lot
+        - Silver (XAG): 5,000 oz per lot
+        - Indices: 1 contract per lot
+        """
         symbol_upper = symbol.upper()
 
         # Forex pairs (100,000 unit lots)
-        if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper:
-            # Convert to lots (min 0.01)
-            lots = raw_size / 100000
-            return max(0.01, round(lots, 2)) * 100000
+        if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
+           'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
+           'CHF' in symbol_upper:
+            # raw_size = risk_amount / stop_pct
+            # lots = raw_size / (price * contract_size)
+            lots = raw_size / (price * 100000)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
-        # Gold (100 oz per lot) - 0.001 lot precision for finer risk control
+        # Gold (100 oz per lot)
         elif 'XAU' in symbol_upper:
             lots = raw_size / (price * 100)
-            return max(0.001, round(lots, 3)) * 100  # 0.001 lot = 0.1 oz min
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
-        # Silver (5000 oz per lot) - 0.001 lot precision for finer risk control
+        # Silver (5000 oz per lot)
         elif 'XAG' in symbol_upper:
             lots = raw_size / (price * 5000)
-            return max(0.001, round(lots, 3)) * 5000  # 0.001 lot = 5 oz min
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
-        # Indices
-        elif 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper:
-            # 1 contract per point
+        # Indices (1 contract per lot typically)
+        elif 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
+             'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper:
             lots = raw_size / price
-            return max(0.1, round(lots, 1))
+            return max(0.1, round(lots, 1))  # Min 0.1 lots
 
-        # Default: round to 2 decimals
-        return max(0.01, round(raw_size, 2))
+        # Crypto (1 unit per lot)
+        elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+            lots = raw_size / price
+            return max(0.001, round(lots, 3))  # Min 0.001 lots
+
+        # Default: assume 1:1 (lot = unit)
+        return max(0.01, round(raw_size / price, 2))
 
     def _maybe_log_status(self):
         """Log status if interval has passed."""
