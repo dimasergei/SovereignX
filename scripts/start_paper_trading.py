@@ -827,7 +827,7 @@ class PaperTradingRunner:
         if CONTINUOUS_LEARNING_AVAILABLE:
             self.experience_buffer = ExperienceBuffer(
                 max_size=10000,
-                storage_path="storage/experiences"
+                save_path="storage/experiences"
             )
             self.continuous_learner = ContinuousLearner(
                 experience_buffer=self.experience_buffer,
