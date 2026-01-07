@@ -675,14 +675,9 @@ def setup_logging():
     # Create handlers with proper encoding for Windows Unicode support
     file_handler = logging.FileHandler(log_file, encoding='utf-8')
 
-    # Create stream handler with UTF-8 encoding for Windows
-    if sys.platform == 'win32':
-        import io
-        stream_handler = logging.StreamHandler(
-            io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-        )
-    else:
-        stream_handler = logging.StreamHandler(sys.stdout)
+    # Create stream handler - simplified to avoid buffering issues
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.flush = sys.stdout.flush
 
     logging.basicConfig(
         level=logging.INFO,
