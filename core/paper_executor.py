@@ -166,6 +166,11 @@ RE_ENTRY_WINDOW_SECONDS = 300   # Only re-enter within 5 min of close
 # ============================================================================
 MAX_TRADE_IDEA_RISK_PCT = 2.0   # Max 2% per trade idea (base + pyramids + scale-ins)
 
+# CRITICAL: GFT floating loss limits (account death prevention)
+GFT_FLOATING_LOSS_BREACH_PCT = 2.0    # GFT closes account at -2% floating
+GFT_FLOATING_LOSS_GUARDIAN_PCT = 1.8  # Close all positions at -1.8% (buffer)
+GFT_FLOATING_LOSS_BLOCK_PCT = 1.5     # Block new trades at -1.5% floating
+
 
 class TradeDirection(Enum):
     """Trade direction."""
@@ -888,6 +893,8 @@ class PaperExecutor:
         # Check for daily reset
         self._check_daily_reset()
 
+        # STEP 1: Update ALL position prices first
+        position_prices = {}  # Store {pos_id: (current, high, low)} for later checks
         for pos_id, pos in list(self.open_positions.items()):
             if pos.symbol not in prices:
                 continue
@@ -905,10 +912,28 @@ class PaperExecutor:
             else:
                 current = high = low = price_data
 
-            # Update position price
+            # Update position price (calculates unrealized P&L)
             pos.update_price(current)
+            position_prices[pos_id] = (current, high, low)
 
-            # Check floating loss compliance (GFT critical!)
+        # Update equity after all position prices updated
+        self._update_equity()
+
+        # STEP 2: CRITICAL - Check TOTAL floating loss (GFT account death prevention)
+        should_close, floating_pct, emergency_closed = self._check_total_floating_loss()
+        if emergency_closed:
+            closed.extend(emergency_closed)
+            self._save_state()
+            return closed  # All positions closed, nothing more to do
+
+        # STEP 3: Process individual positions
+        for pos_id, pos in list(self.open_positions.items()):
+            if pos_id not in position_prices:
+                continue
+
+            current, high, low = position_prices[pos_id]
+
+            # Check per-position floating loss (secondary check)
             if self._check_floating_loss_breach(pos):
                 exit_price = pos.stop_loss  # Use stop as exit
                 pnl = pos.close(exit_price, PositionStatus.CLOSED_GUARDIAN)
@@ -1228,6 +1253,12 @@ class PaperExecutor:
         if self.trading_blocked:
             return False, f"Trading blocked: {self.trading_blocked_reason}"
 
+        # CRITICAL: Block new trades if floating loss exceeds -1.5%
+        if self.account_type == "GFT":
+            floating_loss_pct = self.get_total_floating_loss_pct()
+            if floating_loss_pct >= GFT_FLOATING_LOSS_BLOCK_PCT:
+                return False, f"Floating loss {floating_loss_pct:.1f}% exceeds {GFT_FLOATING_LOSS_BLOCK_PCT}% - no new trades"
+
         # Check position limit
         max_positions = self.config.get('MAX_POSITIONS', 3)
         if len(self.open_positions) >= max_positions:
@@ -1270,6 +1301,55 @@ class PaperExecutor:
             return False
 
         return floating_pct >= self.guardian_floating_pct
+
+    def _check_total_floating_loss(self) -> Tuple[bool, float, List[PaperPosition]]:
+        """
+        CRITICAL: Check TOTAL floating loss across ALL positions.
+
+        GFT Instant Goat closes account IMMEDIATELY if floating loss hits -2%.
+        This check runs on EVERY price update to prevent account death.
+
+        Returns:
+            Tuple of (should_emergency_close, floating_loss_pct, closed_positions)
+        """
+        if self.account_type != "GFT":
+            return False, 0.0, []
+
+        # Sum all unrealized P&L (negative = loss)
+        total_unrealized = sum(pos.unrealized_pnl for pos in self.open_positions.values())
+
+        # Calculate floating loss as % of equity (only care about losses)
+        if total_unrealized >= 0 or self.equity <= 0:
+            return False, 0.0, []
+
+        floating_loss_pct = abs(total_unrealized / self.equity) * 100
+
+        # GUARDIAN: Close ALL positions at -1.8% (buffer before -2% breach)
+        if floating_loss_pct >= GFT_FLOATING_LOSS_GUARDIAN_PCT:
+            logger.critical(
+                f"[{self.account_name}] 🚨🚨🚨 FLOATING LOSS GUARDIAN: {floating_loss_pct:.2f}% "
+                f"(total unrealized: ${total_unrealized:.2f}) - EMERGENCY CLOSE ALL!"
+            )
+            closed = self._emergency_close_all_positions("FLOATING_LOSS_GUARDIAN")
+            self.trading_blocked = True
+            self.trading_blocked_reason = f"Floating loss breach: {floating_loss_pct:.1f}%"
+            return True, floating_loss_pct, closed
+
+        # Warning at 1.5%
+        if floating_loss_pct >= GFT_FLOATING_LOSS_BLOCK_PCT:
+            logger.warning(
+                f"[{self.account_name}] ⚠️ FLOATING LOSS WARNING: {floating_loss_pct:.2f}% "
+                f"(total unrealized: ${total_unrealized:.2f}) - NEW TRADES BLOCKED"
+            )
+
+        return False, floating_loss_pct, []
+
+    def get_total_floating_loss_pct(self) -> float:
+        """Get current total floating loss as percentage of equity."""
+        total_unrealized = sum(pos.unrealized_pnl for pos in self.open_positions.values())
+        if total_unrealized >= 0 or self.equity <= 0:
+            return 0.0
+        return abs(total_unrealized / self.equity) * 100
 
     def _check_account_compliance(self) -> List[PaperPosition]:
         """
