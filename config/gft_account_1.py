@@ -24,16 +24,20 @@ SCAN_INTERVAL = 60
 # GFT COMPLIANCE LIMITS - DO NOT MODIFY
 # ============================================================================
 # Actual limits (breach = account closure)
-MAX_DAILY_DD_PCT = 3.0        # 3% daily DD limit (trailing)
-MAX_TOTAL_DD_PCT = 6.0        # 6% total DD limit (trailing from equity HWM)
+MAX_DAILY_DD_PCT = 3.0        # 3% daily DD limit (from initial balance)
+MAX_TOTAL_DD_PCT = 6.0        # 6% total DD limit (TRAILING from equity HWM)
 MAX_FLOATING_LOSS_PCT = 2.0   # 2% per position (HARD BREACH - INSTANT CLOSURE!)
 MAX_RISK_PER_TRADE_PCT = 2.0  # 2% max risk per trade
 DAILY_PROFIT_CAP = 3000       # $3,000 daily profit cap
 
 # Guardian limits (stop trading before breach)
-GUARDIAN_DAILY_DD_PCT = 2.5   # Stop at 2.5% daily DD
-GUARDIAN_TOTAL_DD_PCT = 5.0   # Stop at 5% total DD
-GUARDIAN_FLOATING_PCT = 1.8   # Close position at 1.8% floating loss
+GUARDIAN_DAILY_DD_PCT = 2.5   # Stop at 2.5% daily DD (0.5% buffer)
+GUARDIAN_TOTAL_DD_PCT = 5.0   # Stop at 5% total DD (1% buffer)
+GUARDIAN_FLOATING_PCT = 1.8   # Close position at 1.8% floating loss (0.2% buffer)
+
+# CRITICAL: GFT uses TRAILING drawdown from equity high-water mark
+# HWM moves UP when you profit, so your "cushion" grows with profits
+DD_TYPE = "TRAILING"  # Reference point moves up with equity HWM
 
 # News blackout
 NEWS_BLACKOUT_MINUTES = 5     # Block trades +/- 5 min of high-impact news
