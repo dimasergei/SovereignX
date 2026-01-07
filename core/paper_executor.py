@@ -809,6 +809,30 @@ class PaperExecutor:
             self.daily_profit_cap = float('inf')
             self.min_trade_duration_seconds = 0  # No min for The5ers
 
+    def _calculate_total_dd(self) -> float:
+        """
+        Calculate total drawdown based on account type.
+
+        CRITICAL DIFFERENCE:
+        - GFT: TRAILING drawdown from equity high-water mark (HWM moves up)
+        - THE5ERS: ABSOLUTE/STATIC drawdown from initial balance (never changes)
+
+        Returns:
+            Total drawdown as percentage (0-100)
+        """
+        if self.account_type == "THE5ERS":
+            # THE5ERS: STATIC DD from initial balance (10% max from $5K = $500 loss ever)
+            if self.initial_balance <= 0:
+                return 0.0
+            dd = ((self.initial_balance - self.equity) / self.initial_balance) * 100
+        else:
+            # GFT: TRAILING DD from equity HWM (6% max, but HWM moves up with profits)
+            if self.equity_hwm <= 0:
+                return 0.0
+            dd = ((self.equity_hwm - self.equity) / self.equity_hwm) * 100
+
+        return max(0.0, dd)  # DD can't be negative
+
     def open_position(
         self,
         symbol: str,
@@ -1167,8 +1191,8 @@ class PaperExecutor:
         unrealized = sum(p.unrealized_pnl for p in self.open_positions.values())
         realized = self.balance - self.initial_balance
 
-        # Calculate drawdown
-        current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+        # Calculate drawdown (uses account-type-specific calculation)
+        current_dd = self._calculate_total_dd()
         daily_dd = ((self.daily_starting_equity - self.equity) / self.daily_starting_equity * 100) if self.daily_starting_equity > 0 else 0
 
         # Win/loss stats
@@ -1227,8 +1251,8 @@ class PaperExecutor:
         # Update equity
         self._update_equity()
 
-        # Calculate current stats
-        current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+        # Calculate current stats (uses account-type-specific calculation)
+        current_dd = self._calculate_total_dd()
         daily_dd = ((self.daily_starting_equity - self.equity) / self.daily_starting_equity * 100) if self.daily_starting_equity > 0 else 0
 
         dd_stats = {
@@ -1278,8 +1302,8 @@ class PaperExecutor:
         if len(self.open_positions) >= max_positions:
             return False, f"Max positions ({max_positions}) reached"
 
-        # Check total DD guardian
-        current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+        # Check total DD guardian (uses account-type-specific calculation)
+        current_dd = self._calculate_total_dd()
         if current_dd >= self.guardian_total_dd_pct:
             return False, f"Total DD guardian triggered ({current_dd:.1f}% >= {self.guardian_total_dd_pct}%)"
 
@@ -1377,8 +1401,8 @@ class PaperExecutor:
         """
         emergency_closed = []
 
-        # Calculate current drawdowns
-        current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+        # Calculate current drawdowns (uses account-type-specific calculation for total DD)
+        current_dd = self._calculate_total_dd()
         daily_dd = ((self.daily_starting_equity - self.equity) / self.daily_starting_equity * 100) if self.daily_starting_equity > 0 else 0
 
         # Check TOTAL DD guardian - FORCE CLOSE ALL
@@ -1490,12 +1514,12 @@ class PaperExecutor:
         unrealized = sum(p.unrealized_pnl for p in self.open_positions.values())
         self.equity = self.balance + unrealized
 
-        # Update HWM
+        # Update HWM (always tracked, but only used for GFT DD calculation)
         if self.equity > self.equity_hwm:
             self.equity_hwm = self.equity
 
-        # Update max DD
-        current_dd = ((self.equity_hwm - self.equity) / self.equity_hwm * 100) if self.equity_hwm > 0 else 0
+        # Update max DD (uses account-type-specific calculation)
+        current_dd = self._calculate_total_dd()
         if current_dd > self.max_dd_pct:
             self.max_dd_pct = current_dd
 

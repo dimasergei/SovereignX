@@ -32,13 +32,17 @@ SCAN_INTERVAL = 60
 # THE5ERS COMPLIANCE LIMITS - DO NOT MODIFY
 # ============================================================================
 # Actual limits (breach = account closure)
-MAX_DAILY_LOSS_PCT = 4.0      # 4% daily loss (triggers 1-day trading pause)
-MAX_TOTAL_DD_PCT = 6.0        # 6% total DD (account termination)
+MAX_DAILY_LOSS_PCT = 5.0      # 5% daily loss from starting balance/equity (whichever HIGHER)
+MAX_TOTAL_DD_PCT = 10.0       # 10% ABSOLUTE/STATIC DD from initial $5K (= $500 max loss EVER)
 PROFIT_TARGET_PCT = 8.0       # 8% to pass evaluation
 
 # Guardian limits (stop trading before breach)
-GUARDIAN_DAILY_LOSS_PCT = 3.5 # Stop at 3.5% daily loss
-GUARDIAN_TOTAL_DD_PCT = 5.5   # Stop at 5.5% total DD
+GUARDIAN_DAILY_LOSS_PCT = 4.0 # Stop at 4.0% daily loss (1% buffer)
+GUARDIAN_TOTAL_DD_PCT = 8.0   # Stop at 8.0% total DD (2% buffer)
+
+# CRITICAL: THE5ERS uses ABSOLUTE/STATIC drawdown from initial balance
+# This is DIFFERENT from GFT which uses TRAILING drawdown from equity HWM
+DD_TYPE = "ABSOLUTE"  # Never changes reference point - always from initial $5K
 
 # News blackout (stricter than GFT)
 NEWS_BLACKOUT_MINUTES = 2     # Block ALL trades +/- 2 min of high-impact news
@@ -76,8 +80,8 @@ PROHIBITED_STRATEGIES = [
 # ============================================================================
 # TRADING PARAMETERS
 # ============================================================================
-MAX_DRAWDOWN_PERCENT = 5.5    # Guardian total DD (same as GUARDIAN_TOTAL_DD_PCT)
-DAILY_LOSS_PERCENT = 3.5      # Guardian daily loss (same as GUARDIAN_DAILY_LOSS_PCT)
+MAX_DRAWDOWN_PERCENT = 8.0    # Guardian total DD (same as GUARDIAN_TOTAL_DD_PCT)
+DAILY_LOSS_PERCENT = 4.0      # Guardian daily loss (same as GUARDIAN_DAILY_LOSS_PCT)
 MAX_POSITIONS = 3
 MAX_CRYPTO_POSITIONS = 2      # Max 2 crypto positions at once
 MAX_RISK_PER_TRADE = 1.0      # 1% max risk per trade
