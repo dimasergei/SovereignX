@@ -789,37 +789,54 @@ class TelegramNotifier:
         """
         Format position size for display and calculate dollar risk.
 
+        IMPORTANT: pos.size from PaperExecutor is in LOTS (or CFD units), NOT raw units.
+        - Forex 0.02 = 0.02 lots (2,000 units)
+        - WTI 5.18 = 5.18 lots (518 barrels)
+        - Gold 0.5 = 0.5 lots (50 oz)
+
         Returns:
             Tuple of (size_string, dollar_risk)
         """
         symbol = symbol.upper().replace('.X', '')
 
         # Forex pairs (100,000 units per lot)
+        # size IS in lots, not units
         if 'EUR' in symbol or 'GBP' in symbol or 'JPY' in symbol or 'USD' in symbol[:3]:
-            # size is already in units (from _normalize_size)
-            lots = size / 100000
-            # For forex, pip value depends on pair, approximate $10/pip for standard lot
-            dollar_risk = abs(stop_distance) * size
+            lots = size  # Already in lots!
+            contract_size = 100000
+            # dollar_risk = stop_distance * lots * contract_size
+            # For JPY pairs, stop is in yen, convert to USD approx
             if 'JPY' in symbol:
-                dollar_risk = abs(stop_distance) * size / 100  # JPY pairs
+                # JPY pairs: stop in yen, ~156 yen per dollar
+                dollar_risk = abs(stop_distance) * lots * contract_size / 156
+            else:
+                dollar_risk = abs(stop_distance) * lots * contract_size
             return f"{lots:.2f} lots", dollar_risk
 
         # Gold (100 oz per lot)
         elif 'XAU' in symbol:
-            lots = size / 100
-            dollar_risk = abs(stop_distance) * size  # size is in oz, stop in $/oz
-            return f"{size:.1f} oz ({lots:.3f} lots)", dollar_risk
+            lots = size  # Already in lots
+            oz = lots * 100
+            dollar_risk = abs(stop_distance) * oz  # stop in $/oz
+            return f"{oz:.1f} oz ({lots:.3f} lots)", dollar_risk
 
         # Silver (5000 oz per lot)
         elif 'XAG' in symbol:
-            lots = size / 5000
-            dollar_risk = abs(stop_distance) * size  # size is in oz, stop in $/oz
-            return f"{size:.0f} oz ({lots:.3f} lots)", dollar_risk
+            lots = size  # Already in lots
+            oz = lots * 5000
+            dollar_risk = abs(stop_distance) * oz  # stop in $/oz
+            return f"{oz:.0f} oz ({lots:.3f} lots)", dollar_risk
+
+        # Oil/WTI (100 barrels per lot)
+        elif 'WTI' in symbol or 'OIL' in symbol or 'BRENT' in symbol:
+            lots = size  # Already in lots
+            barrels = lots * 100
+            dollar_risk = abs(stop_distance) * barrels  # stop in $/barrel
+            return f"{lots:.2f} lots ({barrels:.0f} bbl)", dollar_risk
 
         # Indices (1 contract per point typically)
-        elif 'NAS' in symbol or 'SPX' in symbol or 'US500' in symbol:
-            # For indices, size is contracts, stop is points
-            # SPX500: ~$1 per point per contract
+        elif 'NAS' in symbol or 'SPX' in symbol or 'US500' in symbol or 'US30' in symbol:
+            # For indices, size is contracts
             dollar_risk = abs(stop_distance) * size
             return f"{size:.1f} contracts", dollar_risk
 
@@ -836,6 +853,12 @@ class TelegramNotifier:
         elif 'ETH' in symbol:
             dollar_risk = abs(stop_distance) * size
             return f"{size:.4f} ETH", dollar_risk
+
+        # Stocks (1 share per lot)
+        elif any(s in symbol for s in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM']):
+            shares = size  # size is in shares/lots
+            dollar_risk = abs(stop_distance) * shares
+            return f"{shares:.0f} shares", dollar_risk
 
         # Default
         else:
