@@ -45,6 +45,91 @@ from signals.generator import SignalGenerator, TradingSignal
 from core.news_calendar import get_news_calendar
 from core.position_sizer import PositionSizer
 
+# ============================================================================
+# ADVANCED FEATURE IMPORTS - Previously implemented but not wired
+# ============================================================================
+
+# Signal Filters (Kelly, disagreement sizing, spread filter, time filter, volatility)
+try:
+    from signals.signal_filters import (
+        SignalFilterPipeline,
+        DisagreementSizer,
+        SpreadFilter,
+        TimeOfDayFilter,
+        KellyCriterionSizer,
+        VolatilityScaledStops,
+        MarketData
+    )
+    SIGNAL_FILTERS_AVAILABLE = True
+except ImportError as e:
+    SIGNAL_FILTERS_AVAILABLE = False
+    logging.warning(f"Signal filters not available: {e}")
+
+# Correlation Manager (portfolio correlation, VaR, concentration risk)
+try:
+    from core.risk.correlation_manager import CorrelationManager, Position as CorrelationPosition
+    CORRELATION_MANAGER_AVAILABLE = True
+except ImportError as e:
+    CORRELATION_MANAGER_AVAILABLE = False
+    logging.warning(f"Correlation manager not available: {e}")
+
+# Risk Engine (full prop firm compliance)
+try:
+    from core.risk_engine import RiskEngine, FirmType, FirmRules
+    RISK_ENGINE_AVAILABLE = True
+except ImportError as e:
+    RISK_ENGINE_AVAILABLE = False
+    logging.warning(f"Risk engine not available: {e}")
+
+# Continuous Learning + Experience Buffer
+try:
+    from core.continuous_learner import ContinuousLearner
+    from core.experience_buffer import ExperienceBuffer
+    CONTINUOUS_LEARNING_AVAILABLE = True
+except ImportError as e:
+    CONTINUOUS_LEARNING_AVAILABLE = False
+    logging.warning(f"Continuous learning not available: {e}")
+
+# Order Flow Analyzer (microstructure signals)
+try:
+    from signals.microstructure.order_flow import OrderFlowAnalyzer, LiquidityState
+    ORDER_FLOW_AVAILABLE = True
+except ImportError as e:
+    ORDER_FLOW_AVAILABLE = False
+    logging.warning(f"Order flow analyzer not available: {e}")
+
+# Cross-Asset Correlations
+try:
+    from data.cross_asset import CrossAssetFeatureEngineer
+    CROSS_ASSET_AVAILABLE = True
+except ImportError as e:
+    CROSS_ASSET_AVAILABLE = False
+    logging.warning(f"Cross-asset features not available: {e}")
+
+# Forex Alternative Data (COT, carry trades, sentiment)
+try:
+    from data.external.forex_alternative import ForexAlternativeData
+    FOREX_ALT_AVAILABLE = True
+except ImportError as e:
+    FOREX_ALT_AVAILABLE = False
+    logging.warning(f"Forex alternative data not available: {e}")
+
+# Market Calibrator (lossless parameter derivation)
+try:
+    from core.lossless.calibrator import MarketCalibrator
+    CALIBRATOR_AVAILABLE = True
+except ImportError as e:
+    CALIBRATOR_AVAILABLE = False
+    logging.warning(f"Market calibrator not available: {e}")
+
+# Regime Detection (HMM + volatility regimes)
+try:
+    from models.regime.volatility_regime import VolatilityRegimeDetector
+    REGIME_DETECTOR_AVAILABLE = True
+except ImportError as e:
+    REGIME_DETECTOR_AVAILABLE = False
+    logging.warning(f"Regime detector not available: {e}")
+
 # Crypto module imports
 try:
     from crypto import CryptoStrategyEngine, CryptoRegimeDetector
@@ -670,6 +755,96 @@ class PaperTradingRunner:
             self.crypto_engine = CryptoStrategyEngine(account_balance=5000.0)
             self.logger.info("[CRYPTO] Crypto strategy engine initialized for The5ers")
 
+        # ====================================================================
+        # ADVANCED FEATURES INITIALIZATION
+        # ====================================================================
+
+        # Signal Filter Pipeline (Kelly, disagreement, spread, time, volatility)
+        self.signal_filter_pipeline = None
+        if SIGNAL_FILTERS_AVAILABLE:
+            self.signal_filter_pipeline = SignalFilterPipeline(
+                enable_disagreement=True,
+                enable_spread=True,
+                enable_time=True,
+                enable_volatility=True,
+                enable_kelly=True
+            )
+            self.logger.info("[FILTERS] Signal filter pipeline initialized (Kelly, spread, time, volatility)")
+
+        # Correlation Manager (portfolio correlation limits)
+        self.correlation_manager = None
+        if CORRELATION_MANAGER_AVAILABLE:
+            self.correlation_manager = CorrelationManager(
+                lookback_periods=60,
+                correlation_limit=0.7,  # Max 70% correlation between positions
+                max_concentration=0.5   # Max 50% in single position
+            )
+            self.logger.info("[CORRELATION] Correlation manager initialized")
+
+        # Order Flow Analyzer (microstructure signals)
+        self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
+        if ORDER_FLOW_AVAILABLE:
+            for symbol in SYMBOLS:
+                self.order_flow_analyzers[symbol] = OrderFlowAnalyzer(
+                    buffer_size=1000,
+                    adverse_threshold=0.6
+                )
+            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(SYMBOLS)} symbols")
+
+        # Cross-Asset Feature Engineer
+        self.cross_asset_engineer = None
+        if CROSS_ASSET_AVAILABLE:
+            # Use base symbols without suffix
+            base_symbols = [s.replace('.x', '') for s in SYMBOLS]
+            self.cross_asset_engineer = CrossAssetFeatureEngineer(
+                symbols=base_symbols,
+                correlation_spike_threshold=0.8
+            )
+            self.logger.info("[CROSS_ASSET] Cross-asset feature engineer initialized")
+
+        # Forex Alternative Data (COT, carry trades)
+        self.forex_alt_data = None
+        if FOREX_ALT_AVAILABLE:
+            self.forex_alt_data = ForexAlternativeData(cache_ttl_seconds=3600)
+            self.logger.info("[ALT_DATA] Forex alternative data (COT, carry) initialized")
+
+        # Market Calibrator (lossless parameter derivation)
+        self.market_calibrators: Dict[str, 'MarketCalibrator'] = {}
+        if CALIBRATOR_AVAILABLE:
+            for symbol in SYMBOLS:
+                self.market_calibrators[symbol] = MarketCalibrator()
+            self.logger.info(f"[CALIBRATOR] Market calibrators initialized for {len(SYMBOLS)} symbols")
+
+        # Regime Detector
+        self.regime_detector = None
+        if REGIME_DETECTOR_AVAILABLE:
+            self.regime_detector = VolatilityRegimeDetector()
+            self.logger.info("[REGIME] Volatility regime detector initialized")
+
+        # Continuous Learning (online model improvement)
+        self.experience_buffer = None
+        self.continuous_learner = None
+        if CONTINUOUS_LEARNING_AVAILABLE:
+            self.experience_buffer = ExperienceBuffer(
+                max_size=10000,
+                storage_path="storage/experiences"
+            )
+            self.continuous_learner = ContinuousLearner(
+                experience_buffer=self.experience_buffer,
+                models_path="storage/models",
+                min_experiences_for_update=100,
+                update_interval_hours=4.0,
+                enabled=True
+            )
+            self.continuous_learner.start()
+            self.logger.info("[LEARNING] Continuous learner started (online model improvement)")
+
+        # Track filtered/blocked signals for analysis
+        self.filtered_signals = 0
+        self.filter_reasons: Dict[str, int] = {}
+
+        # ====================================================================
+
         # Initialize accounts
         self.executors: Dict[str, PaperExecutor] = {}
         self._init_accounts()
@@ -832,7 +1007,10 @@ class PaperTradingRunner:
             self._generate_final_report()
 
     def _fetch_prices(self):
-        """Fetch current prices for all symbols."""
+        """Fetch current prices for all symbols and update advanced analyzers."""
+        # Collect all prices for correlation manager update
+        all_prices = {}
+
         for symbol in SYMBOLS:
             try:
                 # Get historical bars for signal generation
@@ -846,20 +1024,77 @@ class PaperTradingRunner:
 
                     # Get current price
                     last_bar = df.iloc[-1]
+                    bid = last_bar['close'] - (last_bar['close'] * 0.0001)
+                    ask = last_bar['close'] + (last_bar['close'] * 0.0001)
+                    spread = ask - bid
+
                     self.current_prices[symbol] = {
-                        'bid': last_bar['close'] - (last_bar['close'] * 0.0001),
-                        'ask': last_bar['close'] + (last_bar['close'] * 0.0001),
+                        'bid': bid,
+                        'ask': ask,
                         'price': last_bar['close'],
                         'close': last_bar['close'],
                         'high': last_bar['high'],
                         'low': last_bar['low'],
+                        'spread': spread,
+                        'volume': last_bar.get('volume', 0),
                     }
+
+                    # Update correlation manager with prices
+                    base_symbol = symbol.replace('.x', '')
+                    all_prices[base_symbol] = last_bar['close']
+
+                    # Update order flow analyzer with tick data
+                    if ORDER_FLOW_AVAILABLE and symbol in self.order_flow_analyzers:
+                        try:
+                            self.order_flow_analyzers[symbol].process_quote(
+                                bid=bid,
+                                ask=ask,
+                                bid_size=last_bar.get('volume', 100) * 0.5,
+                                ask_size=last_bar.get('volume', 100) * 0.5,
+                                last_price=last_bar['close'],
+                                last_volume=last_bar.get('volume', 100)
+                            )
+                        except Exception:
+                            pass
+
+                    # Update spread filter history
+                    if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
+                        self.signal_filter_pipeline.update_spread(symbol, spread)
+
+                    # Update cross-asset feature engineer
+                    if CROSS_ASSET_AVAILABLE and self.cross_asset_engineer:
+                        try:
+                            import pandas as pd
+                            if 'time' in df.columns:
+                                prices_series = pd.Series(
+                                    df['close'].values,
+                                    index=pd.to_datetime(df['time'])
+                                )
+                            else:
+                                prices_series = pd.Series(df['close'].values)
+                            self.cross_asset_engineer.update_prices(base_symbol, prices_series)
+                        except Exception:
+                            pass
+
+                    # Update market calibrator with OHLC data
+                    if CALIBRATOR_AVAILABLE and symbol in self.market_calibrators:
+                        try:
+                            self.market_calibrators[symbol].update(df)
+                        except Exception:
+                            pass
 
             except Exception as e:
                 self.logger.warning(f"Failed to fetch {symbol}: {e}")
 
+        # Update correlation manager with all prices
+        if CORRELATION_MANAGER_AVAILABLE and self.correlation_manager and all_prices:
+            try:
+                self.correlation_manager.update_prices(all_prices)
+            except Exception:
+                pass
+
     def _update_positions(self):
-        """Update all open positions with current prices."""
+        """Update all open positions with current prices and record outcomes."""
         for name, executor in self.executors.items():
             if executor.open_positions:
                 # Map prices to both suffixed and unsuffixed symbol variants
@@ -884,6 +1119,37 @@ class PaperTradingRunner:
                     self.telegram.send_trade_closed(
                         name, pos.symbol, pos.realized_pnl, pos.status.value
                     )
+
+                    # Record trade outcome for continuous learning
+                    if CONTINUOUS_LEARNING_AVAILABLE and self.experience_buffer:
+                        try:
+                            is_winner = pos.realized_pnl > 0
+                            # Calculate R-multiple (profit in terms of risk)
+                            risk = abs(pos.entry_price - pos.stop_loss) * pos.size if pos.stop_loss else 0
+                            r_multiple = pos.realized_pnl / risk if risk > 0 else 0
+
+                            self.experience_buffer.add_experience({
+                                'symbol': pos.symbol,
+                                'direction': pos.direction.value if hasattr(pos.direction, 'value') else str(pos.direction),
+                                'entry_price': pos.entry_price,
+                                'exit_price': pos.exit_price,
+                                'pnl': pos.realized_pnl,
+                                'is_winner': is_winner,
+                                'r_multiple': r_multiple,
+                                'holding_time': (pos.exit_time - pos.entry_time).total_seconds() if pos.exit_time and pos.entry_time else 0,
+                                'exit_reason': pos.status.value,
+                                'account': name,
+                                'timestamp': datetime.now().isoformat(),
+                            })
+
+                            # Also record for Kelly criterion calculation
+                            if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
+                                self.signal_filter_pipeline.record_trade_result(
+                                    pnl=abs(pos.realized_pnl),
+                                    is_winner=is_winner
+                                )
+                        except Exception as e:
+                            self.logger.debug(f"Failed to record experience: {e}")
 
     def _check_all_compliance(self):
         """
@@ -1122,7 +1388,83 @@ class PaperTradingRunner:
             self.logger.error(f"[THE5ERS_1] Crypto execution error: {e}", exc_info=True)
 
     def _execute_signal(self, sig: TradingSignal):
-        """Execute signal on all eligible accounts."""
+        """Execute signal on all eligible accounts with advanced filtering."""
+        # ====================================================================
+        # GLOBAL FILTERS (apply once before iterating accounts)
+        # ====================================================================
+
+        # Get price and spread data for filters
+        price_data = self.current_prices.get(sig.symbol, {})
+        current_price = sig.current_price if sig.current_price > 0 else price_data.get('close', 0)
+        current_spread = price_data.get('spread', 0)
+
+        if current_price <= 0:
+            return
+
+        # 1. Order Flow Analysis - Check for adverse selection / liquidity issues
+        if ORDER_FLOW_AVAILABLE and sig.symbol in self.order_flow_analyzers:
+            try:
+                flow_signal = self.order_flow_analyzers[sig.symbol].get_summary()
+                if flow_signal.get('status') != 'no_data':
+                    # Skip if high adverse selection (institutional activity against us)
+                    adverse = flow_signal.get('adverse_selection', 0)
+                    if adverse > 0.7:
+                        self.filtered_signals += 1
+                        self.filter_reasons['adverse_selection'] = self.filter_reasons.get('adverse_selection', 0) + 1
+                        self.logger.info(f"[FILTER] {sig.symbol} blocked: adverse selection {adverse:.2f}")
+                        return
+
+                    # Skip if liquidity is stressed
+                    liq_state = flow_signal.get('liquidity_state', 'normal')
+                    if liq_state in ['stressed', 'withdrawing']:
+                        self.filtered_signals += 1
+                        self.filter_reasons['liquidity'] = self.filter_reasons.get('liquidity', 0) + 1
+                        self.logger.info(f"[FILTER] {sig.symbol} blocked: liquidity {liq_state}")
+                        return
+            except Exception:
+                pass
+
+        # 2. Signal Filter Pipeline (Kelly, spread, time, disagreement, volatility)
+        position_scalar = 1.0
+        if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
+            try:
+                # Build market data for filters
+                market_data = MarketData(
+                    symbol=sig.symbol,
+                    current_spread=current_spread,
+                    average_spread=current_spread,  # Will use filter's internal avg
+                    atr=sig.atr if sig.atr > 0 else current_price * 0.01,
+                    current_price=current_price
+                )
+
+                # Apply filter pipeline
+                filtered_sig, filter_results = self.signal_filter_pipeline.apply(
+                    signal=sig,
+                    market_data=market_data,
+                    model_agreement=sig.model_agreement
+                )
+
+                # Check if any filter blocked the signal
+                for filter_name, result in filter_results.items():
+                    if not result.passed:
+                        self.filtered_signals += 1
+                        self.filter_reasons[filter_name] = self.filter_reasons.get(filter_name, 0) + 1
+                        self.logger.info(f"[FILTER] {sig.symbol} blocked by {filter_name}: {result.reason}")
+                        return
+
+                # Apply position scalar from filters (Kelly, disagreement, volatility)
+                for result in filter_results.values():
+                    position_scalar *= result.position_scalar
+
+                # Update signal with filter modifications
+                sig = filtered_sig
+            except Exception as e:
+                self.logger.debug(f"Filter pipeline error: {e}")
+
+        # ====================================================================
+        # PER-ACCOUNT EXECUTION
+        # ====================================================================
+
         for name, executor in self.executors.items():
             try:
                 # Check news blackout
@@ -1153,14 +1495,43 @@ class PaperTradingRunner:
                 if existing:
                     continue
 
-                # Calculate position size with compliance
-                current_price = sig.current_price
-                if current_price <= 0:
-                    price_data = self.current_prices.get(sig.symbol, {})
-                    current_price = price_data.get('close', 0)
+                # 3. Correlation Check - Prevent highly correlated positions
+                if CORRELATION_MANAGER_AVAILABLE and self.correlation_manager:
+                    try:
+                        existing_positions = executor.get_open_positions()
+                        if existing_positions:
+                            # Build correlation position for new trade
+                            new_corr_pos = CorrelationPosition(
+                                symbol=sig.symbol.replace('.x', ''),
+                                direction=1 if sig.action == 'long' else -1,
+                                size=1.0,  # Placeholder
+                                entry_price=current_price,
+                                current_price=current_price,
+                                entry_time=datetime.now()
+                            )
 
-                if current_price <= 0:
-                    continue
+                            # Build existing positions for correlation check
+                            existing_corr = []
+                            for pos in existing_positions:
+                                dir_val = 1 if (hasattr(pos.direction, 'value') and pos.direction.value == 'long') or str(pos.direction).lower() == 'long' else -1
+                                existing_corr.append(CorrelationPosition(
+                                    symbol=pos.symbol.replace('.x', ''),
+                                    direction=dir_val,
+                                    size=pos.size,
+                                    entry_price=pos.entry_price,
+                                    current_price=current_price,
+                                    entry_time=pos.entry_time
+                                ))
+
+                            # Check correlation limit
+                            is_allowed, corr_reason = self.correlation_manager.check_correlation_limit(
+                                new_corr_pos, existing_corr
+                            )
+                            if not is_allowed:
+                                self.logger.info(f"[{name}] Correlation block: {corr_reason}")
+                                continue
+                    except Exception as e:
+                        self.logger.debug(f"Correlation check error: {e}")
 
                 # Calculate stop distance
                 stop_distance = abs(current_price - sig.stop_loss) if sig.stop_loss else current_price * 0.01
@@ -1184,8 +1555,11 @@ class PaperTradingRunner:
                 if size_result.get('size', 0) <= 0:
                     continue
 
+                # Apply filter pipeline position scalar (Kelly, disagreement, volatility)
+                raw_size = size_result['size'] * position_scalar
+
                 # Normalize position size (round to reasonable lot size)
-                position_size = self._normalize_size(sig.symbol, size_result['size'], current_price)
+                position_size = self._normalize_size(sig.symbol, raw_size, current_price)
 
                 if position_size <= 0:
                     continue
@@ -1211,6 +1585,7 @@ class PaperTradingRunner:
                         "confidence": sig.confidence,
                         "strategies": sig.strategies_agreeing,
                         "primary": sig.primary_strategy,
+                        "position_scalar": position_scalar,  # Track filter scaling
                     },
                     comment=sig.entry_reason
                 )
@@ -1218,9 +1593,10 @@ class PaperTradingRunner:
                 if success:
                     self.total_trades += 1
                     dec = get_price_decimals(symbol_with_suffix)
+                    scalar_info = f" (scaled {position_scalar:.2f})" if position_scalar < 1.0 else ""
                     self.logger.info(
                         f"[{name}] TRADE OPENED: {sig.action.upper()} {symbol_with_suffix} "
-                        f"size={position_size:.4f} @ {current_price:.{dec}f} "
+                        f"size={position_size:.4f}{scalar_info} @ {current_price:.{dec}f} "
                         f"SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f}"
                     )
                     # Send Telegram notification
@@ -1320,9 +1696,14 @@ class PaperTradingRunner:
         self.logger.info(
             f"  Signals: {self.total_signals} (actionable) | "
             f"Neutral: {self.neutral_signals} | "
+            f"Filtered: {self.filtered_signals} | "
             f"Trades: {self.total_trades} | "
             f"Runtime: {datetime.now() - self.start_time}"
         )
+        # Log filter reasons if any
+        if self.filter_reasons:
+            filter_str = ", ".join(f"{k}:{v}" for k, v in self.filter_reasons.items())
+            self.logger.info(f"  Filter breakdown: {filter_str}")
         self.logger.info("-" * 60)
 
     def _maybe_save_daily_report(self):
@@ -1413,7 +1794,15 @@ class PaperTradingRunner:
         self.logger.info(f"  Runtime:        {runtime}")
         self.logger.info(f"  Total Signals:  {self.total_signals} (actionable)")
         self.logger.info(f"  Neutral Signals: {self.neutral_signals}")
+        self.logger.info(f"  Filtered:       {self.filtered_signals}")
         self.logger.info(f"  Total Trades:   {self.total_trades}")
+
+        # Log filter breakdown
+        if self.filter_reasons:
+            self.logger.info("\n  FILTER BREAKDOWN:")
+            for reason, count in sorted(self.filter_reasons.items(), key=lambda x: -x[1]):
+                self.logger.info(f"    {reason}: {count}")
+
         self.logger.info("=" * 60)
 
         total_initial = 0
@@ -1487,6 +1876,17 @@ class PaperTradingRunner:
 
         # Send Telegram shutdown notification
         self.telegram.send_shutdown(summary)
+
+        # Stop continuous learner
+        if CONTINUOUS_LEARNING_AVAILABLE and self.continuous_learner:
+            self.logger.info("[LEARNING] Stopping continuous learner...")
+            try:
+                self.continuous_learner.stop()
+                if self.experience_buffer:
+                    exp_count = len(self.experience_buffer) if hasattr(self.experience_buffer, '__len__') else 'N/A'
+                    self.logger.info(f"[LEARNING] Experiences recorded: {exp_count}")
+            except Exception as e:
+                self.logger.warning(f"[LEARNING] Shutdown error: {e}")
 
         # Disconnect MT5 if connected
         if self.mt5_connector:
