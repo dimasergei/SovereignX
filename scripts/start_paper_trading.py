@@ -75,7 +75,7 @@ except ImportError as e:
 
 # Risk Engine (full prop firm compliance)
 try:
-    from core.risk_engine import RiskEngine, FirmType, FirmRules
+    from core.risk_engine import RiskManager, FirmType, FirmRules
     RISK_ENGINE_AVAILABLE = True
 except ImportError as e:
     RISK_ENGINE_AVAILABLE = False
@@ -124,7 +124,7 @@ except ImportError as e:
 
 # Regime Detection (HMM + volatility regimes)
 try:
-    from models.regime.volatility_regime import VolatilityRegimeDetector
+    from models.regime.volatility_regime import VolatilityRegimeFilter
     REGIME_DETECTOR_AVAILABLE = True
 except ImportError as e:
     REGIME_DETECTOR_AVAILABLE = False
@@ -667,30 +667,50 @@ class TelegramNotifier:
 # ============================================================================
 
 def setup_logging():
-    """Configure logging for paper trading."""
+    """Configure logging for paper trading with explicit console output."""
     os.makedirs(LOGS_DIR, exist_ok=True)
 
     log_file = os.path.join(LOGS_DIR, f"paper_trading_{datetime.now().strftime('%Y%m%d')}.log")
 
-    # Create handlers with proper encoding for Windows Unicode support
-    file_handler = logging.FileHandler(log_file, encoding='utf-8')
-
-    # Create stream handler - simplified to avoid buffering issues
-    stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.flush = sys.stdout.flush
-
-    logging.basicConfig(
-        level=logging.INFO,
-        format='%(asctime)s | %(levelname)-8s | %(name)s | %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S',
-        handlers=[file_handler, stream_handler]
+    # Create formatter
+    formatter = logging.Formatter(
+        '%(asctime)s | %(levelname)-8s | %(name)s | %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
     )
+
+    # Create file handler
+    file_handler = logging.FileHandler(log_file, encoding='utf-8')
+    file_handler.setLevel(logging.INFO)
+    file_handler.setFormatter(formatter)
+
+    # Create stream handler with explicit flush for Windows console
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setLevel(logging.INFO)
+    stream_handler.setFormatter(formatter)
+
+    # Get root logger and configure it explicitly (don't rely on basicConfig)
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+
+    # Remove any existing handlers to avoid duplicates
+    root_logger.handlers.clear()
+
+    # Add our handlers
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(stream_handler)
 
     # Reduce noise from external libraries
     logging.getLogger('urllib3').setLevel(logging.WARNING)
     logging.getLogger('requests').setLevel(logging.WARNING)
 
-    return logging.getLogger('PaperTrading')
+    # Create and return the PaperTrading logger
+    logger = logging.getLogger('PaperTrading')
+    logger.setLevel(logging.INFO)
+
+    # Force immediate flush after this setup
+    sys.stdout.flush()
+
+    return logger
 
 
 # ============================================================================
@@ -813,8 +833,8 @@ class PaperTradingRunner:
         # Regime Detector
         self.regime_detector = None
         if REGIME_DETECTOR_AVAILABLE:
-            self.regime_detector = VolatilityRegimeDetector()
-            self.logger.info("[REGIME] Volatility regime detector initialized")
+            self.regime_detector = VolatilityRegimeFilter()
+            self.logger.info("[REGIME] Volatility regime filter initialized")
 
         # Continuous Learning (online model improvement)
         self.experience_buffer = None
