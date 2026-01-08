@@ -254,11 +254,12 @@ class LiveTradingRunner(PaperTradingRunner):
     def _init_telegram(self):
         """Initialize Telegram notifications."""
         try:
-            from core.telegram_notifier import TelegramNotifier
-            self.telegram = TelegramNotifier(
-                token=gft_account_1.TELEGRAM_TOKEN,
-                chat_ids=gft_account_1.TELEGRAM_CHAT_IDS
+            from monitoring.telegram_bot import TelegramNotifier, TelegramConfig
+            config = TelegramConfig(
+                bot_token=the5ers_account.TELEGRAM_TOKEN,
+                authorized_chat_ids=the5ers_account.TELEGRAM_CHAT_IDS
             )
+            self.telegram = TelegramNotifier(config)
             self.telegram.send_message("LIVE TRADING STARTED - Real money mode active")
         except Exception as e:
             self.logger.warning(f"Telegram init failed: {e}")
@@ -273,12 +274,12 @@ class LiveTradingRunner(PaperTradingRunner):
         """Initialize advanced features (same as paper)."""
         # Signal filters
         try:
-            from signals.signal_filters import SignalFilterPipeline, DisagreementSizer
+            from signals.signal_filters import SignalFilterPipeline
             self.signal_filter = SignalFilterPipeline(
-                min_strategies_agreeing=2,
-                enable_spread_filter=False,
-                enable_time_filter=False,
-                enable_volatility_scaling=False,
+                enable_disagreement=True,
+                enable_spread=False,
+                enable_time=False,
+                enable_volatility=False,
                 enable_kelly=False
             )
         except ImportError:
@@ -393,20 +394,21 @@ class LiveTradingRunner(PaperTradingRunner):
 
             try:
                 # Get price data for signal generation
-                bars = first_connector.get_rates(symbol, 'M15', 256)
-                if bars is None or len(bars) < 100:
+                df = first_connector.get_rates(symbol, 'M15', 256)
+                if df is None or len(df) < 100:
                     continue
 
-                # Generate signal
-                signal_result = self.signal_generator.generate(symbol, bars)
-                if not signal_result or signal_result.direction == 'neutral':
+                # Generate signal (correct method name and params)
+                sig = self.signal_generator.generate_signal(df, symbol)
+                if not sig or sig.action == 'neutral':
+                    self.neutral_signals += 1
                     continue
 
                 self.total_signals += 1
 
                 # Check for re-entry opportunities
                 for name, executor in self.executors.items():
-                    re_entry = executor.check_re_entry(symbol, signal_result.direction)
+                    re_entry = executor.check_re_entry(symbol, sig.action)
                     if re_entry:
                         self.logger.info(f"[RE-ENTRY] {name}: {symbol} {re_entry['direction']}")
 
@@ -422,44 +424,50 @@ class LiveTradingRunner(PaperTradingRunner):
                     if any(p.symbol == symbol for p in positions):
                         continue
 
-                    # Calculate position size
-                    price = self.prices[symbol]['ask'] if signal_result.direction == 'long' else self.prices[symbol]['bid']
+                    # Calculate position size using correct method
+                    price = self.prices[symbol]['ask'] if sig.action == 'long' else self.prices[symbol]['bid']
                     state = executor.get_account_state()
 
-                    size_result = self.position_sizer.calculate(
-                        symbol=symbol,
-                        direction=signal_result.direction,
-                        entry_price=price,
-                        stop_loss=signal_result.stop_loss,
+                    # Calculate stop distance percentage
+                    stop_distance_pct = abs(price - sig.stop_loss) / price * 100 if sig.stop_loss else 1.0
+
+                    size_result, rejection = self.position_sizer.calculate_with_compliance(
+                        account_balance=state.balance,
                         account_equity=state.equity,
-                        current_positions=len(positions)
+                        stop_distance_pct=stop_distance_pct,
+                        signal_confidence=sig.confidence,
+                        account_type=executor.account_type,
+                        current_dd_pct=state.current_dd_pct,
+                        symbol=symbol
                     )
 
-                    if not size_result or size_result['size'] <= 0:
+                    if not size_result or size_result.get('size', 0) <= 0:
+                        if rejection:
+                            self.logger.debug(f"[SIZE] {name}: {symbol} rejected - {rejection}")
                         continue
 
                     # Execute trade
                     success, msg, position = executor.open_position(
                         symbol=symbol,
-                        direction=signal_result.direction,
+                        direction=sig.action,
                         size=size_result['size'],
                         entry_price=price,
-                        stop_loss=signal_result.stop_loss,
-                        take_profit=signal_result.take_profit,
-                        signal_info={'confidence': signal_result.confidence},
-                        comment=f"SV5_{signal_result.direction[:1].upper()}"
+                        stop_loss=sig.stop_loss,
+                        take_profit=sig.take_profit,
+                        signal_info={'confidence': sig.confidence},
+                        comment=f"SV5_{sig.action[:1].upper()}"
                     )
 
                     if success:
                         self.total_trades += 1
                         self.logger.info(
-                            f"[TRADE] {name}: {signal_result.direction.upper()} {symbol} "
+                            f"[TRADE] {name}: {sig.action.upper()} {symbol} "
                             f"size={size_result['size']:.4f}"
                         )
                         if self.telegram:
                             self.telegram.send_message(
                                 f"TRADE OPENED ({name})\n"
-                                f"{signal_result.direction.upper()} {symbol}\n"
+                                f"{sig.action.upper()} {symbol}\n"
                                 f"Size: {size_result['size']:.4f}\n"
                                 f"Entry: {price:.5f}"
                             )
