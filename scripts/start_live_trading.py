@@ -90,28 +90,16 @@ class LiveTradingRunner(PaperTradingRunner):
         self.logger.info("  SOVEREIGN V5 - LIVE TRADING MODE")
         self.logger.info("=" * 60)
 
-        # Connect to MT5
+        # Check MT5 availability
         if not MT5_AVAILABLE:
             self.logger.error("MT5 not available - cannot run live trading")
             sys.exit(1)
 
-        # Use GFT account 1 credentials for MT5 connection
-        self.mt5_credentials = MT5Credentials(
-            login=gft_account_1.MT5_LOGIN,
-            password=gft_account_1.MT5_PASSWORD,
-            server=gft_account_1.MT5_SERVER,
-            path=gft_account_1.MT5_PATH
-        )
-
-        self.mt5_connector = MT5Connector(self.mt5_credentials)
-        if not self.mt5_connector.connect():
-            self.logger.error("Failed to connect to MT5")
-            sys.exit(1)
-
-        self.logger.info("[MT5] Connected - LIVE TRADING ENABLED")
-
-        # Initialize live executors (not paper)
+        # Each account has its own MT5 connector (separate MT5 installations)
+        self.mt5_connectors = {}  # account_name -> MT5Connector
         self.executors = {}
+
+        # Initialize live executors with their own MT5 connections
         self._init_live_executors()
 
         # Initialize all the same components as paper trading
@@ -131,16 +119,13 @@ class LiveTradingRunner(PaperTradingRunner):
         self.prices = {}
 
     def _init_live_executors(self):
-        """Initialize live executors for each account."""
-        # For live trading, we typically only run ONE account at a time
-        # to avoid confusion. Let user choose.
-
+        """Initialize live executors for each account with separate MT5 connections."""
         print("\nSelect account for live trading:")
         print("  1. GFT_1 ($10,000)")
         print("  2. GFT_2 ($10,000)")
         print("  3. GFT_3 ($10,000)")
         print("  4. THE5ERS_1 ($5,000)")
-        print("  5. ALL (dangerous - runs all 4)")
+        print("  5. ALL (runs all 4 with separate MT5 instances)")
 
         choice = input("\nEnter choice (1-5): ").strip()
 
@@ -154,7 +139,7 @@ class LiveTradingRunner(PaperTradingRunner):
         elif choice == "4":
             accounts_to_run = [("THE5ERS_1", the5ers_account, "THE5ERS")]
         elif choice == "5":
-            confirm = input("Are you sure you want to run ALL accounts? Type 'YES': ")
+            confirm = input("Run ALL 4 accounts with separate MT5 instances? Type 'YES': ")
             if confirm != "YES":
                 print("Aborted.")
                 sys.exit(0)
@@ -168,7 +153,24 @@ class LiveTradingRunner(PaperTradingRunner):
             print("Invalid choice")
             sys.exit(1)
 
+        # Create separate MT5 connector and executor for each account
         for name, config_module, account_type in accounts_to_run:
+            # Each account connects to its own MT5 installation
+            credentials = MT5Credentials(
+                login=config_module.MT5_LOGIN,
+                password=config_module.MT5_PASSWORD,
+                server=config_module.MT5_SERVER,
+                path=config_module.MT5_PATH
+            )
+
+            connector = MT5Connector(credentials)
+            if not connector.connect():
+                self.logger.error(f"Failed to connect MT5 for {name} (login={config_module.MT5_LOGIN})")
+                sys.exit(1)
+
+            self.mt5_connectors[name] = connector
+            self.logger.info(f"[MT5] Connected {name}: login={config_module.MT5_LOGIN}, server={config_module.MT5_SERVER}")
+
             config_dict = {
                 'INITIAL_BALANCE': getattr(config_module, 'INITIAL_BALANCE', 10000),
                 'MAX_POSITIONS': getattr(config_module, 'MAX_POSITIONS', 3),
@@ -176,7 +178,7 @@ class LiveTradingRunner(PaperTradingRunner):
             }
 
             executor = LiveExecutor(
-                mt5_connector=self.mt5_connector,
+                mt5_connector=connector,  # Each executor gets its own connector
                 account_name=name,
                 account_type=account_type,
                 config=config_dict
@@ -316,8 +318,10 @@ class LiveTradingRunner(PaperTradingRunner):
         if self.telegram:
             self.telegram.send_message("LIVE TRADING STOPPED")
 
-        if self.mt5_connector:
-            self.mt5_connector.disconnect()
+        # Disconnect all MT5 connectors
+        for name, connector in self.mt5_connectors.items():
+            self.logger.info(f"[MT5] Disconnecting {name}...")
+            connector.disconnect()
 
 
 def main():
