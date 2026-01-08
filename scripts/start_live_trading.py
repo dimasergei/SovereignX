@@ -342,7 +342,7 @@ class LiveTradingRunner(PaperTradingRunner):
 
         if self.telegram:
             accounts_info = ", ".join([f"{name}: ${ex.balance:,.0f}" for name, ex in self.executors.items()])
-            self.telegram.send_alert(f"LIVE TRADING ACTIVE\n{accounts_info}")
+            self.telegram.send(f"🟢 <b>LIVE TRADING ACTIVE</b>\n{accounts_info}")
 
         last_position_update = datetime.now()
         POSITION_UPDATE_INTERVAL = 5  # Check positions every 5 seconds
@@ -772,7 +772,7 @@ class LiveTradingRunner(PaperTradingRunner):
         self._generate_final_report()
 
         if self.telegram:
-            self.telegram.send_alert("LIVE TRADING STOPPED")
+            self.telegram.send("🔴 <b>LIVE TRADING STOPPED</b>")
 
         # Disconnect all MT5 connectors
         for name, connector in self.mt5_connectors.items():
