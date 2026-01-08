@@ -32,6 +32,11 @@ from scripts.start_paper_trading import (
     MT5Credentials,
     SYMBOLS,  # GFT symbols with .x suffix
     THE5ERS_SYMBOLS,  # THE5ERS symbols without .x suffix
+    is_market_open,  # Market hours check
+    SIGNAL_COOLDOWN_SECONDS,  # Signal cooldown (60s)
+    STOP_LOSS_ATR_MULT,  # 1.5 ATR for SL
+    TAKE_PROFIT_ATR_MULT,  # 0.5 ATR for TP
+    MIN_SIGNAL_CONFIDENCE,  # 0.35 minimum confidence
 )
 
 # Standard library imports
@@ -121,6 +126,9 @@ class LiveTradingRunner(PaperTradingRunner):
         self.filtered_signals = 0
         self.total_trades = 0
         self.prices = {}
+
+        # Signal cooldown tracking (prevents flip-flopping) - same as paper
+        self.last_signal_time = {}  # symbol -> datetime
 
     def _init_live_executors(self):
         """Initialize live executors for each account with separate MT5 connections."""
@@ -236,21 +244,16 @@ class LiveTradingRunner(PaperTradingRunner):
         """Initialize signal generator (same as paper)."""
         from signals.generator import SignalGenerator
 
+        # CRITICAL: Must match paper trading parameters exactly
         self.signal_generator = SignalGenerator(
-            use_ml=True,
-            use_enhanced_features=True
+            min_confidence=MIN_SIGNAL_CONFIDENCE  # 0.35 - same as paper
         )
 
     def _init_position_sizer(self):
         """Initialize position sizer (same as paper)."""
         from core.position_sizer import PositionSizer
-        self.position_sizer = PositionSizer(
-            base_risk_pct=1.0,
-            max_risk_pct=2.0,
-            min_risk_pct=0.3,
-            max_positions=10,
-            max_total_risk=10.0
-        )
+        # CRITICAL: Use default params to match paper trading exactly
+        self.position_sizer = PositionSizer()
 
     def _init_telegram(self):
         """Initialize Telegram notifications."""
@@ -368,7 +371,17 @@ class LiveTradingRunner(PaperTradingRunner):
         self.stop()
 
     def _run_one_cycle(self):
-        """Run one trading cycle (signal generation + execution)."""
+        """
+        Run one trading cycle (signal generation + execution).
+
+        CRITICAL: This must mirror paper trading logic exactly:
+        - Market hours check
+        - Signal cooldown (60s)
+        - News blackout check
+        - ATR-based SL/TP calculation
+        - Position size normalization
+        - Compliance checking
+        """
         # Fetch prices from first MT5 connector
         if not self.mt5_connectors:
             return
@@ -383,6 +396,8 @@ class LiveTradingRunner(PaperTradingRunner):
                     self.prices[symbol] = {
                         'bid': tick['bid'],
                         'ask': tick['ask'],
+                        'price': (tick['bid'] + tick['ask']) / 2,
+                        'close': (tick['bid'] + tick['ask']) / 2,
                         'time': tick['time']
                     }
             except Exception as e:
@@ -394,87 +409,250 @@ class LiveTradingRunner(PaperTradingRunner):
                 continue
 
             try:
-                # Get price data for signal generation
+                # ============================================================
+                # 1. MARKET HOURS CHECK (same as paper trading)
+                # ============================================================
+                market_open, reason = is_market_open(symbol)
+                if not market_open:
+                    self.logger.debug(f"[MARKET] {symbol}: {reason}")
+                    continue
+
+                # ============================================================
+                # 2. GET DATA FOR SIGNAL GENERATION
+                # ============================================================
                 df = first_connector.get_rates(symbol, 'M15', 256)
                 if df is None or len(df) < 100:
                     continue
 
-                # Generate signal (correct method name and params)
+                # Update signal generator with data (same as paper)
+                self.signal_generator.update_related_data(symbol, df)
+
+                # ============================================================
+                # 3. GENERATE SIGNAL
+                # ============================================================
                 sig = self.signal_generator.generate_signal(df, symbol)
                 if not sig or sig.action == 'neutral':
                     self.neutral_signals += 1
                     continue
 
+                # ============================================================
+                # 4. SIGNAL COOLDOWN CHECK (same as paper - 60s)
+                # ============================================================
+                now = datetime.now()
+                last_signal = self.last_signal_time.get(symbol)
+                if last_signal:
+                    cooldown_remaining = (now - last_signal).total_seconds()
+                    if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:
+                        self.logger.debug(
+                            f"[COOLDOWN] {symbol}: {SIGNAL_COOLDOWN_SECONDS - cooldown_remaining:.0f}s remaining"
+                        )
+                        continue
+
+                # Update cooldown timer
+                self.last_signal_time[symbol] = now
                 self.total_signals += 1
 
-                # Check for re-entry opportunities
+                self.logger.info(
+                    f"[SIGNAL] {symbol}: {sig.action.upper()} "
+                    f"conf={sig.confidence:.2f}"
+                )
+
+                # ============================================================
+                # 5. EXECUTE ON EACH ACCOUNT
+                # ============================================================
                 for name, executor in self.executors.items():
-                    re_entry = executor.check_re_entry(symbol, sig.action)
-                    if re_entry:
-                        self.logger.info(f"[RE-ENTRY] {name}: {symbol} {re_entry['direction']}")
-
-                # Execute on each account
-                for name, executor in self.executors.items():
-                    # Check compliance first
-                    is_compliant, emergency_closed, dd_stats = executor.check_compliance()
-                    if not is_compliant:
-                        continue
-
-                    # Check if already has position in this symbol
-                    positions = executor.get_open_positions()
-                    if any(p.symbol == symbol for p in positions):
-                        continue
-
-                    # Calculate position size using correct method
-                    price = self.prices[symbol]['ask'] if sig.action == 'long' else self.prices[symbol]['bid']
-                    state = executor.get_account_state()
-
-                    # Calculate stop distance percentage
-                    stop_distance_pct = abs(price - sig.stop_loss) / price * 100 if sig.stop_loss else 1.0
-
-                    size_result, rejection = self.position_sizer.calculate_with_compliance(
-                        account_balance=state.balance,
-                        account_equity=state.equity,
-                        stop_distance_pct=stop_distance_pct,
-                        signal_confidence=sig.confidence,
-                        account_type=executor.account_type,
-                        current_dd_pct=state.current_dd_pct,
-                        symbol=symbol
-                    )
-
-                    if not size_result or size_result.get('size', 0) <= 0:
-                        if rejection:
-                            self.logger.debug(f"[SIZE] {name}: {symbol} rejected - {rejection}")
-                        continue
-
-                    # Execute trade
-                    success, msg, position = executor.open_position(
-                        symbol=symbol,
-                        direction=sig.action,
-                        size=size_result['size'],
-                        entry_price=price,
-                        stop_loss=sig.stop_loss,
-                        take_profit=sig.take_profit,
-                        signal_info={'confidence': sig.confidence},
-                        comment=f"SV5_{sig.action[:1].upper()}"
-                    )
-
-                    if success:
-                        self.total_trades += 1
-                        self.logger.info(
-                            f"[TRADE] {name}: {sig.action.upper()} {symbol} "
-                            f"size={size_result['size']:.4f}"
-                        )
-                        if self.telegram:
-                            self.telegram.send_alert(
-                                f"TRADE OPENED ({name})\n"
-                                f"{sig.action.upper()} {symbol}\n"
-                                f"Size: {size_result['size']:.4f}\n"
-                                f"Entry: {price:.5f}"
+                    try:
+                        # ------------------------------------------------
+                        # 5a. NEWS BLACKOUT CHECK (same as paper)
+                        # ------------------------------------------------
+                        if self.news_calendar.is_blackout_period(executor.account_type):
+                            blackout_info = self.news_calendar.get_blackout_info(executor.account_type)
+                            self.logger.warning(
+                                f"[{name}] News blackout: {blackout_info.get('event', 'unknown')}"
                             )
+                            continue
+
+                        # ------------------------------------------------
+                        # 5b. COMPLIANCE CHECK
+                        # ------------------------------------------------
+                        is_compliant, emergency_closed, dd_stats = executor.check_compliance()
+                        if not is_compliant:
+                            continue
+
+                        # Log emergency closures
+                        for pos in emergency_closed:
+                            self.logger.critical(
+                                f"[{name}] 🚨 EMERGENCY CLOSE: {pos.symbol} "
+                                f"P&L=${pos.realized_pnl:+.2f}"
+                            )
+                            if self.telegram:
+                                self.telegram.send_alert(
+                                    f"🚨 EMERGENCY CLOSE ({name})\n"
+                                    f"{pos.symbol}: ${pos.realized_pnl:+,.2f}"
+                                )
+
+                        # ------------------------------------------------
+                        # 5c. POSITION LIMIT CHECK
+                        # ------------------------------------------------
+                        state = executor.get_account_state()
+                        if state.open_positions >= 10:  # AGGRESSIVE: 10 max (same as paper)
+                            continue
+
+                        # ------------------------------------------------
+                        # 5d. DUPLICATE POSITION CHECK
+                        # ------------------------------------------------
+                        existing = [p for p in executor.get_open_positions() if symbol in p.symbol]
+                        if existing:
+                            continue
+
+                        # ------------------------------------------------
+                        # 5e. GET CURRENT PRICE
+                        # ------------------------------------------------
+                        current_price = self.prices[symbol]['ask'] if sig.action == 'long' else self.prices[symbol]['bid']
+
+                        # ------------------------------------------------
+                        # 5f. CALCULATE ATR-BASED SL/TP (same as paper)
+                        # ------------------------------------------------
+                        atr = sig.atr if sig.atr > 0 else current_price * 0.01
+                        if sig.action == "long":
+                            stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
+                            take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
+                        else:
+                            stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
+                            take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
+
+                        # ------------------------------------------------
+                        # 5g. CALCULATE POSITION SIZE
+                        # ------------------------------------------------
+                        stop_distance = abs(current_price - stop_loss)
+                        stop_distance_pct = (stop_distance / current_price) * 100
+
+                        size_result, rejection = self.position_sizer.calculate_with_compliance(
+                            account_balance=state.balance,
+                            account_equity=state.equity,
+                            stop_distance_pct=stop_distance_pct,
+                            signal_confidence=sig.confidence,
+                            account_type=executor.account_type,
+                            current_dd_pct=state.current_dd_pct,
+                            symbol=symbol
+                        )
+
+                        if rejection:
+                            self.logger.warning(f"[{name}] Position rejected: {rejection}")
+                            continue
+
+                        if size_result.get('size', 0) <= 0:
+                            continue
+
+                        # ------------------------------------------------
+                        # 5h. NORMALIZE POSITION SIZE (same as paper)
+                        # ------------------------------------------------
+                        raw_size = size_result['size']
+                        position_size = self._normalize_size(symbol, raw_size, current_price)
+
+                        if position_size <= 0:
+                            continue
+
+                        # ------------------------------------------------
+                        # 5i. EXECUTE TRADE
+                        # ------------------------------------------------
+                        success, msg, position = executor.open_position(
+                            symbol=symbol,
+                            direction=sig.action,
+                            size=position_size,
+                            entry_price=current_price,
+                            stop_loss=stop_loss,
+                            take_profit=take_profit,
+                            signal_info={
+                                'confidence': sig.confidence,
+                                'primary': sig.primary_strategy,
+                            },
+                            comment=f"SV5_{sig.action[:1].upper()}"
+                        )
+
+                        if success:
+                            self.total_trades += 1
+                            self.logger.info(
+                                f"[{name}] TRADE OPENED: {sig.action.upper()} {symbol} "
+                                f"size={position_size:.4f} @ {current_price:.5f} "
+                                f"SL={stop_loss:.5f} TP={take_profit:.5f}"
+                            )
+                            if self.telegram:
+                                self.telegram.send_alert(
+                                    f"TRADE OPENED ({name})\n"
+                                    f"{sig.action.upper()} {symbol}\n"
+                                    f"Size: {position_size:.4f}\n"
+                                    f"Entry: {current_price:.5f}\n"
+                                    f"SL: {stop_loss:.5f}\n"
+                                    f"TP: {take_profit:.5f}"
+                                )
+                        else:
+                            self.logger.warning(f"[{name}] Trade blocked: {msg}")
+
+                    except Exception as e:
+                        self.logger.error(f"[{name}] Execution error: {e}", exc_info=True)
 
             except Exception as e:
                 self.logger.debug(f"Signal generation error for {symbol}: {e}")
+
+    def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
+        """
+        Normalize position size to LOTS based on symbol type.
+        CRITICAL: Must match paper trading exactly.
+
+        Returns size in LOTS (not units). Contract sizes:
+        - Forex: 100,000 units per lot
+        - Gold (XAU): 100 oz per lot
+        - Silver (XAG): 5,000 oz per lot
+        - Oil: 100 barrels per lot
+        - Stocks: 1 share per lot
+        - Indices: 1 contract per lot
+        """
+        symbol_upper = symbol.upper().replace('.X', '')
+
+        # US Stocks (1 share per lot) - check FIRST to avoid false forex matches
+        stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
+                         'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
+        if any(stock in symbol_upper for stock in stock_symbols):
+            lots = raw_size / price
+            return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
+
+        # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
+        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
+            lots = raw_size / (price * 100)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
+
+        # Gold (100 oz per lot)
+        if 'XAU' in symbol_upper:
+            lots = raw_size / (price * 100)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
+
+        # Silver (5000 oz per lot)
+        if 'XAG' in symbol_upper:
+            lots = raw_size / (price * 5000)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
+
+        # Forex pairs (100,000 unit lots)
+        if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
+           'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
+           'CHF' in symbol_upper:
+            lots = raw_size / (price * 100000)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
+
+        # Indices (1 contract per lot typically)
+        if 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
+           'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
+           'DOW' in symbol_upper:
+            lots = raw_size / price
+            return max(0.1, round(lots, 1))  # Min 0.1 lots
+
+        # Crypto (1 unit per lot)
+        if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+            lots = raw_size / price
+            return max(0.001, round(lots, 3))  # Min 0.001 lots
+
+        # Default: assume 1:1 (lot = unit)
+        return max(0.01, round(raw_size / price, 2))
 
     def _generate_final_report(self):
         """Generate final report."""

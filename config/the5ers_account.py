@@ -18,13 +18,52 @@ ACCOUNT_TYPE = "THE5ERS"
 TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Elite Portfolio - Top 6 by Sharpe ratio (projected +63% annual)
-# Plus BTCUSD and ETHUSD for 24/7 crypto coverage
-SYMBOLS = ["XAUUSD", "XAGUSD", "NAS100", "UK100", "SPX500", "EURUSD"]
+# Full Portfolio - All symbols from paper trading (THE5ERS naming conventions)
+# ============================================================================
 
-# Crypto symbols for 24/7 trading (no .x suffix for The5ers live MT5 instance)
-# NOTE: Paper trading uses GFT MT5 which requires .x suffix - handled in start_paper_trading.py
+# METALS
+METALS_SYMBOLS = ["XAUUSD", "XAGUSD"]
+
+# FOREX - Major pairs and volatile crosses
+FOREX_SYMBOLS = [
+    "EURUSD",   # Major
+    "GBPUSD",   # Volatile major
+    "USDJPY",   # Session mover
+    "GBPJPY",   # Biggest mover (GBP + JPY volatility)
+    "AUDUSD",   # Commodity currency
+    "USDCAD",   # Oil correlated
+    "USDCHF",   # Safe haven
+]
+
+# INDICES
+INDICES_SYMBOLS = [
+    "NAS100",   # Tech index (NASDAQ)
+    "SPX500",   # S&P 500
+    "US30",     # Dow Jones
+    "UK100",    # FTSE 100
+]
+
+# COMMODITIES (THE5ERS uses XTIUSD for WTI crude oil)
+COMMODITIES_SYMBOLS = [
+    "XTIUSD",   # WTI Crude oil (THE5ERS naming)
+]
+
+# US STOCKS (CFD) - check availability on THE5ERS MT5
+STOCKS_SYMBOLS = [
+    "AAPL",     # Apple
+    "NVDA",     # NVIDIA
+    "TSLA",     # Tesla
+    "MSFT",     # Microsoft
+    "AMZN",     # Amazon
+    "META",     # Meta
+    "JPM",      # JPMorgan
+]
+
+# CRYPTO - 24/7 trading
 CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
+
+# Combined symbol lists
+SYMBOLS = METALS_SYMBOLS + FOREX_SYMBOLS + INDICES_SYMBOLS + COMMODITIES_SYMBOLS + STOCKS_SYMBOLS
 ALL_SYMBOLS = SYMBOLS + CRYPTO_SYMBOLS
 
 TIMEFRAME = "M15"
@@ -55,7 +94,8 @@ LEVERAGE = {
     "forex": 30,
     "crypto": 30,
     "indices": 20,
-    "commodities": 20
+    "commodities": 20,
+    "stocks": 5,  # Stock CFDs typically have lower leverage
 }
 
 # ============================================================================
@@ -85,8 +125,9 @@ PROHIBITED_STRATEGIES = [
 # ============================================================================
 MAX_DRAWDOWN_PERCENT = 8.0    # Guardian total DD (same as GUARDIAN_TOTAL_DD_PCT)
 DAILY_LOSS_PERCENT = 4.0      # Guardian daily loss (same as GUARDIAN_DAILY_LOSS_PCT)
-MAX_POSITIONS = 3
+MAX_POSITIONS = 5             # Increased for full portfolio (22 symbols)
 MAX_CRYPTO_POSITIONS = 2      # Max 2 crypto positions at once
+MAX_STOCK_POSITIONS = 3       # Max 3 stock positions at once
 MAX_RISK_PER_TRADE = 1.0      # 1% max risk per trade
 MAX_CRYPTO_RISK_PER_TRADE = 0.5  # 0.5% max risk for crypto
 CONSISTENCY_RULE_PERCENT = 30.0  # No single day > 30% of total profits
