@@ -145,6 +145,9 @@ try:
 except ImportError:
     MT5_AVAILABLE = False
 
+# Account config imports
+from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
+
 
 # ============================================================================
 # CONFIGURATION
@@ -167,21 +170,25 @@ ACCOUNTS = [
         "name": "GFT_1",
         "initial_balance": 10000.0,
         "account_type": "GFT",
+        "config": gft_account_1,
     },
     {
         "name": "GFT_2",
         "initial_balance": 10000.0,
         "account_type": "GFT",
+        "config": gft_account_2,
     },
     {
         "name": "GFT_3",
         "initial_balance": 10000.0,
         "account_type": "GFT",
+        "config": gft_account_3,
     },
     {
         "name": "THE5ERS_1",
         "initial_balance": 5000.0,
         "account_type": "THE5ERS",
+        "config": the5ers_account,
     },
 ]
 
@@ -1122,18 +1129,25 @@ class PaperTradingRunner:
         """Initialize paper trading accounts."""
         os.makedirs(STATE_DIR, exist_ok=True)
 
-        for config in ACCOUNTS:
+        for account in ACCOUNTS:
+            config_module = account.get("config")
+            is_enabled = getattr(config_module, "ENABLED", True) if config_module else True
+
+            if not is_enabled:
+                self.logger.info(f"  [DISABLED] {account['name']}")
+                continue
+
             executor = PaperExecutor(
-                initial_balance=config["initial_balance"],
-                account_type=config["account_type"],
-                account_name=config["name"],
-                state_file=os.path.join(STATE_DIR, f"{config['name']}_paper.json"),
+                initial_balance=account["initial_balance"],
+                account_type=account["account_type"],
+                account_name=account["name"],
+                state_file=os.path.join(STATE_DIR, f"{account['name']}_paper.json"),
                 config={"MAX_POSITIONS": 10}  # AGGRESSIVE: 10 positions (Guardian protects DD)
             )
-            self.executors[config["name"]] = executor
+            self.executors[account["name"]] = executor
             self.logger.info(
-                f"  Account {config['name']}: ${config['initial_balance']:,.0f} "
-                f"({config['account_type']})"
+                f"  [ENABLED] {account['name']}: ${account['initial_balance']:,.0f} "
+                f"({account['account_type']})"
             )
 
         self.logger.info(f"  Symbols: {', '.join(SYMBOLS)}")
