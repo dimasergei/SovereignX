@@ -35,6 +35,9 @@ logger = logging.getLogger(__name__)
 # Magic number for identifying our bot's trades
 SOVEREIGN_MAGIC = 123456
 
+# Minimum lot size for MT5 (most brokers require 0.01 minimum)
+MIN_LOT_SIZE = 0.01
+
 
 @dataclass
 class LivePositionState:
@@ -570,6 +573,9 @@ class LiveExecutor:
             if pos.unrealized_pnl >= threshold["profit"]:
                 add_size = state.original_size * threshold["add_pct"]
 
+                # Enforce minimum lot size (MT5 rejects < 0.01)
+                add_size = max(add_size, MIN_LOT_SIZE)
+
                 # GFT COMPLIANCE: Check 2% trade idea cap
                 if self.equity > 0:
                     contract_size = get_contract_size(pos.symbol)
@@ -636,6 +642,9 @@ class LiveExecutor:
 
         contract_size = get_contract_size(pos.symbol)
         add_size = state.original_size * SCALE_IN_ADD_PCT
+
+        # Enforce minimum lot size (MT5 rejects < 0.01)
+        add_size = max(add_size, MIN_LOT_SIZE)
 
         # GFT COMPLIANCE: Check 2% cap
         if self.equity > 0:
