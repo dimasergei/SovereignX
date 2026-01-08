@@ -4,7 +4,7 @@
 MT5_LOGIN = 314329148
 MT5_PASSWORD = "4yWrZf#Chq"
 MT5_SERVER = "GoatFunded-Server"
-MT5_PATH = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+MT5_PATH = r"C:\MT5_GFT2\terminal64.exe"
 ACCOUNT_NAME = "GFT_10K_2"
 ACCOUNT_SIZE = 10000
 INITIAL_BALANCE = 10000
