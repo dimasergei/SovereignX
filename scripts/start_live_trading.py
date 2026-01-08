@@ -68,10 +68,20 @@ class LiveTradingRunner(PaperTradingRunner):
         print("  Press Ctrl+C to stop")
         print("=" * 60 + "\n")
 
-        # Confirmation prompt
-        confirm = input("Type 'LIVE' to confirm you want to trade with real money: ")
+        # Confirmation prompt - Windows needs special handling
+        sys.stdout.flush()
+        try:
+            # Re-apply stdin encoding fix after imports (imports may interfere)
+            if sys.platform == 'win32':
+                sys.stdin.reconfigure(encoding='utf-8')
+            confirm = input("Type 'LIVE' to confirm you want to trade with real money: ").strip()
+        except Exception as e:
+            print(f"Input error: {e}")
+            confirm = ""
+
         if confirm != "LIVE":
-            print("Aborted. Use paper trading for testing.")
+            print(f"Aborted. You typed: '{confirm}' (expected: 'LIVE')")
+            print("Use paper trading for testing.")
             sys.exit(0)
 
         # Call parent init but skip executor setup
