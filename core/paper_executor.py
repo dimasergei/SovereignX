@@ -144,12 +144,16 @@ class PositionStatus(Enum):
 
 
 # Profit-based trailing stop thresholds (in dollars)
-PROFIT_TRAIL_THRESHOLDS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000]
+# SCALED FOR $5K ACCOUNTS: Old thresholds ($100, $200...) were unreachable with small positions
+# With 0.5% risk ($25/trade), need thresholds that can actually be hit
+# Trail to breakeven at ~1R profit, then lock in profits at higher levels
+PROFIT_TRAIL_THRESHOLDS = [25, 50, 75, 100, 150, 200, 300, 500, 750]
 
 # Pyramiding thresholds (add to winners)
+# SCALED FOR $5K ACCOUNTS: Pyramid at 1.5R and 2.5R instead of unreachable 4R/8R
 PYRAMID_THRESHOLDS = [
-    {"profit": 100, "add_pct": 0.50},  # At +$100: add 50% more
-    {"profit": 200, "add_pct": 0.25},  # At +$200: add 25% more
+    {"profit": 40, "add_pct": 0.50},  # At +$40 (~1.5R): add 50% more
+    {"profit": 75, "add_pct": 0.25},  # At +$75 (~3R): add 25% more
 ]
 MAX_PYRAMIDS = 2  # Max pyramid additions per trade
 
