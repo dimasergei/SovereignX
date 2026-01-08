@@ -384,6 +384,94 @@ class MT5Connector:
             for p in positions
         ]
     
+    def get_tick(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """
+        Get current tick data for a symbol.
+
+        Args:
+            symbol: Trading symbol
+
+        Returns:
+            Dictionary with bid, ask, time or None if failed
+        """
+        if not self.ensure_connected():
+            return None
+
+        # Ensure symbol is selected
+        if not mt5.symbol_select(symbol, True):
+            return None
+
+        tick = mt5.symbol_info_tick(symbol)
+        if tick is None:
+            return None
+
+        return {
+            "bid": tick.bid,
+            "ask": tick.ask,
+            "time": datetime.fromtimestamp(tick.time),
+            "volume": tick.volume,
+            "last": tick.last,
+        }
+
+    def get_rates(self, symbol: str, timeframe: str, count: int) -> Optional[list]:
+        """
+        Get historical OHLCV bars.
+
+        Args:
+            symbol: Trading symbol
+            timeframe: Timeframe string (M1, M5, M15, M30, H1, H4, D1)
+            count: Number of bars to retrieve
+
+        Returns:
+            List of bar dictionaries or None if failed
+        """
+        import pandas as pd
+
+        if not self.ensure_connected():
+            return None
+
+        # Map timeframe string to MT5 constant
+        tf_map = {
+            'M1': mt5.TIMEFRAME_M1,
+            'M5': mt5.TIMEFRAME_M5,
+            'M15': mt5.TIMEFRAME_M15,
+            'M30': mt5.TIMEFRAME_M30,
+            'H1': mt5.TIMEFRAME_H1,
+            'H4': mt5.TIMEFRAME_H4,
+            'D1': mt5.TIMEFRAME_D1,
+            'W1': mt5.TIMEFRAME_W1,
+            'MN1': mt5.TIMEFRAME_MN1,
+        }
+
+        mt5_tf = tf_map.get(timeframe.upper())
+        if mt5_tf is None:
+            logger.warning(f"Unknown timeframe: {timeframe}")
+            return None
+
+        # Ensure symbol is selected
+        if not mt5.symbol_select(symbol, True):
+            return None
+
+        rates = mt5.copy_rates_from_pos(symbol, mt5_tf, 0, count)
+        if rates is None or len(rates) == 0:
+            return None
+
+        # Convert to DataFrame for compatibility with signal generator
+        df = pd.DataFrame(rates)
+        df['time'] = pd.to_datetime(df['time'], unit='s')
+        df.set_index('time', inplace=True)
+
+        # Rename columns to standard OHLCV format
+        df = df.rename(columns={
+            'open': 'open',
+            'high': 'high',
+            'low': 'low',
+            'close': 'close',
+            'tick_volume': 'volume'
+        })
+
+        return df
+
     def get_connection_stats(self) -> Dict[str, Any]:
         """Get connection statistics."""
         return {
