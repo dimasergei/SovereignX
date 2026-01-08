@@ -49,11 +49,13 @@ import json
 from datetime import datetime, timedelta
 
 # ============================================================================
-# SESSION FILTER - Only trade during high-volatility hours
+# SESSION FILTER - Only trade during high-volatility hours (EST timezone)
 # ============================================================================
 def is_good_trading_session() -> tuple[bool, str]:
     """
     Check if current time is in a good trading session for scalping.
+
+    IMPORTANT: All times are in EST (US Eastern), regardless of server location.
 
     Good sessions (EST):
     - London Open: 3:00 AM - 5:00 AM (HIGH volatility)
@@ -70,8 +72,14 @@ def is_good_trading_session() -> tuple[bool, str]:
     Returns:
         (is_good, reason): Tuple of boolean and description
     """
-    now = datetime.now()
-    hour = now.hour
+    from datetime import timezone
+
+    # Get current time in EST (UTC-5)
+    # Note: This is standard EST, doesn't auto-adjust for DST
+    utc_now = datetime.now(timezone.utc)
+    est_hour = (utc_now.hour - 5) % 24  # EST = UTC - 5
+
+    hour = est_hour
 
     # Good sessions
     if 3 <= hour < 5:
