@@ -204,9 +204,9 @@ class LiveExecutor:
             self.max_floating_loss_pct = 10.0
             self.guardian_floating_pct = 10.0
             self.max_daily_dd_pct = 5.0
-            self.guardian_daily_dd_pct = 4.0
+            self.guardian_daily_dd_pct = 4.9   # Push to limit (actual: 5%)
             self.max_total_dd_pct = 10.0
-            self.guardian_total_dd_pct = 8.0
+            self.guardian_total_dd_pct = 9.9   # Push to limit (actual: 10%)
             self.daily_profit_cap = float('inf')
             self.min_trade_duration_seconds = 0
 
