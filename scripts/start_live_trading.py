@@ -234,12 +234,10 @@ class LiveTradingRunner(PaperTradingRunner):
     def _init_signal_generator(self):
         """Initialize signal generator (same as paper)."""
         from signals.generator import SignalGenerator
-        from data.enhanced_feature_engineer import EnhancedFeatureEngineer
 
-        self.feature_engineer = EnhancedFeatureEngineer()
         self.signal_generator = SignalGenerator(
-            feature_engineer=self.feature_engineer,
-            use_ml=True
+            use_ml=True,
+            use_enhanced_features=True
         )
 
     def _init_position_sizer(self):
