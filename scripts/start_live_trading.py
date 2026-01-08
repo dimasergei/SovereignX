@@ -37,6 +37,8 @@ from scripts.start_paper_trading import (
     STOP_LOSS_ATR_MULT,  # 1.5 ATR for SL
     TAKE_PROFIT_ATR_MULT,  # 0.5 ATR for TP
     MIN_SIGNAL_CONFIDENCE,  # 0.35 minimum confidence
+    TelegramNotifier,  # Same Telegram class as paper trading
+    get_price_decimals,  # For position display
 )
 
 # Standard library imports
@@ -272,15 +274,19 @@ class LiveTradingRunner(PaperTradingRunner):
         self.position_sizer = PositionSizer()
 
     def _init_telegram(self):
-        """Initialize Telegram notifications."""
+        """Initialize Telegram notifications - same as paper trading."""
         try:
-            from monitoring.telegram_bot import TelegramNotifier, TelegramConfig
-            config = TelegramConfig(
+            # Use same TelegramNotifier as paper trading (with command handling)
+            self.telegram = TelegramNotifier(
                 bot_token=the5ers_account.TELEGRAM_TOKEN,
-                authorized_chat_ids=the5ers_account.TELEGRAM_CHAT_IDS
+                chat_ids=the5ers_account.TELEGRAM_CHAT_IDS
             )
-            self.telegram = TelegramNotifier(config)
-            self.telegram.send_alert("LIVE TRADING STARTED - Real money mode active")
+            self.telegram.runner = self  # Enable command handling
+            self.telegram.send(
+                "🚀 <b>SOVEREIGN V5 - LIVE TRADING STARTED</b>\n\n"
+                "⚠️ <b>REAL MONEY MODE</b>\n\n"
+                "Commands: /status, /positions, /trades, /help"
+            )
         except Exception as e:
             self.logger.warning(f"Telegram init failed: {e}")
             self.telegram = None
@@ -345,6 +351,12 @@ class LiveTradingRunner(PaperTradingRunner):
             while self.running:
                 try:
                     # ================================================================
+                    # CHECK TELEGRAM COMMANDS (same as paper trading)
+                    # ================================================================
+                    if self.telegram:
+                        self.telegram.check_commands()
+
+                    # ================================================================
                     # CRITICAL: Position monitoring (trailing, partials, pyramids, etc)
                     # ================================================================
                     now = datetime.now()
@@ -359,9 +371,11 @@ class LiveTradingRunner(PaperTradingRunner):
                                             f"P&L=${pos.unrealized_pnl:.2f}"
                                         )
                                         if self.telegram:
-                                            self.telegram.send_alert(
-                                                f"POSITION CLOSED ({name})\n"
-                                                f"{pos.symbol}: ${pos.unrealized_pnl:+,.2f}"
+                                            self.telegram.send_trade_closed(
+                                                account=name,
+                                                symbol=pos.symbol,
+                                                pnl=pos.unrealized_pnl,
+                                                reason="TP/SL/Trail"
                                             )
                             except Exception as e:
                                 self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
@@ -502,16 +516,17 @@ class LiveTradingRunner(PaperTradingRunner):
                                 f"P&L=${pos.realized_pnl:+.2f}"
                             )
                             if self.telegram:
-                                self.telegram.send_alert(
-                                    f"🚨 EMERGENCY CLOSE ({name})\n"
-                                    f"{pos.symbol}: ${pos.realized_pnl:+,.2f}"
+                                self.telegram.send_compliance_warning(
+                                    account=name,
+                                    warning=f"EMERGENCY CLOSE: {pos.symbol} - {pos.comment or 'Guardian limit'}",
+                                    dd_pct=dd_stats.get('daily_dd_pct', 0)
                                 )
 
                         # ------------------------------------------------
                         # 5c. POSITION LIMIT CHECK
                         # ------------------------------------------------
                         state = executor.get_account_state()
-                        if state.open_positions >= 6:  # CONSERVATIVE: 6 max for $5K account
+                        if state.open_positions >= 10:  # Same as paper trading
                             continue
 
                         # ------------------------------------------------
@@ -609,13 +624,16 @@ class LiveTradingRunner(PaperTradingRunner):
                                 f"SL={stop_loss:.5f} TP={take_profit:.5f}"
                             )
                             if self.telegram:
-                                self.telegram.send_alert(
-                                    f"TRADE OPENED ({name})\n"
-                                    f"{sig.action.upper()} {symbol}\n"
-                                    f"Size: {position_size:.4f}\n"
-                                    f"Entry: {current_price:.5f}\n"
-                                    f"SL: {stop_loss:.5f}\n"
-                                    f"TP: {take_profit:.5f}"
+                                self.telegram.send_trade_opened(
+                                    account=name,
+                                    symbol=symbol,
+                                    direction=sig.action,
+                                    size=position_size,
+                                    price=current_price,
+                                    sl=stop_loss,
+                                    tp=take_profit,
+                                    risk_amount=size_result.get('risk_amount', 0),
+                                    risk_pct=size_result.get('risk_pct', 0)
                                 )
                         else:
                             self.logger.warning(f"[{name}] Trade blocked: {msg}")
