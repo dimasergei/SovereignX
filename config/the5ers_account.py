@@ -1,6 +1,9 @@
 # The5ers Account Configuration
 # The5ers High Stakes - $5K Account
 
+# Account Enable/Disable Toggle
+ENABLED = True  # Set to False to disable trading on this account
+
 MT5_LOGIN = 25858994
 MT5_PASSWORD = "uylwRMPA~~11"
 MT5_SERVER = "FivePercentOnline-Real"

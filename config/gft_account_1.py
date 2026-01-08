@@ -1,6 +1,9 @@
 # GFT Account 1 Configuration
 # GFT Instant GOAT Model - $10K Account
 
+# Account Enable/Disable Toggle
+ENABLED = False  # Set to True to enable trading on this account
+
 MT5_LOGIN = 314329147
 MT5_PASSWORD = "e#sBIdI0sV"
 MT5_SERVER = "GoatFunded-Server"

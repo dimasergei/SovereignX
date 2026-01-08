@@ -121,36 +121,51 @@ class LiveTradingRunner(PaperTradingRunner):
 
     def _init_live_executors(self):
         """Initialize live executors for each account with separate MT5 connections."""
-        print("\nSelect account for live trading:")
-        print("  1. GFT_1 ($10,000)")
-        print("  2. GFT_2 ($10,000)")
-        print("  3. GFT_3 ($10,000)")
-        print("  4. THE5ERS_1 ($5,000)")
-        print("  5. ALL (runs all 4 with separate MT5 instances)")
+        # Build account list with enabled status
+        all_accounts = [
+            ("GFT_1", gft_account_1, "GFT", 10000),
+            ("GFT_2", gft_account_2, "GFT", 10000),
+            ("GFT_3", gft_account_3, "GFT", 10000),
+            ("THE5ERS_1", the5ers_account, "THE5ERS", 5000),
+        ]
 
-        choice = input("\nEnter choice (1-5): ").strip()
+        # Show account status
+        print("\nAccount Status:")
+        enabled_accounts = []
+        for name, config_module, account_type, balance in all_accounts:
+            is_enabled = getattr(config_module, "ENABLED", True)
+            status = "[ENABLED]" if is_enabled else "[DISABLED]"
+            print(f"  {status} {name}: ${balance:,} ({account_type})")
+            if is_enabled:
+                enabled_accounts.append((name, config_module, account_type))
+
+        if not enabled_accounts:
+            print("\nNo accounts are enabled. Enable accounts in config files.")
+            sys.exit(0)
+
+        print("\nSelect account for live trading:")
+        for i, (name, _, _) in enumerate(enabled_accounts, 1):
+            print(f"  {i}. {name}")
+        if len(enabled_accounts) > 1:
+            print(f"  {len(enabled_accounts) + 1}. ALL enabled accounts")
+
+        choice = input(f"\nEnter choice (1-{len(enabled_accounts) + 1}): ").strip()
 
         accounts_to_run = []
-        if choice == "1":
-            accounts_to_run = [("GFT_1", gft_account_1, "GFT")]
-        elif choice == "2":
-            accounts_to_run = [("GFT_2", gft_account_2, "GFT")]
-        elif choice == "3":
-            accounts_to_run = [("GFT_3", gft_account_3, "GFT")]
-        elif choice == "4":
-            accounts_to_run = [("THE5ERS_1", the5ers_account, "THE5ERS")]
-        elif choice == "5":
-            confirm = input("Run ALL 4 accounts with separate MT5 instances? Type 'YES': ")
-            if confirm != "YES":
-                print("Aborted.")
-                sys.exit(0)
-            accounts_to_run = [
-                ("GFT_1", gft_account_1, "GFT"),
-                ("GFT_2", gft_account_2, "GFT"),
-                ("GFT_3", gft_account_3, "GFT"),
-                ("THE5ERS_1", the5ers_account, "THE5ERS"),
-            ]
-        else:
+        try:
+            choice_num = int(choice)
+            if choice_num == len(enabled_accounts) + 1 and len(enabled_accounts) > 1:
+                confirm = input("Run ALL enabled accounts with separate MT5 instances? Type 'YES': ")
+                if confirm != "YES":
+                    print("Aborted.")
+                    sys.exit(0)
+                accounts_to_run = enabled_accounts
+            elif 1 <= choice_num <= len(enabled_accounts):
+                accounts_to_run = [enabled_accounts[choice_num - 1]]
+            else:
+                print("Invalid choice")
+                sys.exit(1)
+        except ValueError:
             print("Invalid choice")
             sys.exit(1)
 
