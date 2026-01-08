@@ -48,6 +48,53 @@ import time
 import json
 from datetime import datetime, timedelta
 
+# ============================================================================
+# SESSION FILTER - Only trade during high-volatility hours
+# ============================================================================
+def is_good_trading_session() -> tuple[bool, str]:
+    """
+    Check if current time is in a good trading session for scalping.
+
+    Good sessions (EST):
+    - London Open: 3:00 AM - 5:00 AM (HIGH volatility)
+    - London: 5:00 AM - 8:00 AM (Medium-High)
+    - London/NY Overlap: 8:00 AM - 11:00 AM (HIGHEST volatility)
+    - NY Morning: 11:00 AM - 12:00 PM (Medium)
+    - Asian Session: 11:00 PM - 2:00 AM (Medium for JPY)
+
+    Bad sessions to AVOID:
+    - Dead Zone: 12:00 PM - 5:00 PM (choppy, ranging)
+    - Rollover: 5:00 PM - 7:00 PM (spreads widen)
+    - Early Asian: 7:00 PM - 11:00 PM (low volatility)
+
+    Returns:
+        (is_good, reason): Tuple of boolean and description
+    """
+    now = datetime.now()
+    hour = now.hour
+
+    # Good sessions
+    if 3 <= hour < 5:
+        return True, "London Open - HIGH volatility"
+    elif 5 <= hour < 8:
+        return True, "London Session - Medium-High volatility"
+    elif 8 <= hour < 11:
+        return True, "London/NY Overlap - HIGHEST volatility"
+    elif 11 <= hour < 12:
+        return True, "NY Morning - Medium volatility"
+    elif 23 <= hour or hour < 2:
+        return True, "Asian Session - Medium volatility (JPY)"
+
+    # Bad sessions - avoid trading
+    elif 12 <= hour < 17:
+        return False, "Dead Zone (12 PM - 5 PM) - choppy, avoid new trades"
+    elif 17 <= hour < 19:
+        return False, "Rollover period (5 PM - 7 PM) - spreads wide, avoid"
+    elif 19 <= hour < 23:
+        return False, "Early Asian (7 PM - 11 PM) - low volatility, avoid"
+    else:
+        return False, "Unknown session"
+
 # Import live executor
 from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
 
@@ -448,6 +495,14 @@ class LiveTradingRunner(PaperTradingRunner):
                 market_open, reason = is_market_open(symbol)
                 if not market_open:
                     self.logger.debug(f"[MARKET] {symbol}: {reason}")
+                    continue
+
+                # ============================================================
+                # 1.5 SESSION FILTER - Skip dead zones for new trades
+                # ============================================================
+                good_session, session_reason = is_good_trading_session()
+                if not good_session:
+                    self.logger.debug(f"[SESSION] {symbol}: {session_reason}")
                     continue
 
                 # ============================================================
