@@ -68,20 +68,16 @@ class LiveTradingRunner(PaperTradingRunner):
         print("  Press Ctrl+C to stop")
         print("=" * 60 + "\n")
 
-        # Confirmation prompt - Windows needs special handling
-        sys.stdout.flush()
-        try:
-            # Re-apply stdin encoding fix after imports (imports may interfere)
-            if sys.platform == 'win32':
-                sys.stdin.reconfigure(encoding='utf-8')
-            confirm = input("Type 'LIVE' to confirm you want to trade with real money: ").strip()
-        except Exception as e:
-            print(f"Input error: {e}")
-            confirm = ""
-
-        if confirm != "LIVE":
-            print(f"Aborted. You typed: '{confirm}' (expected: 'LIVE')")
-            print("Use paper trading for testing.")
+        # Check for --live command line argument (bypasses broken stdin on Windows)
+        if '--live' in sys.argv:
+            print("Starting live trading (--live flag detected)...")
+        else:
+            # Confirmation prompt - Windows stdin is broken due to TensorFlow imports
+            # Use simple confirmation that doesn't require input()
+            print("To start live trading, re-run with --live flag:")
+            print("  python scripts/start_live_trading.py --live")
+            print("")
+            print("WARNING: This will trade with REAL MONEY on THE5ERS account!")
             sys.exit(0)
 
         # Call parent init but skip executor setup
