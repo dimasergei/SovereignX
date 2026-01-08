@@ -52,12 +52,12 @@ class TradingSignal:
     position_scalar: float = 1.0  # 0 to 1 (from multi-alpha)
 
     # Risk parameters
-    # MATCHED TO PAPER TRADING: Quick profits (0.5 ATR) with wider stops (1.5 ATR)
-    # Paper trading made 119% with this scalping approach - many small wins compound
+    # LIVE TRADING OPTIMIZED: 1:1.5 R:R ratio works with 60%+ win rate
+    # Old 0.5 ATR TP required 75%+ WR - too tight for real execution costs
     stop_loss: Optional[float] = None
     take_profit: Optional[float] = None
     stop_loss_atr_mult: float = 1.5
-    take_profit_atr_mult: float = 0.5
+    take_profit_atr_mult: float = 1.0
 
     # Context
     regime: str = "multi_alpha"
