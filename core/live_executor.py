@@ -19,7 +19,13 @@ from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, asdict, field
 from enum import Enum
 
-from .mt5_connector import MT5Connector, MT5Credentials
+from .mt5_connector import MT5Connector, MT5Credentials, MT5_AVAILABLE
+# Import MT5 for deal history
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    mt5 = None
+
 from .paper_executor import (
     AccountState, PositionStatus, TradeDirection,
     get_price_decimals, get_contract_size,
@@ -343,10 +349,63 @@ class LiveExecutor:
         # Get current positions from MT5
         mt5_positions = self.get_open_positions()
 
-        # Sync our state with MT5 (remove states for closed positions)
+        # Sync our state with MT5 - detect and report closed positions
         current_tickets = {p.ticket for p in mt5_positions}
         stale_tickets = [t for t in self.position_states.keys() if t not in current_tickets]
+
         for ticket in stale_tickets:
+            state = self.position_states[ticket]
+
+            # Try to get actual close info from MT5 deal history
+            close_price = 0.0
+            close_pnl = 0.0
+            close_reason = "TP/SL"
+
+            try:
+                # Get deals for this position from MT5
+                from datetime import timedelta
+                deals = mt5.history_deals_get(
+                    position=ticket
+                ) if MT5_AVAILABLE and mt5 else None
+
+                if deals and len(deals) > 0:
+                    # Find the close deal (type 1 = sell for long, type 0 = buy for short)
+                    for deal in deals:
+                        if deal.entry == 1:  # Close deal
+                            close_price = deal.price
+                            close_pnl = deal.profit
+                            # Determine reason
+                            if abs(close_price - state.original_take_profit) < abs(close_price - state.original_stop_loss):
+                                close_reason = "TP HIT ✅"
+                            else:
+                                close_reason = "SL HIT ❌"
+                            break
+            except Exception as e:
+                logger.debug(f"Could not get deal history for {ticket}: {e}")
+                # Estimate based on state
+                close_pnl = state.highest_profit if state.highest_profit > 0 else 0
+
+            # Create a closed position record
+            closed_pos = LivePosition(
+                ticket=ticket,
+                symbol=state.symbol,
+                direction=state.direction,
+                size=state.original_size,
+                entry_price=state.entry_price,
+                current_price=close_price or state.entry_price,
+                stop_loss=state.original_stop_loss,
+                take_profit=state.original_take_profit,
+                unrealized_pnl=close_pnl,
+                entry_time=state.entry_time,
+                comment=close_reason
+            )
+            closed.append(closed_pos)
+
+            logger.info(
+                f"[{self.account_name}] POSITION CLOSED: {state.symbol} {state.direction.upper()} "
+                f"P&L=${close_pnl:.2f} ({close_reason})"
+            )
+
             del self.position_states[ticket]
 
         # Update equity
