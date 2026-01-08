@@ -1,0 +1,470 @@
+2026-01-08 00:42:46 | INFO     | PaperTrading | ============================================================
+2026-01-08 00:42:46 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-08 00:42:46 | INFO     | PaperTrading | ============================================================
+2026-01-08 00:42:46 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-08 00:42:46 | INFO     | core.mt5_connector | MT5Connector initialized for login 314329147
+2026-01-08 00:42:46 | INFO     | core.mt5_connector | Connecting to MT5: GoatFunded-Server
+2026-01-08 00:42:46 | INFO     | core.mt5_connector | Connected to MT5: Account #314329147, Balance: $9926.39, Server: GoatFunded-Server
+2026-01-08 00:42:46 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-08 00:42:46 | INFO     | data.enhanced_feature_engineer | EnhancedFeatureEngineer initialized: wavelet=db4, levels=5
+2026-01-08 00:42:46 | INFO     | signals.generator | Enhanced feature engineering enabled (wavelet decomposition)
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter | Loading ML models from C:\Users\Administrator\sovereign-v5\models...
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter | Device: cpu
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE from C:\Users\Administrator\sovereign-v5\models\hirevae.pt
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE normalization
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter |   Loaded TransformerMamba from C:\Users\Administrator\sovereign-v5\models\mamba.pt
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter |   Loaded DecisionTransformer from C:\Users\Administrator\sovereign-v5\models\dt.pt
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner from C:\Users\Administrator\sovereign-v5\models\meta.pt
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner normalization
+2026-01-08 00:42:46 | INFO     | signals.ml_signal_adapter | ML models loaded: 4/4 available
+2026-01-08 00:42:46 | INFO     | signals.generator | ML adapter initialized (mode=filter)
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CRYPTO] Crypto strategy engine initialized for The5ers
+2026-01-08 00:42:46 | INFO     | PaperTrading | [FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CORRELATION] Correlation manager initialized (aggressive: 85% limit)
+2026-01-08 00:42:46 | INFO     | PaperTrading | [ORDER_FLOW] Order flow analyzers initialized for 21 symbols
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CROSS_ASSET] Cross-asset feature engineer initialized
+2026-01-08 00:42:46 | INFO     | PaperTrading | [ALT_DATA] Forex alternative data (COT, carry) initialized
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CALIBRATOR] Market calibrators initialized for 21 symbols
+2026-01-08 00:42:46 | INFO     | PaperTrading | [REGIME] Volatility regime filter initialized
+2026-01-08 00:42:46 | INFO     | core.experience_buffer | No existing experience buffer found
+2026-01-08 00:42:46 | INFO     | core.experience_buffer | ExperienceBuffer initialized with 0 experiences
+2026-01-08 00:42:46 | INFO     | core.continuous_learner | Continuous learner started
+2026-01-08 00:42:46 | INFO     | PaperTrading | [LEARNING] Continuous learner started (online model improvement)
+2026-01-08 00:42:46 | INFO     | core.paper_executor | [GFT_1] Paper executor initialized: $10000.00, type=GFT
+2026-01-08 00:42:46 | INFO     | PaperTrading |   Account GFT_1: $10,000 (GFT)
+2026-01-08 00:42:46 | INFO     | core.paper_executor | [GFT_2] Paper executor initialized: $10000.00, type=GFT
+2026-01-08 00:42:46 | INFO     | PaperTrading |   Account GFT_2: $10,000 (GFT)
+2026-01-08 00:42:46 | INFO     | core.paper_executor | [GFT_3] Paper executor initialized: $10000.00, type=GFT
+2026-01-08 00:42:46 | INFO     | PaperTrading |   Account GFT_3: $10,000 (GFT)
+2026-01-08 00:42:46 | INFO     | core.paper_executor | [THE5ERS_1] Paper executor initialized: $5000.00, type=THE5ERS
+2026-01-08 00:42:46 | INFO     | PaperTrading |   Account THE5ERS_1: $5,000 (THE5ERS)
+2026-01-08 00:42:46 | INFO     | PaperTrading |   Symbols: XAUUSD.x, XAGUSD.x, EURUSD.x, GBPUSD.x, USDJPY.x, GBPJPY.x, AUDUSD.x, USDCAD.x, USDCHF.x, NAS100.x, SPX500.x, US30.x, UK100.x, WTI.x, AAPL.x, NVDA.x, TSLA.x, MSFT.x, AMZN.x, META.x, JPM.x
+2026-01-08 00:42:46 | INFO     | PaperTrading | ============================================================
+2026-01-08 00:42:46 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CONFIG] Scan interval: 15s
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-08 00:42:46 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-08 00:42:46 | WARNING  | PaperTrading | [MARKET] Closed: NAS100.x, SPX500.x, US30.x, UK100.x, AAPL.x, NVDA.x, TSLA.x, MSFT.x, AMZN.x, META.x, JPM.x
+2026-01-08 00:42:46 | INFO     | PaperTrading | [MARKET] Open: XAUUSD.x, XAGUSD.x, EURUSD.x, GBPUSD.x, USDJPY.x, GBPJPY.x, AUDUSD.x, USDCAD.x, USDCHF.x, WTI.x
+2026-01-08 00:42:46 | INFO     | core.news_calendar | News calendar refreshed: 2 high-impact events
+2026-01-08 00:42:47 | INFO     | core.paper_executor | [GFT_1] 📅 DAILY RESET (5 PM EST): 2026-01-08 -> 2026-01-07, previous P&L $0.00, new starting equity $10000.00
+2026-01-08 00:42:47 | INFO     | core.paper_executor | [GFT_2] 📅 DAILY RESET (5 PM EST): 2026-01-08 -> 2026-01-07, previous P&L $0.00, new starting equity $10000.00
+2026-01-08 00:42:47 | INFO     | core.paper_executor | [GFT_3] 📅 DAILY RESET (5 PM EST): 2026-01-08 -> 2026-01-07, previous P&L $0.00, new starting equity $10000.00
+2026-01-08 00:42:47 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:42:47 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:42:47 | INFO     | core.paper_executor | [GFT_1] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.722 SL=156.666 TP=156.741 risk=0.56%
+2026-01-08 00:42:47 | INFO     | PaperTrading | [GFT_1] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.722 SL=156.666 TP=156.741
+2026-01-08 00:42:48 | INFO     | core.paper_executor | [GFT_2] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.722 SL=156.666 TP=156.741 risk=0.56%
+2026-01-08 00:42:48 | INFO     | PaperTrading | [GFT_2] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.722 SL=156.666 TP=156.741
+2026-01-08 00:42:48 | INFO     | core.paper_executor | [GFT_3] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.722 SL=156.666 TP=156.741 risk=0.56%
+2026-01-08 00:42:48 | INFO     | PaperTrading | [GFT_3] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.722 SL=156.666 TP=156.741
+2026-01-08 00:42:48 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.722 SL=156.666 TP=156.741 risk=1.12%
+2026-01-08 00:42:48 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.722 SL=156.666 TP=156.741
+2026-01-08 00:43:05 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 18s held, need 102s more for GFT 2-min rule
+2026-01-08 00:43:05 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 17s held, need 103s more for GFT 2-min rule
+2026-01-08 00:43:05 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 17s held, need 103s more for GFT 2-min rule
+2026-01-08 00:43:05 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_target @ 156.741 P&L=$18.68 (held 17s)
+2026-01-08 00:43:05 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_target P&L=$+18.68
+2026-01-08 00:43:06 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:43:22 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 35s held, need 85s more for GFT 2-min rule
+2026-01-08 00:43:22 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 34s held, need 86s more for GFT 2-min rule
+2026-01-08 00:43:22 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 34s held, need 86s more for GFT 2-min rule
+2026-01-08 00:43:22 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:43:38 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 51s held, need 69s more for GFT 2-min rule
+2026-01-08 00:43:38 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 51s held, need 69s more for GFT 2-min rule
+2026-01-08 00:43:38 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 50s held, need 70s more for GFT 2-min rule
+2026-01-08 00:43:38 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:43:38 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:43:38 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:43:38 | INFO     | core.paper_executor | [GFT_1] PAPER OPEN: SHORT WTI.x size=5.3600 @ 56.34 SL=56.49 TP=56.29 risk=0.81%
+2026-01-08 00:43:38 | INFO     | PaperTrading | [GFT_1] TRADE OPENED: SHORT WTI.x size=5.3600 @ 56.34 SL=56.49 TP=56.29
+2026-01-08 00:43:39 | INFO     | core.paper_executor | [GFT_2] PAPER OPEN: SHORT WTI.x size=5.3600 @ 56.34 SL=56.49 TP=56.29 risk=0.81%
+2026-01-08 00:43:39 | INFO     | PaperTrading | [GFT_2] TRADE OPENED: SHORT WTI.x size=5.3600 @ 56.34 SL=56.49 TP=56.29
+2026-01-08 00:43:39 | INFO     | core.paper_executor | [GFT_3] PAPER OPEN: SHORT WTI.x size=5.3600 @ 56.34 SL=56.49 TP=56.29 risk=0.81%
+2026-01-08 00:43:39 | INFO     | PaperTrading | [GFT_3] TRADE OPENED: SHORT WTI.x size=5.3600 @ 56.34 SL=56.49 TP=56.29
+2026-01-08 00:43:39 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.7000 @ 56.34 SL=56.49 TP=56.29 risk=0.81%
+2026-01-08 00:43:39 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.7000 @ 56.34 SL=56.49 TP=56.29
+2026-01-08 00:43:56 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 69s held, need 51s more for GFT 2-min rule
+2026-01-08 00:43:56 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 68s held, need 52s more for GFT 2-min rule
+2026-01-08 00:43:56 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 68s held, need 52s more for GFT 2-min rule
+2026-01-08 00:43:56 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:43:56 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:43:56 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.711 SL=156.655 TP=156.730 risk=1.12%
+2026-01-08 00:43:56 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.711 SL=156.655 TP=156.730
+2026-01-08 00:44:13 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 86s held, need 34s more for GFT 2-min rule
+2026-01-08 00:44:13 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 85s held, need 35s more for GFT 2-min rule
+2026-01-08 00:44:13 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 85s held, need 35s more for GFT 2-min rule
+2026-01-08 00:44:13 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_target @ 156.730 P&L=$18.68 (held 17s)
+2026-01-08 00:44:13 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_target P&L=$+18.68
+2026-01-08 00:44:13 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:44:30 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 102s held, need 18s more for GFT 2-min rule
+2026-01-08 00:44:30 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 102s held, need 18s more for GFT 2-min rule
+2026-01-08 00:44:30 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 102s held, need 18s more for GFT 2-min rule
+2026-01-08 00:44:30 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:44:30 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-08 00:44:45 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 118s held, need 2s more for GFT 2-min rule
+2026-01-08 00:44:45 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 118s held, need 2s more for GFT 2-min rule
+2026-01-08 00:44:45 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 117s held, need 3s more for GFT 2-min rule
+2026-01-08 00:44:45 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:45:02 | INFO     | Telegram | Telegram command received: /positions from chat_id 7898079111
+2026-01-08 00:45:17 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:45:17 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:45:17 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.726 SL=156.673 TP=156.744 risk=1.05%
+2026-01-08 00:45:17 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.726 SL=156.673 TP=156.744
+2026-01-08 00:45:50 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:45:50 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:45:50 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:46:07 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:46:23 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:46:40 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:46:56 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:46:56 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:46:56 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:47:12 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:47:29 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:47:45 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:47:45 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:47:45 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:47:45 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:02 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:02 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:02 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:48:02 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:48:02 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:48:02 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-08 00:48:02 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:48:02 | INFO     | PaperTrading |   GFT_1        | Equity: $  9,988.31 | P&L: $  -11.69 | DD:  0.12% | Pos: 2
+2026-01-08 00:48:02 | INFO     | PaperTrading |   GFT_2        | Equity: $  9,988.31 | P&L: $  -11.69 | DD:  0.12% | Pos: 2
+2026-01-08 00:48:02 | INFO     | PaperTrading |   GFT_3        | Equity: $  9,988.31 | P&L: $  -11.69 | DD:  0.12% | Pos: 2
+2026-01-08 00:48:02 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,023.16 | P&L: $  +23.16 | DD:  0.00% | Pos: 2
+2026-01-08 00:48:02 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:48:02 | INFO     | PaperTrading |   TOTAL        | Equity: $ 34,988.08 | P&L: $  -11.92
+2026-01-08 00:48:02 | INFO     | PaperTrading |   Signals: 8 (actionable) | Neutral: 219 | Filtered: 0 | Trades: 10 | Runtime: 0:05:15.259579
+2026-01-08 00:48:02 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:48:02 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-08 00:48:17 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:23 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:39 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:55 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:48:55 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:48:55 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:48:56 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:49:12 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:49:12 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:49:12 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:49:12 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:49:28 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:49:29 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:49:45 | INFO     | core.paper_executor | [GFT_1] PAPER CLOSE: USDJPY.x closed_target @ 156.741 P&L=$18.68 (held 418s)
+2026-01-08 00:49:45 | INFO     | PaperTrading | [GFT_1] Position closed: USDJPY.x closed_target P&L=$+18.68
+2026-01-08 00:49:45 | INFO     | core.paper_executor | [GFT_2] PAPER CLOSE: USDJPY.x closed_target @ 156.741 P&L=$18.68 (held 418s)
+2026-01-08 00:49:45 | INFO     | PaperTrading | [GFT_2] Position closed: USDJPY.x closed_target P&L=$+18.68
+2026-01-08 00:49:45 | INFO     | core.paper_executor | [GFT_3] PAPER CLOSE: USDJPY.x closed_target @ 156.741 P&L=$18.68 (held 418s)
+2026-01-08 00:49:45 | INFO     | PaperTrading | [GFT_3] Position closed: USDJPY.x closed_target P&L=$+18.68
+2026-01-08 00:49:46 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:49:46 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:50:02 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:50:02 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:50:02 | INFO     | core.paper_executor | [GFT_1] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.738 SL=156.682 TP=156.757 risk=0.56%
+2026-01-08 00:50:02 | INFO     | PaperTrading | [GFT_1] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.738 SL=156.682 TP=156.757
+2026-01-08 00:50:03 | INFO     | core.paper_executor | [GFT_2] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.738 SL=156.682 TP=156.757 risk=0.56%
+2026-01-08 00:50:03 | INFO     | PaperTrading | [GFT_2] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.738 SL=156.682 TP=156.757
+2026-01-08 00:50:03 | INFO     | core.paper_executor | [GFT_3] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.738 SL=156.682 TP=156.757 risk=0.56%
+2026-01-08 00:50:03 | INFO     | PaperTrading | [GFT_3] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.738 SL=156.682 TP=156.757
+2026-01-08 00:50:03 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: Concentration risk too high (60.23%)
+2026-01-08 00:50:03 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:50:20 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_target @ 156.744 P&L=$17.57 (held 302s)
+2026-01-08 00:50:20 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_target P&L=$+17.57
+2026-01-08 00:50:20 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:50:20 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:50:20 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8200 @ 56.33 SL=56.48 TP=56.28 risk=0.81%
+2026-01-08 00:50:20 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8200 @ 56.33 SL=56.48 TP=56.28
+2026-01-08 00:50:37 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:50:53 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:50:53 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:51:10 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:51:26 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:51:26 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:51:26 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.726 SL=156.669 TP=156.745 risk=1.12%
+2026-01-08 00:51:26 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.726 SL=156.669 TP=156.745
+2026-01-08 00:51:27 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:51:27 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:51:27 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8200 @ 56.33 SL=56.48 TP=56.28 risk=0.81%
+2026-01-08 00:51:27 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8200 @ 56.33 SL=56.48 TP=56.28
+2026-01-08 00:51:43 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_target @ 156.745 P&L=$18.89 (held 17s)
+2026-01-08 00:51:43 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_target P&L=$+18.89
+2026-01-08 00:51:44 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:51:44 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-08 00:51:44 | INFO     | Telegram | Telegram command received: /positions from chat_id 7898079111
+2026-01-08 00:52:00 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:52:16 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:52:16 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:52:33 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:52:33 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:52:33 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.726 SL=156.669 TP=156.745 risk=1.12%
+2026-01-08 00:52:33 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.726 SL=156.669 TP=156.745
+2026-01-08 00:52:33 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:52:33 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:52:33 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8100 @ 56.32 SL=56.47 TP=56.27 risk=0.81%
+2026-01-08 00:52:33 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8100 @ 56.32 SL=56.47 TP=56.27
+2026-01-08 00:52:50 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_target @ 156.745 P&L=$18.89 (held 17s)
+2026-01-08 00:52:50 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_target P&L=$+18.89
+2026-01-08 00:52:50 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:52:50 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:06 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:07 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:53:07 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-08 00:53:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:53:07 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,001.71 | P&L: $   +1.71 | DD:  0.16% | Pos: 2
+2026-01-08 00:53:07 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,001.71 | P&L: $   +1.71 | DD:  0.16% | Pos: 2
+2026-01-08 00:53:07 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,001.71 | P&L: $   +1.71 | DD:  0.16% | Pos: 2
+2026-01-08 00:53:07 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,097.47 | P&L: $  +97.47 | DD:  0.00% | Pos: 4
+2026-01-08 00:53:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:53:07 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,102.60 | P&L: $ +102.60
+2026-01-08 00:53:07 | INFO     | PaperTrading |   Signals: 16 (actionable) | Neutral: 405 | Filtered: 0 | Trades: 18 | Runtime: 0:10:20.190099
+2026-01-08 00:53:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:53:23 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:23 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:39 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:39 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:53:39 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.730 SL=156.673 TP=156.749 risk=1.11%
+2026-01-08 00:53:39 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.730 SL=156.673 TP=156.749
+2026-01-08 00:53:40 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:53:40 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:53:40 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8200 @ 56.32 SL=56.47 TP=56.27 risk=0.81%
+2026-01-08 00:53:40 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8200 @ 56.32 SL=56.47 TP=56.27
+2026-01-08 00:53:57 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_target @ 156.749 P&L=$18.89 (held 17s)
+2026-01-08 00:53:57 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_target P&L=$+18.89
+2026-01-08 00:53:57 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:54:13 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:54:30 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:54:30 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:54:46 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:54:46 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 00:54:46 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.737 SL=156.680 TP=156.756 risk=1.11%
+2026-01-08 00:54:46 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.737 SL=156.680 TP=156.756
+2026-01-08 00:54:47 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:54:47 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:54:47 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8200 @ 56.31 SL=56.46 TP=56.26 risk=0.81%
+2026-01-08 00:54:47 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8200 @ 56.31 SL=56.46 TP=56.26
+2026-01-08 00:55:03 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:55:20 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:55:20 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:55:36 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:55:53 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:55:53 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:55:53 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8100 @ 56.31 SL=56.46 TP=56.26 risk=0.81%
+2026-01-08 00:55:53 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8100 @ 56.31 SL=56.46 TP=56.26
+2026-01-08 00:56:09 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:56:26 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:56:42 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:56:59 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:56:59 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:56:59 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8100 @ 56.31 SL=56.46 TP=56.26 risk=0.81%
+2026-01-08 00:56:59 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8100 @ 56.31 SL=56.46 TP=56.26
+2026-01-08 00:56:59 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-08 00:57:00 | INFO     | Telegram | Telegram command received: /positions from chat_id 7898079111
+2026-01-08 00:57:15 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:57:32 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:57:48 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:58:04 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:58:04 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:58:04 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT WTI size=2.8100 @ 56.31 SL=56.46 TP=56.26 risk=0.81%
+2026-01-08 00:58:04 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT WTI size=2.8100 @ 56.31 SL=56.46 TP=56.26
+2026-01-08 00:58:21 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:58:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:58:21 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-08 00:58:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:58:21 | INFO     | PaperTrading |   GFT_1        | Equity: $ 10,024.43 | P&L: $  +24.43 | DD:  0.00% | Pos: 2
+2026-01-08 00:58:21 | INFO     | PaperTrading |   GFT_2        | Equity: $ 10,024.43 | P&L: $  +24.43 | DD:  0.00% | Pos: 2
+2026-01-08 00:58:21 | INFO     | PaperTrading |   GFT_3        | Equity: $ 10,024.43 | P&L: $  +24.43 | DD:  0.00% | Pos: 2
+2026-01-08 00:58:21 | INFO     | PaperTrading |   THE5ERS_1    | Equity: $  5,135.96 | P&L: $ +135.96 | DD:  0.00% | Pos: 10
+2026-01-08 00:58:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:58:21 | INFO     | PaperTrading |   TOTAL        | Equity: $ 35,209.24 | P&L: $ +209.24
+2026-01-08 00:58:21 | INFO     | PaperTrading |   Signals: 23 (actionable) | Neutral: 609 | Filtered: 0 | Trades: 25 | Runtime: 0:15:34.511587
+2026-01-08 00:58:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-08 00:58:37 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:58:54 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:59:10 | INFO     | core.risk.correlation_manager | Derived correlation limit: nan
+2026-01-08 00:59:10 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:59:10 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 00:59:26 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:59:43 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 00:59:59 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:00:15 | INFO     | core.paper_executor | [GFT_1] PAPER CLOSE: USDJPY.x closed_stop @ 156.682 P&L=$-55.61 (held 613s)
+2026-01-08 01:00:15 | INFO     | PaperTrading | [GFT_1] Position closed: USDJPY.x closed_stop P&L=$-55.61
+2026-01-08 01:00:16 | INFO     | core.paper_executor | [GFT_2] PAPER CLOSE: USDJPY.x closed_stop @ 156.682 P&L=$-55.61 (held 613s)
+2026-01-08 01:00:16 | INFO     | PaperTrading | [GFT_2] Position closed: USDJPY.x closed_stop P&L=$-55.61
+2026-01-08 01:00:16 | INFO     | core.paper_executor | [GFT_3] PAPER CLOSE: USDJPY.x closed_stop @ 156.682 P&L=$-55.61 (held 613s)
+2026-01-08 01:00:16 | INFO     | PaperTrading | [GFT_3] Position closed: USDJPY.x closed_stop P&L=$-55.61
+2026-01-08 01:00:16 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_stop @ 156.680 P&L=$-56.68 (held 330s)
+2026-01-08 01:00:16 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_stop P&L=$-56.68
+2026-01-08 01:00:17 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:00:17 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 01:00:17 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: High correlation (1.00) with WTI in same direction
+2026-01-08 01:00:33 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:00:33 | INFO     | PaperTrading | [SIGNAL] USDJPY.x: LONG conf=0.65 reason=trend_pullback_long
+2026-01-08 01:00:33 | INFO     | core.paper_executor | [GFT_1] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.702 SL=156.643 TP=156.722 risk=0.59%
+2026-01-08 01:00:33 | INFO     | PaperTrading | [GFT_1] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.702 SL=156.643 TP=156.722
+2026-01-08 01:00:34 | INFO     | core.paper_executor | [GFT_2] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.702 SL=156.643 TP=156.722 risk=0.59%
+2026-01-08 01:00:34 | INFO     | PaperTrading | [GFT_2] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.702 SL=156.643 TP=156.722
+2026-01-08 01:00:34 | INFO     | core.paper_executor | [GFT_3] PAPER OPEN: LONG USDJPY.x size=0.0100 @ 156.702 SL=156.643 TP=156.722 risk=0.59%
+2026-01-08 01:00:34 | INFO     | PaperTrading | [GFT_3] TRADE OPENED: LONG USDJPY.x size=0.0100 @ 156.702 SL=156.643 TP=156.722
+2026-01-08 01:00:34 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: LONG USDJPY size=0.0100 @ 156.702 SL=156.643 TP=156.722 risk=1.16%
+2026-01-08 01:00:34 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: LONG USDJPY size=0.0100 @ 156.702 SL=156.643 TP=156.722
+2026-01-08 01:00:35 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:00:51 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 18s held, need 102s more for GFT 2-min rule
+2026-01-08 01:00:51 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 18s held, need 102s more for GFT 2-min rule
+2026-01-08 01:00:51 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 17s held, need 103s more for GFT 2-min rule
+2026-01-08 01:00:51 | INFO     | core.paper_executor | [PARTIAL TP] USDJPY closed 50% (0.0050 lots) @ 156.731 P&L=$14.66, SL->BE, remaining 0.0050 lots
+2026-01-08 01:00:51 | INFO     | core.paper_executor | [THE5ERS_1] PARTIAL CLOSE: USDJPY 50% @ 156.731 P&L=$14.66 (held 17s)
+2026-01-08 01:00:51 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: USDJPY closed_stop @ 156.702 P&L=$14.66 (held 17s)
+2026-01-08 01:00:51 | INFO     | PaperTrading | [THE5ERS_1] Position closed: USDJPY closed_stop P&L=$+14.66
+2026-01-08 01:00:52 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:08 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 35s held, need 85s more for GFT 2-min rule
+2026-01-08 01:01:08 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 34s held, need 86s more for GFT 2-min rule
+2026-01-08 01:01:08 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 34s held, need 86s more for GFT 2-min rule
+2026-01-08 01:01:08 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:08 | INFO     | PaperTrading | [SIGNAL] GBPJPY.x: SHORT conf=0.59 reason=mean_reversion_overbought
+2026-01-08 01:01:08 | INFO     | PaperTrading | [GFT_1] Correlation block: Concentration risk too high (73.27%)
+2026-01-08 01:01:08 | INFO     | PaperTrading | [GFT_2] Correlation block: Concentration risk too high (73.27%)
+2026-01-08 01:01:08 | INFO     | PaperTrading | [GFT_3] Correlation block: Concentration risk too high (73.27%)
+2026-01-08 01:01:08 | INFO     | core.paper_executor | [THE5ERS_1] PAPER OPEN: SHORT GBPJPY size=0.0100 @ 210.973 SL=211.088 TP=210.935 risk=2.24%
+2026-01-08 01:01:08 | INFO     | PaperTrading | [THE5ERS_1] TRADE OPENED: SHORT GBPJPY size=0.0100 @ 210.973 SL=211.088 TP=210.935
+2026-01-08 01:01:08 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:08 | INFO     | PaperTrading | [SIGNAL] AUDUSD.x: SHORT conf=0.55 reason=mean_reversion_overbought
+2026-01-08 01:01:08 | INFO     | PaperTrading | [GFT_1] Correlation block: Concentration risk too high (73.27%)
+2026-01-08 01:01:08 | INFO     | PaperTrading | [GFT_2] Correlation block: Concentration risk too high (73.27%)
+2026-01-08 01:01:08 | INFO     | PaperTrading | [GFT_3] Correlation block: Concentration risk too high (73.27%)
+2026-01-08 01:01:08 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:25 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 52s held, need 68s more for GFT 2-min rule
+2026-01-08 01:01:25 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 51s held, need 69s more for GFT 2-min rule
+2026-01-08 01:01:25 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 51s held, need 69s more for GFT 2-min rule
+2026-01-08 01:01:25 | WARNING  | core.paper_executor | [SCALE-IN BLOCKED] GBPJPY - would exceed 2% trade idea cap (current 2.24% + add 1.13% = 3.37%)
+2026-01-08 01:01:25 | INFO     | core.paper_executor | [THE5ERS_1] PAPER CLOSE: GBPJPY closed_target @ 210.935 P&L=$38.25 (held 17s)
+2026-01-08 01:01:25 | INFO     | PaperTrading | [THE5ERS_1] Position closed: GBPJPY closed_target P&L=$+38.25
+2026-01-08 01:01:25 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:25 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:25 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:25 | INFO     | PaperTrading | [SIGNAL] WTI.x: SHORT conf=0.65 reason=trend_rally_short
+2026-01-08 01:01:25 | INFO     | PaperTrading | [THE5ERS_1] Correlation block: High correlation (1.00) with WTI in same direction
+2026-01-08 01:01:42 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 68s held, need 52s more for GFT 2-min rule
+2026-01-08 01:01:42 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 68s held, need 52s more for GFT 2-min rule
+2026-01-08 01:01:42 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 68s held, need 52s more for GFT 2-min rule
+2026-01-08 01:01:42 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:42 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:58 | INFO     | core.paper_executor | [GFT_1] TP HIT but holding USDJPY.x - only 85s held, need 35s more for GFT 2-min rule
+2026-01-08 01:01:58 | INFO     | core.paper_executor | [GFT_2] TP HIT but holding USDJPY.x - only 85s held, need 35s more for GFT 2-min rule
+2026-01-08 01:01:58 | INFO     | core.paper_executor | [GFT_3] TP HIT but holding USDJPY.x - only 84s held, need 36s more for GFT 2-min rule
+2026-01-08 01:01:58 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:58 | INFO     | data.enhanced_feature_engineer | Generated 69 features, 206 rows
+2026-01-08 01:01:59 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-08 01:02:08 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+
+2026-01-08 01:02:14 | INFO     | PaperTrading | ============================================================
+2026-01-08 01:02:14 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-08 01:02:14 | INFO     | PaperTrading | ============================================================
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Start Time:     2026-01-08 00:42:46
+2026-01-08 01:02:14 | INFO     | PaperTrading |   End Time:       2026-01-08 01:02:14
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Runtime:        0:19:27.542742
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Signals:  29 (actionable)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Neutral Signals: 745
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Filtered:       0
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Trades:   30
+2026-01-08 01:02:14 | INFO     | PaperTrading | ============================================================
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  [GFT_1] (GFT)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Balance:  $  9,963.07
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Equity:   $ 10,011.82
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Realized P&L:     $    -36.93
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Unrealized P&L:   $    +48.75
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total P&L:        $    +11.82 (+0.12%)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Max Drawdown:           0.54%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Trades:              4
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Win Rate:               50.0%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Profit Factor:          0.34
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Open Positions:            2
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  Recent Trades (last 5):
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY.x LONG $+18.68 (closed_target)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY.x LONG $-55.61 (closed_stop)
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  [GFT_2] (GFT)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Balance:  $  9,963.07
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Equity:   $ 10,011.82
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Realized P&L:     $    -36.93
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Unrealized P&L:   $    +48.75
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total P&L:        $    +11.82 (+0.12%)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Max Drawdown:           0.54%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Trades:              4
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Win Rate:               50.0%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Profit Factor:          0.34
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Open Positions:            2
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  Recent Trades (last 5):
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY.x LONG $+18.68 (closed_target)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY.x LONG $-55.61 (closed_stop)
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  [GFT_3] (GFT)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Initial Balance:  $ 10,000.00
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Balance:  $  9,963.07
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Equity:   $ 10,011.82
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Realized P&L:     $    -36.93
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Unrealized P&L:   $    +48.75
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total P&L:        $    +11.82 (+0.12%)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Max Drawdown:           0.54%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Trades:              4
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Win Rate:               50.0%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Profit Factor:          0.34
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Open Positions:            2
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  Recent Trades (last 5):
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY.x LONG $+18.68 (closed_target)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY.x LONG $-55.61 (closed_stop)
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  [THE5ERS_1] (THE5ERS)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Initial Balance:  $  5,000.00
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Balance:  $  5,122.50
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Current Equity:   $  5,158.54
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Realized P&L:     $   +122.50
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Unrealized P&L:   $    +36.03
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total P&L:        $   +158.54 (+3.17%)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Max Drawdown:           0.27%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Trades:             18
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Win Rate:               90.0%
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Profit Factor:          3.16
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Open Positions:            9
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+  Recent Trades (last 5):
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY LONG $+18.89 (closed_target)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY LONG $+18.89 (closed_target)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY LONG $-56.68 (closed_stop)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     USDJPY LONG $+14.66 (closed_stop)
+2026-01-08 01:02:14 | INFO     | PaperTrading |     GBPJPY SHORT $+38.25 (closed_target)
+2026-01-08 01:02:14 | INFO     | PaperTrading | 
+============================================================
+2026-01-08 01:02:14 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-08 01:02:14 | INFO     | PaperTrading | ============================================================
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Initial:    $ 35,000.00
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total Equity:     $ 35,193.99
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Total P&L:        $   +193.99 (+0.55%)
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Realized P&L:     $    +11.72
+2026-01-08 01:02:14 | INFO     | PaperTrading |   Unrealized P&L:   $   +182.27
+2026-01-08 01:02:14 | INFO     | PaperTrading | ============================================================
+2026-01-08 01:02:14 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260108.json
+2026-01-08 01:02:14 | INFO     | PaperTrading | [LEARNING] Stopping continuous learner...
+2026-01-08 01:02:19 | INFO     | core.continuous_learner | Continuous learner stopped
+2026-01-08 01:02:19 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-08 01:02:19 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-08 01:02:19 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-08 01:02:19 | INFO     | PaperTrading | 
+[END] Paper trading session complete
