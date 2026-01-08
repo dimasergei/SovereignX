@@ -51,11 +51,11 @@ class TradingSignal:
     confidence: float = 0.0  # 0 to 1
     position_scalar: float = 1.0  # 0 to 1 (from multi-alpha)
 
-    # Risk parameters - EXACT PAPER TRADING (119% overnight)
+    # Risk parameters - BALANCED 1:1 R:R (need only 55% win rate)
     stop_loss: Optional[float] = None
     take_profit: Optional[float] = None
-    stop_loss_atr_mult: float = 1.5
-    take_profit_atr_mult: float = 0.5
+    stop_loss_atr_mult: float = 1.0
+    take_profit_atr_mult: float = 1.0
 
     # Context
     regime: str = "multi_alpha"
