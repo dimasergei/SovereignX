@@ -98,8 +98,8 @@ def get_contract_size(symbol: str) -> float:
         return 5000.0  # 5000 oz per lot
 
     # Oil/Energy
-    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL']):
-        return 100.0  # 100 barrels per lot (CFD standard)
+    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
+        return 100.0  # 100 barrels per lot (CFD standard) - includes XTIUSD/XBRUSD (THE5ERS)
 
     # US Stocks (CFD = 1 share per lot)
     stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',

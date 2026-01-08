@@ -241,8 +241,27 @@ CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x"]  # For paper trading (GFT MT5)
 # Combined symbol list for GFT trading
 SYMBOLS = METALS_SYMBOLS + FOREX_SYMBOLS + INDICES_SYMBOLS + COMMODITIES_SYMBOLS + STOCKS_SYMBOLS
 
-# Combined symbols for The5ers (without .x suffix)
-THE5ERS_SYMBOLS = [s.replace(".x", "") for s in SYMBOLS] + CRYPTO_SYMBOLS
+# ============================================================================
+# THE5ERS SYMBOL MAPPING
+# ============================================================================
+# GFT MT5 uses .x suffix, THE5ERS MT5 uses different naming conventions
+# Special mappings for symbols that differ beyond just removing .x suffix
+THE5ERS_SYMBOL_MAP = {
+    # Oil symbols have completely different names on THE5ERS
+    "WTI.x": "XTIUSD",      # WTI Crude Oil → XTIUSD
+    "BRENT.x": "XBRUSD",    # Brent Crude Oil → XBRUSD
+    # Add any other special mappings here as needed
+}
+
+def get_the5ers_symbol(gft_symbol: str) -> str:
+    """Convert GFT symbol to THE5ERS symbol format."""
+    if gft_symbol in THE5ERS_SYMBOL_MAP:
+        return THE5ERS_SYMBOL_MAP[gft_symbol]
+    # Default: just remove .x suffix
+    return gft_symbol.replace(".x", "")
+
+# Combined symbols for The5ers (with proper mapping)
+THE5ERS_SYMBOLS = [get_the5ers_symbol(s) for s in SYMBOLS] + CRYPTO_SYMBOLS
 
 # =============================================================================
 # MARKET HOURS (all times in EST/EDT)
@@ -326,8 +345,8 @@ def get_market_type(symbol: str) -> str:
     if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'DOW']):
         return "indices"
 
-    # Oil
-    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'OIL']):
+    # Oil (includes XTIUSD/XBRUSD for THE5ERS)
+    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'OIL', 'XTI', 'XBR']):
         return "oil"
 
     # Metals
@@ -834,8 +853,8 @@ class TelegramNotifier:
             dollar_risk = abs(stop_distance) * oz  # stop in $/oz
             return f"{oz:.0f} oz ({lots:.3f} lots)", dollar_risk
 
-        # Oil/WTI (100 barrels per lot)
-        elif 'WTI' in symbol or 'OIL' in symbol or 'BRENT' in symbol:
+        # Oil/WTI (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
+        elif 'WTI' in symbol or 'OIL' in symbol or 'BRENT' in symbol or 'XTI' in symbol or 'XBR' in symbol:
             lots = size  # Already in lots
             barrels = lots * 100
             dollar_risk = abs(stop_distance) * barrels  # stop in $/barrel
@@ -1884,8 +1903,8 @@ class PaperTradingRunner:
             lots = raw_size / price
             return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
 
-        # Oil/Energy (100 barrels per lot)
-        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL']):
+        # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
+        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
             lots = raw_size / (price * 100)
             return max(0.01, round(lots, 2))  # Min 0.01 lots
 
