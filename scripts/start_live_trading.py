@@ -389,7 +389,7 @@ class LiveTradingRunner(PaperTradingRunner):
                     self._run_one_cycle()
 
                     # Sleep between cycles
-                    time.sleep(15)  # Same as paper trading
+                    time.sleep(1)  # 1 second for scalping
 
                 except Exception as e:
                     self.logger.error(f"Live trading cycle error: {e}", exc_info=True)
