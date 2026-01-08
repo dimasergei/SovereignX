@@ -4,7 +4,7 @@
 MT5_LOGIN = 25858994
 MT5_PASSWORD = "uylwRMPA~~11"
 MT5_SERVER = "FivePercentOnline-Real"
-MT5_PATH = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+MT5_PATH = r"C:\MT5_HS5K\terminal64.exe"
 ACCOUNT_NAME = "The5ers_5K"
 ACCOUNT_SIZE = 5000
 INITIAL_BALANCE = 5000
