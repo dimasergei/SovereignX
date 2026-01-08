@@ -511,15 +511,24 @@ class LiveTradingRunner(PaperTradingRunner):
                         # 5c. POSITION LIMIT CHECK
                         # ------------------------------------------------
                         state = executor.get_account_state()
-                        if state.open_positions >= 10:  # AGGRESSIVE: 10 max (same as paper)
+                        if state.open_positions >= 6:  # CONSERVATIVE: 6 max for $5K account
                             continue
 
                         # ------------------------------------------------
-                        # 5d. DUPLICATE POSITION CHECK
+                        # 5d. DUPLICATE POSITION CHECK (strict)
                         # ------------------------------------------------
+                        # Check MT5 positions
                         existing = [p for p in executor.get_open_positions() if symbol in p.symbol]
                         if existing:
                             continue
+
+                        # Also check recently opened (race condition prevention)
+                        recent_key = f"{name}_{symbol}"
+                        now = datetime.now()
+                        if hasattr(self, '_recent_opens') and recent_key in self._recent_opens:
+                            if (now - self._recent_opens[recent_key]).total_seconds() < 300:  # 5 min cooldown per symbol
+                                self.logger.debug(f"[{name}] {symbol} - cooldown active, skipping")
+                                continue
 
                         # ------------------------------------------------
                         # 5e. GET CURRENT PRICE
@@ -588,6 +597,12 @@ class LiveTradingRunner(PaperTradingRunner):
 
                         if success:
                             self.total_trades += 1
+
+                            # Track recently opened to prevent duplicates
+                            if not hasattr(self, '_recent_opens'):
+                                self._recent_opens = {}
+                            self._recent_opens[f"{name}_{symbol}"] = datetime.now()
+
                             self.logger.info(
                                 f"[{name}] TRADE OPENED: {sig.action.upper()} {symbol} "
                                 f"size={position_size:.4f} @ {current_price:.5f} "
@@ -614,7 +629,7 @@ class LiveTradingRunner(PaperTradingRunner):
     def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
         """
         Normalize position size to LOTS based on symbol type.
-        CRITICAL: Must match paper trading exactly.
+        INCLUDES HARD CAPS to prevent oversized positions on $5K accounts.
 
         Returns size in LOTS (not units). Contract sizes:
         - Forex: 100,000 units per lot
@@ -631,44 +646,52 @@ class LiveTradingRunner(PaperTradingRunner):
                          'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
         if any(stock in symbol_upper for stock in stock_symbols):
             lots = raw_size / price
-            return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
+            lots = max(1.0, round(lots, 0))
+            return min(lots, 10.0)  # MAX 10 shares
 
         # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
         if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
             lots = raw_size / (price * 100)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            lots = max(0.01, round(lots, 2))
+            return min(lots, 0.10)  # MAX 0.10 lots (10 barrels) - was getting 1.26!
 
         # Gold (100 oz per lot)
         if 'XAU' in symbol_upper:
             lots = raw_size / (price * 100)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            lots = max(0.01, round(lots, 2))
+            return min(lots, 0.05)  # MAX 0.05 lots (5 oz)
 
         # Silver (5000 oz per lot)
         if 'XAG' in symbol_upper:
             lots = raw_size / (price * 5000)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            lots = max(0.01, round(lots, 2))
+            return min(lots, 0.02)  # MAX 0.02 lots (100 oz)
 
         # Forex pairs (100,000 unit lots)
         if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
            'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
            'CHF' in symbol_upper:
             lots = raw_size / (price * 100000)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            lots = max(0.01, round(lots, 2))
+            return min(lots, 0.05)  # MAX 0.05 lots (5000 units) - was getting 0.39!
 
         # Indices (1 contract per lot typically)
         if 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
            'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
            'DOW' in symbol_upper:
             lots = raw_size / price
-            return max(0.1, round(lots, 1))  # Min 0.1 lots
+            lots = max(0.1, round(lots, 1))
+            return min(lots, 1.0)  # MAX 1.0 lots
 
         # Crypto (1 unit per lot)
         if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
             lots = raw_size / price
-            return max(0.001, round(lots, 3))  # Min 0.001 lots
+            lots = max(0.001, round(lots, 3))
+            return min(lots, 0.01)  # MAX 0.01 lots
 
         # Default: assume 1:1 (lot = unit)
-        return max(0.01, round(raw_size / price, 2))
+        lots = max(0.01, round(raw_size / price, 2))
+        return min(lots, 0.05)  # MAX 0.05 lots
 
     def _generate_final_report(self):
         """Generate final report."""

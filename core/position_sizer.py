@@ -67,12 +67,12 @@ class PositionSizer:
 
     def __init__(
         self,
-        base_risk_pct: float = 1.0,   # GFT COMPLIANT: 1% base (leaves room for 1 pyramid OR 1 scale-in to reach 2%)
-        max_risk_pct: float = 2.0,    # Hard cap at 2% per trade idea (GFT rule)
-        min_risk_pct: float = 0.3,    # Min 0.3%
-        max_positions: int = 10,      # Up to 10 positions
-        max_total_risk: float = 10.0, # Allow total exposure, Guardian protects DD
-        max_trade_idea_risk_pct: float = 2.0  # GFT: Max 2% per symbol+direction
+        base_risk_pct: float = 0.5,   # CONSERVATIVE: 0.5% base for small accounts
+        max_risk_pct: float = 1.0,    # REDUCED: 1% max per trade (was 2%)
+        min_risk_pct: float = 0.2,    # Min 0.2%
+        max_positions: int = 6,       # REDUCED: 6 max (was 10) - less concentration
+        max_total_risk: float = 5.0,  # REDUCED: 5% max total (was 10%)
+        max_trade_idea_risk_pct: float = 1.0  # REDUCED: 1% max per symbol (was 2%)
     ):
         """
         Initialize position sizer.
@@ -365,11 +365,11 @@ class PositionSizer:
             guardian_total_dd = 5.0      # Guardian for 6% total DD
             guardian_daily_dd = 2.5      # Guardian for 3% daily DD
         else:
-            # The5ers limits
-            max_risk_pct = 2.5           # More flexible
-            guardian_floating_pct = 4.0  # No per-trade floating limit
-            guardian_total_dd = 8.0      # Guardian for 10% static DD
-            guardian_daily_dd = 4.0      # Guardian for 5% daily loss
+            # The5ers limits - CONSERVATIVE for $5K accounts
+            max_risk_pct = 1.0           # REDUCED from 2.5% - prevent huge positions
+            guardian_floating_pct = 2.0  # 2% max floating loss per trade
+            guardian_total_dd = 6.0      # Stop earlier at 6% (was 8%)
+            guardian_daily_dd = 3.0      # Stop earlier at 3% daily (was 4%)
 
         # Check total DD guardian
         if current_dd_pct >= guardian_total_dd:
