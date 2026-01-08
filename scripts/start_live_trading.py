@@ -377,6 +377,27 @@ class LiveTradingRunner(PaperTradingRunner):
         except ImportError:
             self.correlation_manager = None
 
+        # Experience Buffer for recording live trades (Option 1: record only, no auto-update)
+        self.experience_buffer = None
+        try:
+            from core.experience_buffer import ExperienceBuffer
+            self.experience_buffer = ExperienceBuffer(
+                max_size=10000,
+                save_path="storage/live_experiences"  # Separate from paper experiences
+            )
+            self.logger.info("[LEARNING] Experience buffer initialized (recording live trades for future model improvement)")
+        except ImportError as e:
+            self.logger.warning(f"Experience buffer not available: {e}")
+
+        # Crypto Strategy Engine (specialized crypto logic)
+        self.crypto_engine = None
+        try:
+            from crypto import CryptoStrategyEngine
+            self.crypto_engine = CryptoStrategyEngine(account_balance=5000.0)
+            self.logger.info("[CRYPTO] Crypto strategy engine initialized")
+        except ImportError as e:
+            self.logger.debug(f"Crypto engine not available: {e}")
+
     def run(self):
         """
         Main live trading loop.
@@ -434,8 +455,32 @@ class LiveTradingRunner(PaperTradingRunner):
                                             account=name,
                                             symbol=pos.symbol,
                                             pnl=pos.unrealized_pnl,
-                                            reason="TP/SL/Trail"
+                                            reason=getattr(pos, 'comment', 'TP/SL/Trail')
                                         )
+
+                                    # Record trade for continuous learning (Option 1: record only)
+                                    if self.experience_buffer:
+                                        try:
+                                            is_winner = pos.unrealized_pnl > 0
+                                            risk = abs(pos.entry_price - pos.stop_loss) * pos.size if pos.stop_loss else 0
+                                            r_multiple = pos.unrealized_pnl / risk if risk > 0 else 0
+
+                                            self.experience_buffer.add_experience({
+                                                'symbol': pos.symbol,
+                                                'direction': pos.direction,
+                                                'entry_price': pos.entry_price,
+                                                'exit_price': pos.current_price,
+                                                'pnl': pos.unrealized_pnl,
+                                                'is_winner': is_winner,
+                                                'r_multiple': r_multiple,
+                                                'holding_time': (datetime.now() - pos.entry_time).total_seconds() if pos.entry_time else 0,
+                                                'exit_reason': getattr(pos, 'comment', 'unknown'),
+                                                'account': name,
+                                                'timestamp': datetime.now().isoformat(),
+                                                'mode': 'live',  # Mark as live trade
+                                            })
+                                        except Exception as exp_err:
+                                            self.logger.debug(f"Failed to record experience: {exp_err}")
                         except Exception as e:
                             self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
 
