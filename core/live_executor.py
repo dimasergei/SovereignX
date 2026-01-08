@@ -1201,6 +1201,13 @@ class LiveExecutor:
                 with open(self.state_file, 'r') as f:
                     state = json.load(f)
 
+                # CRITICAL: Load TRUE initial balance for THE5ERS absolute DD calculation
+                # This ensures drawdown is calculated from original starting balance, not current
+                saved_initial = state.get("initial_balance")
+                if saved_initial and saved_initial > 0:
+                    self.initial_balance = saved_initial
+                    logger.info(f"[{self.account_name}] Loaded initial balance: ${saved_initial:.2f}")
+
                 self.equity_hwm = max(state.get("equity_hwm", self.equity), self.equity)
                 self.max_dd_pct = state.get("max_dd_pct", 0.0)
                 self.daily_starting_equity = state.get("daily_starting_equity", self.equity)
