@@ -125,7 +125,7 @@ PROHIBITED_STRATEGIES = [
 # ============================================================================
 MAX_DRAWDOWN_PERCENT = 8.0    # Guardian total DD (same as GUARDIAN_TOTAL_DD_PCT)
 DAILY_LOSS_PERCENT = 4.0      # Guardian daily loss (same as GUARDIAN_DAILY_LOSS_PCT)
-MAX_POSITIONS = 5             # Increased for full portfolio (22 symbols)
+MAX_POSITIONS = 10            # Match paper trading (22 symbols, need room for diversification)
 MAX_CRYPTO_POSITIONS = 2      # Max 2 crypto positions at once
 MAX_STOCK_POSITIONS = 3       # Max 3 stock positions at once
 MAX_RISK_PER_TRADE = 1.0      # 1% max risk per trade

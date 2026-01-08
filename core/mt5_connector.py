@@ -526,6 +526,44 @@ class MT5Connector:
     # ORDER EXECUTION METHODS
     # ========================================================================
 
+    def _get_filling_mode(self, symbol_info) -> int:
+        """
+        Determine the correct filling mode for a symbol.
+
+        Different brokers support different filling modes:
+        - FOK (Fill Or Kill): Must fill entire order or cancel
+        - IOC (Immediate Or Cancel): Fill what you can, cancel rest
+        - RETURN: Like IOC but returns unfilled part as pending order
+
+        Args:
+            symbol_info: MT5 symbol info object
+
+        Returns:
+            Appropriate MT5 filling mode constant
+        """
+        # symbol_info.filling_mode is a bitmask of supported modes:
+        # SYMBOL_FILLING_FOK (1) - FOK supported
+        # SYMBOL_FILLING_IOC (2) - IOC supported
+        # Note: Some symbols only support FOK, some only IOC, some both
+
+        filling_mode = symbol_info.filling_mode
+
+        # Try FOK first (most brokers prefer this)
+        if filling_mode & 1:  # SYMBOL_FILLING_FOK
+            return mt5.ORDER_FILLING_FOK
+
+        # Then try IOC
+        if filling_mode & 2:  # SYMBOL_FILLING_IOC
+            return mt5.ORDER_FILLING_IOC
+
+        # Return mode (for exchanges)
+        if filling_mode & 4:  # SYMBOL_FILLING_RETURN
+            return mt5.ORDER_FILLING_RETURN
+
+        # Default to FOK if nothing specified
+        logger.warning(f"Unknown filling mode {filling_mode} for {symbol_info.name}, defaulting to FOK")
+        return mt5.ORDER_FILLING_FOK
+
     def send_order(
         self,
         symbol: str,
@@ -583,6 +621,10 @@ class MT5Connector:
             else:
                 price = symbol_info.bid
 
+        # Determine the correct filling mode for this symbol
+        # Different brokers/symbols support different filling modes
+        filling_mode = self._get_filling_mode(symbol_info)
+
         # Build order request
         request = {
             "action": mt5.TRADE_ACTION_DEAL,
@@ -594,7 +636,7 @@ class MT5Connector:
             "magic": magic,
             "comment": comment,
             "type_time": mt5.ORDER_TIME_GTC,
-            "type_filling": mt5.ORDER_FILLING_IOC,
+            "type_filling": filling_mode,
         }
 
         # Add SL/TP if specified
@@ -678,6 +720,10 @@ class MT5Connector:
             # Use specified volume or full position volume
             close_volume = volume if volume is not None else position.volume
 
+            # Get symbol info for filling mode
+            symbol_info = mt5.symbol_info(position.symbol)
+            filling_mode = self._get_filling_mode(symbol_info) if symbol_info else mt5.ORDER_FILLING_FOK
+
             request = {
                 "action": mt5.TRADE_ACTION_DEAL,
                 "symbol": position.symbol,
@@ -689,7 +735,7 @@ class MT5Connector:
                 "magic": position.magic,
                 "comment": comment,
                 "type_time": mt5.ORDER_TIME_GTC,
-                "type_filling": mt5.ORDER_FILLING_IOC,
+                "type_filling": filling_mode,
             }
 
             logger.info(f"Closing position: ticket={position.ticket}, volume={close_volume}")
