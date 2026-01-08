@@ -365,11 +365,11 @@ class PositionSizer:
             guardian_total_dd = 5.0      # Guardian for 6% total DD
             guardian_daily_dd = 2.5      # Guardian for 3% daily DD
         else:
-            # The5ers limits - match paper trading
+            # The5ers limits - pushed to actual limits
             max_risk_pct = 2.0           # Same as paper trading
-            guardian_floating_pct = 4.0  # No per-trade limit
-            guardian_total_dd = 8.0      # Guardian for 10% static DD
-            guardian_daily_dd = 4.0      # Guardian for 5% daily loss
+            guardian_floating_pct = 10.0 # No per-trade limit
+            guardian_total_dd = 9.9      # Push to limit (actual: 10%)
+            guardian_daily_dd = 4.9      # Push to limit (actual: 5%)
 
         # Check total DD guardian
         if current_dd_pct >= guardian_total_dd:
