@@ -29,7 +29,8 @@ from scripts.start_paper_trading import (
     MT5_AVAILABLE,
     MT5Connector,
     MT5Credentials,
-    SYMBOLS,
+    SYMBOLS,  # GFT symbols with .x suffix
+    THE5ERS_SYMBOLS,  # THE5ERS symbols without .x suffix
     logger,
     logging,
     signal,
@@ -99,6 +100,8 @@ class LiveTradingRunner(PaperTradingRunner):
         # Each account has its own MT5 connector (separate MT5 installations)
         self.mt5_connectors = {}  # account_name -> MT5Connector
         self.executors = {}
+        self.account_types = {}  # account_name -> account_type (GFT/THE5ERS)
+        self.live_symbols = []  # Symbols to trade (based on enabled accounts)
 
         # Initialize live executors with their own MT5 connections
         self._init_live_executors()
@@ -170,7 +173,17 @@ class LiveTradingRunner(PaperTradingRunner):
             sys.exit(1)
 
         # Create separate MT5 connector and executor for each account
+        has_gft = False
+        has_the5ers = False
+
         for name, config_module, account_type in accounts_to_run:
+            # Track account types for symbol selection
+            self.account_types[name] = account_type
+            if account_type == "GFT":
+                has_gft = True
+            elif account_type == "THE5ERS":
+                has_the5ers = True
+
             # Each account connects to its own MT5 installation
             credentials = MT5Credentials(
                 login=config_module.MT5_LOGIN,
@@ -202,7 +215,21 @@ class LiveTradingRunner(PaperTradingRunner):
             self.executors[name] = executor
             self.logger.info(f"  Account {name}: ${executor.balance:,.2f} ({account_type}) - LIVE")
 
-        self.logger.info(f"  Symbols: {', '.join(SYMBOLS)}")
+        # Determine symbols based on active account types
+        # THE5ERS uses symbols without .x suffix, GFT uses .x suffix
+        if has_the5ers and not has_gft:
+            self.live_symbols = THE5ERS_SYMBOLS
+            self.logger.info(f"  Symbol format: THE5ERS (no .x suffix)")
+        elif has_gft and not has_the5ers:
+            self.live_symbols = SYMBOLS
+            self.logger.info(f"  Symbol format: GFT (.x suffix)")
+        else:
+            # Mixed accounts - need to handle per-account (complex case)
+            # For now, warn and use THE5ERS format since GFT is disabled
+            self.live_symbols = THE5ERS_SYMBOLS
+            self.logger.warning(f"  Mixed account types - using THE5ERS symbol format")
+
+        self.logger.info(f"  Symbols: {', '.join(self.live_symbols)}")
         self.logger.info("=" * 60)
 
     def _init_signal_generator(self):
@@ -349,8 +376,8 @@ class LiveTradingRunner(PaperTradingRunner):
 
         first_connector = list(self.mt5_connectors.values())[0]
 
-        # Update prices for all symbols
-        for symbol in SYMBOLS:
+        # Update prices for all symbols (using account-specific symbol format)
+        for symbol in self.live_symbols:
             try:
                 tick = first_connector.get_tick(symbol)
                 if tick:
@@ -363,7 +390,7 @@ class LiveTradingRunner(PaperTradingRunner):
                 self.logger.debug(f"Failed to get tick for {symbol}: {e}")
 
         # Generate signals and execute trades
-        for symbol in SYMBOLS:
+        for symbol in self.live_symbols:
             if symbol not in self.prices:
                 continue
 
