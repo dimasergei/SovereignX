@@ -344,52 +344,55 @@ class LiveTradingRunner(PaperTradingRunner):
             accounts_info = ", ".join([f"{name}: ${ex.balance:,.0f}" for name, ex in self.executors.items()])
             self.telegram.send(f"🟢 <b>LIVE TRADING ACTIVE</b>\n{accounts_info}")
 
-        last_position_update = datetime.now()
-        POSITION_UPDATE_INTERVAL = 5  # Check positions every 5 seconds
+        last_signal_check = datetime.now()
+        last_telegram_check = datetime.now()
+        SIGNAL_CHECK_INTERVAL = 10  # Generate signals every 10 seconds (slow - ML models)
+        TELEGRAM_CHECK_INTERVAL = 1  # Check telegram every 1 second
+        POSITION_CHECK_INTERVAL = 0.25  # Check positions every 250ms (fast - just price checks)
 
         try:
             while self.running:
                 try:
-                    # ================================================================
-                    # CHECK TELEGRAM COMMANDS (same as paper trading)
-                    # ================================================================
-                    if self.telegram:
-                        self.telegram.check_commands()
-
-                    # ================================================================
-                    # CRITICAL: Position monitoring (trailing, partials, pyramids, etc)
-                    # ================================================================
                     now = datetime.now()
-                    if (now - last_position_update).total_seconds() >= POSITION_UPDATE_INTERVAL:
-                        for name, executor in self.executors.items():
-                            try:
-                                closed = executor.update_positions()
-                                if closed:
-                                    for pos in closed:
-                                        self.logger.info(
-                                            f"[POSITION_MGR] {name}: Closed {pos.symbol} "
-                                            f"P&L=${pos.unrealized_pnl:.2f}"
+
+                    # ================================================================
+                    # CHECK TELEGRAM COMMANDS (every 1 second)
+                    # ================================================================
+                    if self.telegram and (now - last_telegram_check).total_seconds() >= TELEGRAM_CHECK_INTERVAL:
+                        self.telegram.check_commands()
+                        last_telegram_check = now
+
+                    # ================================================================
+                    # FAST: Position monitoring every 250ms (trailing, TP/SL checks)
+                    # ================================================================
+                    for name, executor in self.executors.items():
+                        try:
+                            closed = executor.update_positions()
+                            if closed:
+                                for pos in closed:
+                                    self.logger.info(
+                                        f"[POSITION_MGR] {name}: Closed {pos.symbol} "
+                                        f"P&L=${pos.unrealized_pnl:.2f}"
+                                    )
+                                    if self.telegram:
+                                        self.telegram.send_trade_closed(
+                                            account=name,
+                                            symbol=pos.symbol,
+                                            pnl=pos.unrealized_pnl,
+                                            reason="TP/SL/Trail"
                                         )
-                                        if self.telegram:
-                                            self.telegram.send_trade_closed(
-                                                account=name,
-                                                symbol=pos.symbol,
-                                                pnl=pos.unrealized_pnl,
-                                                reason="TP/SL/Trail"
-                                            )
-                            except Exception as e:
-                                self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
-
-                        last_position_update = now
+                        except Exception as e:
+                            self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
 
                     # ================================================================
-                    # Use parent's signal generation and trade execution
+                    # SLOW: Signal generation every 10 seconds (heavy - ML models)
                     # ================================================================
-                    # Call parent run logic for one cycle
-                    self._run_one_cycle()
+                    if (now - last_signal_check).total_seconds() >= SIGNAL_CHECK_INTERVAL:
+                        self._run_one_cycle()
+                        last_signal_check = now
 
-                    # Sleep between cycles
-                    time.sleep(15)  # Same as paper trading
+                    # Sleep 250ms between position checks
+                    time.sleep(POSITION_CHECK_INTERVAL)
 
                 except Exception as e:
                     self.logger.error(f"Live trading cycle error: {e}", exc_info=True)
