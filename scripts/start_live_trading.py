@@ -160,31 +160,41 @@ class LiveTradingRunner(PaperTradingRunner):
             print("\nNo accounts are enabled. Enable accounts in config files.")
             sys.exit(0)
 
-        print("\nSelect account for live trading:")
-        for i, (name, _, _) in enumerate(enabled_accounts, 1):
-            print(f"  {i}. {name}")
-        if len(enabled_accounts) > 1:
-            print(f"  {len(enabled_accounts) + 1}. ALL enabled accounts")
-
-        choice = input(f"\nEnter choice (1-{len(enabled_accounts) + 1}): ").strip()
-
+        # Auto-select accounts (stdin is broken on Windows due to TensorFlow)
+        # Use --account=NAME to select specific account, otherwise use all enabled
         accounts_to_run = []
-        try:
-            choice_num = int(choice)
-            if choice_num == len(enabled_accounts) + 1 and len(enabled_accounts) > 1:
-                confirm = input("Run ALL enabled accounts with separate MT5 instances? Type 'YES': ")
-                if confirm != "YES":
-                    print("Aborted.")
-                    sys.exit(0)
-                accounts_to_run = enabled_accounts
-            elif 1 <= choice_num <= len(enabled_accounts):
-                accounts_to_run = [enabled_accounts[choice_num - 1]]
-            else:
-                print("Invalid choice")
+
+        # Check for --account=NAME argument
+        account_arg = None
+        for arg in sys.argv:
+            if arg.startswith('--account='):
+                account_arg = arg.split('=')[1].upper()
+                break
+
+        if account_arg:
+            # Find matching account
+            for acc in enabled_accounts:
+                if account_arg in acc[0].upper():
+                    accounts_to_run = [acc]
+                    print(f"\nSelected account: {acc[0]} (via --account flag)")
+                    break
+            if not accounts_to_run:
+                print(f"\nAccount '{account_arg}' not found or not enabled.")
+                print("Available enabled accounts:")
+                for name, _, _ in enabled_accounts:
+                    print(f"  --account={name}")
                 sys.exit(1)
-        except ValueError:
-            print("Invalid choice")
-            sys.exit(1)
+        elif len(enabled_accounts) == 1:
+            # Auto-select the only enabled account
+            accounts_to_run = enabled_accounts
+            print(f"\nAuto-selected: {enabled_accounts[0][0]} (only enabled account)")
+        else:
+            # Multiple accounts - require explicit selection
+            print("\nMultiple accounts enabled. Use --account=NAME to select:")
+            for name, _, _ in enabled_accounts:
+                print(f"  python scripts/start_live_trading.py --live --account={name}")
+            print(f"  python scripts/start_live_trading.py --live --account=ALL")
+            sys.exit(0)
 
         # Create separate MT5 connector and executor for each account
         has_gft = False
