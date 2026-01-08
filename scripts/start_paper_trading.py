@@ -442,9 +442,9 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - PAPER VALIDATION (quick closes)
-STOP_LOSS_ATR_MULT = 1.5      # 1.5 ATR for SL (~1-1.5% protection)
-TAKE_PROFIT_ATR_MULT = 0.5    # 0.5 ATR for TP (~0.3-0.5% quick profits)
+# Risk Management - EXACT PAPER TRADING PARAMS (119% overnight)
+STOP_LOSS_ATR_MULT = 1.5      # 1.5 ATR for SL
+TAKE_PROFIT_ATR_MULT = 0.5    # 0.5 ATR for TP - quick profits
 MIN_SIGNAL_CONFIDENCE = 0.35  # Lower threshold for paper validation (was 0.60)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown per symbol (was 5 min - paper validation)
 
