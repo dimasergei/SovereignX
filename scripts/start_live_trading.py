@@ -35,6 +35,7 @@ from scripts.start_paper_trading import (
     signal,
     time,
     datetime,
+    timedelta,
     json,
     os,
 )
@@ -254,6 +255,178 @@ class LiveTradingRunner(PaperTradingRunner):
             )
         except ImportError:
             self.correlation_manager = None
+
+    def run(self):
+        """
+        Main live trading loop.
+
+        Extends parent run() to add position monitoring:
+        - Profit-based trailing stops
+        - Partial take profits
+        - Pyramiding
+        - Scale-in on pullback
+        - Floating loss guardian (GFT)
+        - Fast re-entry
+        """
+        self.running = True
+        self.start_time = datetime.now()
+
+        self.logger.info("[START] Live trading started")
+        self.logger.info(f"[CONFIG] Position monitoring ENABLED for all advanced features")
+
+        if self.telegram:
+            accounts_info = ", ".join([f"{name}: ${ex.balance:,.0f}" for name, ex in self.executors.items()])
+            self.telegram.send_message(f"LIVE TRADING ACTIVE\n{accounts_info}")
+
+        last_position_update = datetime.now()
+        POSITION_UPDATE_INTERVAL = 5  # Check positions every 5 seconds
+
+        try:
+            while self.running:
+                try:
+                    # ================================================================
+                    # CRITICAL: Position monitoring (trailing, partials, pyramids, etc)
+                    # ================================================================
+                    now = datetime.now()
+                    if (now - last_position_update).total_seconds() >= POSITION_UPDATE_INTERVAL:
+                        for name, executor in self.executors.items():
+                            try:
+                                closed = executor.update_positions()
+                                if closed:
+                                    for pos in closed:
+                                        self.logger.info(
+                                            f"[POSITION_MGR] {name}: Closed {pos.symbol} "
+                                            f"P&L=${pos.unrealized_pnl:.2f}"
+                                        )
+                                        if self.telegram:
+                                            self.telegram.send_message(
+                                                f"POSITION CLOSED ({name})\n"
+                                                f"{pos.symbol}: ${pos.unrealized_pnl:+,.2f}"
+                                            )
+                            except Exception as e:
+                                self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
+
+                        last_position_update = now
+
+                    # ================================================================
+                    # Use parent's signal generation and trade execution
+                    # ================================================================
+                    # Call parent run logic for one cycle
+                    self._run_one_cycle()
+
+                    # Sleep between cycles
+                    time.sleep(15)  # Same as paper trading
+
+                except Exception as e:
+                    self.logger.error(f"Live trading cycle error: {e}", exc_info=True)
+                    time.sleep(5)
+
+        except KeyboardInterrupt:
+            self.logger.info("[SHUTDOWN] Keyboard interrupt received")
+
+        self.stop()
+
+    def _run_one_cycle(self):
+        """Run one trading cycle (signal generation + execution)."""
+        # Fetch prices from first MT5 connector
+        if not self.mt5_connectors:
+            return
+
+        first_connector = list(self.mt5_connectors.values())[0]
+
+        # Update prices for all symbols
+        for symbol in SYMBOLS:
+            try:
+                tick = first_connector.get_tick(symbol)
+                if tick:
+                    self.prices[symbol] = {
+                        'bid': tick['bid'],
+                        'ask': tick['ask'],
+                        'time': tick['time']
+                    }
+            except Exception as e:
+                self.logger.debug(f"Failed to get tick for {symbol}: {e}")
+
+        # Generate signals and execute trades
+        for symbol in SYMBOLS:
+            if symbol not in self.prices:
+                continue
+
+            try:
+                # Get price data for signal generation
+                bars = first_connector.get_rates(symbol, 'M15', 256)
+                if bars is None or len(bars) < 100:
+                    continue
+
+                # Generate signal
+                signal_result = self.signal_generator.generate(symbol, bars)
+                if not signal_result or signal_result.direction == 'neutral':
+                    continue
+
+                self.total_signals += 1
+
+                # Check for re-entry opportunities
+                for name, executor in self.executors.items():
+                    re_entry = executor.check_re_entry(symbol, signal_result.direction)
+                    if re_entry:
+                        self.logger.info(f"[RE-ENTRY] {name}: {symbol} {re_entry['direction']}")
+
+                # Execute on each account
+                for name, executor in self.executors.items():
+                    # Check compliance first
+                    is_compliant, emergency_closed, dd_stats = executor.check_compliance()
+                    if not is_compliant:
+                        continue
+
+                    # Check if already has position in this symbol
+                    positions = executor.get_open_positions()
+                    if any(p.symbol == symbol for p in positions):
+                        continue
+
+                    # Calculate position size
+                    price = self.prices[symbol]['ask'] if signal_result.direction == 'long' else self.prices[symbol]['bid']
+                    state = executor.get_account_state()
+
+                    size_result = self.position_sizer.calculate(
+                        symbol=symbol,
+                        direction=signal_result.direction,
+                        entry_price=price,
+                        stop_loss=signal_result.stop_loss,
+                        account_equity=state.equity,
+                        current_positions=len(positions)
+                    )
+
+                    if not size_result or size_result['size'] <= 0:
+                        continue
+
+                    # Execute trade
+                    success, msg, position = executor.open_position(
+                        symbol=symbol,
+                        direction=signal_result.direction,
+                        size=size_result['size'],
+                        entry_price=price,
+                        stop_loss=signal_result.stop_loss,
+                        take_profit=signal_result.take_profit,
+                        signal_info={'confidence': signal_result.confidence},
+                        comment=f"SV5_{signal_result.direction[:1].upper()}"
+                    )
+
+                    if success:
+                        self.total_trades += 1
+                        self.logger.info(
+                            f"[TRADE] {name}: {signal_result.direction.upper()} {symbol} "
+                            f"size={size_result['size']:.4f}"
+                        )
+                        if self.telegram:
+                            self.telegram.send_message(
+                                f"TRADE OPENED ({name})\n"
+                                f"{signal_result.direction.upper()} {symbol}\n"
+                                f"Size: {size_result['size']:.4f}\n"
+                                f"Entry: {price:.5f}"
+                            )
+
+            except Exception as e:
+                self.logger.debug(f"Signal generation error for {symbol}: {e}")
 
     def _generate_final_report(self):
         """Generate final report."""
