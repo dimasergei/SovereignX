@@ -342,6 +342,8 @@ class MT5Connector:
             "bid": info.bid,
             "ask": info.ask,
             "trade_mode": info.trade_mode,
+            "trade_stops_level": info.trade_stops_level,  # Minimum stop distance in points
+            "trade_freeze_level": info.trade_freeze_level,  # Freeze level in points
         }
     
     def get_positions(self, symbol: str = None) -> list:

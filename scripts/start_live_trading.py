@@ -673,6 +673,36 @@ class LiveTradingRunner(PaperTradingRunner):
                             take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
 
                         # ------------------------------------------------
+                        # 5f2. VALIDATE MINIMUM STOP DISTANCE (broker requirement)
+                        # ------------------------------------------------
+                        symbol_info = first_connector.get_symbol_info(symbol)
+                        if symbol_info:
+                            min_stops_level = symbol_info.get('trade_stops_level', 0)
+                            point = symbol_info.get('point', 0.00001)
+                            min_stop_distance = min_stops_level * point
+
+                            # Add safety buffer (2x minimum to avoid edge cases)
+                            min_stop_distance = max(min_stop_distance * 2, point * 50)
+
+                            sl_distance = abs(current_price - stop_loss)
+                            tp_distance = abs(current_price - take_profit)
+
+                            # If stops are too tight, widen them to meet minimum
+                            if sl_distance < min_stop_distance:
+                                self.logger.debug(f"[{name}] {symbol}: Widening SL from {sl_distance:.5f} to {min_stop_distance:.5f}")
+                                if sig.action == "long":
+                                    stop_loss = current_price - min_stop_distance
+                                else:
+                                    stop_loss = current_price + min_stop_distance
+
+                            if tp_distance < min_stop_distance:
+                                self.logger.debug(f"[{name}] {symbol}: Widening TP from {tp_distance:.5f} to {min_stop_distance:.5f}")
+                                if sig.action == "long":
+                                    take_profit = current_price + min_stop_distance
+                                else:
+                                    take_profit = current_price - min_stop_distance
+
+                        # ------------------------------------------------
                         # 5g. CALCULATE POSITION SIZE
                         # ------------------------------------------------
                         stop_distance = abs(current_price - stop_loss)
