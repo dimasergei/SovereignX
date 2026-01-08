@@ -428,8 +428,287 @@ class MT5Connector:
         """Context manager entry."""
         self.connect()
         return self
-    
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Context manager exit."""
         self.disconnect()
         return False
+
+    # ========================================================================
+    # ORDER EXECUTION METHODS
+    # ========================================================================
+
+    def send_order(
+        self,
+        symbol: str,
+        direction: str,
+        volume: float,
+        price: float = None,
+        sl: float = None,
+        tp: float = None,
+        magic: int = 0,
+        comment: str = "",
+        deviation: int = 20
+    ) -> Dict[str, Any]:
+        """
+        Send a market order to open a position.
+
+        Args:
+            symbol: Trading symbol (e.g., "EURUSD.x")
+            direction: "buy" or "sell" (or "long"/"short")
+            volume: Position size in lots
+            price: Optional price (uses market price if None)
+            sl: Stop loss price
+            tp: Take profit price
+            magic: Magic number for EA identification
+            comment: Order comment
+            deviation: Max price deviation in points
+
+        Returns:
+            Dict with order result: {success, ticket, message, ...}
+        """
+        if not self.ensure_connected():
+            return {"success": False, "message": "Not connected to MT5", "ticket": None}
+
+        # Normalize direction
+        direction_lower = direction.lower()
+        if direction_lower in ("buy", "long"):
+            order_type = mt5.ORDER_TYPE_BUY
+        elif direction_lower in ("sell", "short"):
+            order_type = mt5.ORDER_TYPE_SELL
+        else:
+            return {"success": False, "message": f"Invalid direction: {direction}", "ticket": None}
+
+        # Ensure symbol is selected
+        if not mt5.symbol_select(symbol, True):
+            return {"success": False, "message": f"Symbol {symbol} not available", "ticket": None}
+
+        # Get symbol info for price
+        symbol_info = mt5.symbol_info(symbol)
+        if symbol_info is None:
+            return {"success": False, "message": f"Cannot get info for {symbol}", "ticket": None}
+
+        # Use current market price if not specified
+        if price is None:
+            if order_type == mt5.ORDER_TYPE_BUY:
+                price = symbol_info.ask
+            else:
+                price = symbol_info.bid
+
+        # Build order request
+        request = {
+            "action": mt5.TRADE_ACTION_DEAL,
+            "symbol": symbol,
+            "volume": float(volume),
+            "type": order_type,
+            "price": price,
+            "deviation": deviation,
+            "magic": magic,
+            "comment": comment,
+            "type_time": mt5.ORDER_TIME_GTC,
+            "type_filling": mt5.ORDER_FILLING_IOC,
+        }
+
+        # Add SL/TP if specified
+        if sl is not None and sl > 0:
+            request["sl"] = float(sl)
+        if tp is not None and tp > 0:
+            request["tp"] = float(tp)
+
+        # Send order
+        logger.info(f"Sending order: {direction.upper()} {volume} {symbol} @ {price:.5f}")
+        result = mt5.order_send(request)
+
+        if result is None:
+            error = mt5.last_error()
+            logger.error(f"Order send failed: {error}")
+            return {"success": False, "message": f"Order failed: {error}", "ticket": None}
+
+        if result.retcode != mt5.TRADE_RETCODE_DONE:
+            logger.error(f"Order rejected: {result.retcode} - {result.comment}")
+            return {
+                "success": False,
+                "message": f"Order rejected: {result.comment}",
+                "retcode": result.retcode,
+                "ticket": None
+            }
+
+        logger.info(f"Order executed: ticket={result.order}, price={result.price}, volume={result.volume}")
+        return {
+            "success": True,
+            "ticket": result.order,
+            "price": result.price,
+            "volume": result.volume,
+            "message": "Order executed successfully"
+        }
+
+    def close_position(
+        self,
+        ticket: int = None,
+        symbol: str = None,
+        volume: float = None,
+        deviation: int = 20,
+        comment: str = "Close"
+    ) -> Dict[str, Any]:
+        """
+        Close an open position.
+
+        Args:
+            ticket: Position ticket to close (required if symbol not specified)
+            symbol: Symbol to close all positions for (if ticket not specified)
+            volume: Partial close volume (closes full position if None)
+            deviation: Max price deviation in points
+            comment: Close comment
+
+        Returns:
+            Dict with close result: {success, message, ...}
+        """
+        if not self.ensure_connected():
+            return {"success": False, "message": "Not connected to MT5"}
+
+        # Find position by ticket
+        if ticket is not None:
+            positions = mt5.positions_get(ticket=ticket)
+        elif symbol is not None:
+            positions = mt5.positions_get(symbol=symbol)
+        else:
+            return {"success": False, "message": "Must specify ticket or symbol"}
+
+        if positions is None or len(positions) == 0:
+            return {"success": False, "message": "Position not found"}
+
+        results = []
+        for position in positions:
+            # Determine close direction and price
+            if position.type == mt5.POSITION_TYPE_BUY:
+                close_type = mt5.ORDER_TYPE_SELL
+                price = mt5.symbol_info_tick(position.symbol).bid
+            else:
+                close_type = mt5.ORDER_TYPE_BUY
+                price = mt5.symbol_info_tick(position.symbol).ask
+
+            # Use specified volume or full position volume
+            close_volume = volume if volume is not None else position.volume
+
+            request = {
+                "action": mt5.TRADE_ACTION_DEAL,
+                "symbol": position.symbol,
+                "volume": float(close_volume),
+                "type": close_type,
+                "position": position.ticket,
+                "price": price,
+                "deviation": deviation,
+                "magic": position.magic,
+                "comment": comment,
+                "type_time": mt5.ORDER_TIME_GTC,
+                "type_filling": mt5.ORDER_FILLING_IOC,
+            }
+
+            logger.info(f"Closing position: ticket={position.ticket}, volume={close_volume}")
+            result = mt5.order_send(request)
+
+            if result is None:
+                error = mt5.last_error()
+                results.append({"success": False, "ticket": position.ticket, "message": str(error)})
+            elif result.retcode != mt5.TRADE_RETCODE_DONE:
+                results.append({"success": False, "ticket": position.ticket, "message": result.comment})
+            else:
+                logger.info(f"Position closed: ticket={position.ticket}, profit={position.profit}")
+                results.append({
+                    "success": True,
+                    "ticket": position.ticket,
+                    "profit": position.profit,
+                    "message": "Position closed"
+                })
+
+        # Return single result if single position, else list
+        if len(results) == 1:
+            return results[0]
+        return {"success": all(r["success"] for r in results), "results": results}
+
+    def modify_position(
+        self,
+        ticket: int,
+        sl: float = None,
+        tp: float = None
+    ) -> Dict[str, Any]:
+        """
+        Modify SL/TP of an open position.
+
+        Args:
+            ticket: Position ticket to modify
+            sl: New stop loss price (None to keep current)
+            tp: New take profit price (None to keep current)
+
+        Returns:
+            Dict with modify result: {success, message, ...}
+        """
+        if not self.ensure_connected():
+            return {"success": False, "message": "Not connected to MT5"}
+
+        # Get current position
+        positions = mt5.positions_get(ticket=ticket)
+        if positions is None or len(positions) == 0:
+            return {"success": False, "message": f"Position {ticket} not found"}
+
+        position = positions[0]
+
+        # Use current values if not specified
+        new_sl = sl if sl is not None else position.sl
+        new_tp = tp if tp is not None else position.tp
+
+        request = {
+            "action": mt5.TRADE_ACTION_SLTP,
+            "symbol": position.symbol,
+            "position": ticket,
+            "sl": float(new_sl) if new_sl else 0.0,
+            "tp": float(new_tp) if new_tp else 0.0,
+        }
+
+        logger.info(f"Modifying position {ticket}: SL={new_sl}, TP={new_tp}")
+        result = mt5.order_send(request)
+
+        if result is None:
+            error = mt5.last_error()
+            return {"success": False, "message": f"Modify failed: {error}"}
+
+        if result.retcode != mt5.TRADE_RETCODE_DONE:
+            return {"success": False, "message": f"Modify rejected: {result.comment}"}
+
+        logger.info(f"Position modified: ticket={ticket}")
+        return {"success": True, "message": "Position modified successfully"}
+
+    def close_all_positions(self, symbol: str = None, comment: str = "Close all") -> Dict[str, Any]:
+        """
+        Close all open positions (optionally filtered by symbol).
+
+        Args:
+            symbol: Filter by symbol (closes all if None)
+            comment: Close comment
+
+        Returns:
+            Dict with results for each position closed
+        """
+        if not self.ensure_connected():
+            return {"success": False, "message": "Not connected to MT5"}
+
+        if symbol:
+            positions = mt5.positions_get(symbol=symbol)
+        else:
+            positions = mt5.positions_get()
+
+        if positions is None or len(positions) == 0:
+            return {"success": True, "message": "No positions to close", "closed": 0}
+
+        results = []
+        for position in positions:
+            result = self.close_position(ticket=position.ticket, comment=comment)
+            results.append(result)
+
+        success_count = sum(1 for r in results if r.get("success", False))
+        return {
+            "success": success_count == len(results),
+            "message": f"Closed {success_count}/{len(results)} positions",
+            "closed": success_count,
+            "results": results
+        }
