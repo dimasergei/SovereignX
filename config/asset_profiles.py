@@ -191,7 +191,7 @@ def get_asset_class(symbol: str) -> str:
     indices = ['NAS100', 'US30', 'SPX500', 'US500', 'GER40', 'UK100']
     forex = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD',
              'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY']
-    commodities = ['XAUUSD', 'XAGUSD', 'USOIL', 'UKOIL']
+    commodities = ['XAUUSD', 'XAGUSD', 'USOIL', 'UKOIL', 'XTIUSD', 'XBRUSD', 'WTI', 'BRENT']
 
     if clean_symbol in crypto:
         return 'crypto'
