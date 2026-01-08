@@ -31,15 +31,14 @@ from scripts.start_paper_trading import (
     MT5Credentials,
     SYMBOLS,  # GFT symbols with .x suffix
     THE5ERS_SYMBOLS,  # THE5ERS symbols without .x suffix
-    logger,
-    logging,
-    signal,
-    time,
-    datetime,
-    timedelta,
-    json,
-    os,
 )
+
+# Standard library imports
+import logging
+import signal
+import time
+import json
+from datetime import datetime, timedelta
 
 # Import live executor
 from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
