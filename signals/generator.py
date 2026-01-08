@@ -52,9 +52,11 @@ class TradingSignal:
     position_scalar: float = 1.0  # 0 to 1 (from multi-alpha)
 
     # Risk parameters
+    # WIDENED STOPS FOR LIVE TRADING: 1.8x ATR gives more room for spreads/slippage
+    # R:R remains positive at 2.1:1 (3.75/1.8)
     stop_loss: Optional[float] = None
     take_profit: Optional[float] = None
-    stop_loss_atr_mult: float = 1.5
+    stop_loss_atr_mult: float = 1.8
     take_profit_atr_mult: float = 3.75
 
     # Context

@@ -196,9 +196,11 @@ class The5ersBot(BaseTradingBot):
         # CRITICAL: Add trend filter and position sizer for drawdown prevention
         self.trend_filter = TrendFilter()
         self.position_sizer = PositionSizer(
-            max_risk_pct=0.5,  # Max 0.5% per trade (The5ers is more conservative)
-            min_risk_pct=0.2
+            max_risk_pct=0.75,  # Max 0.75% per trade - allows meaningful position sizes
+            min_risk_pct=0.3    # Min 0.3% - ensures positions aren't too small to work
         )
+        # THE5ERS limits: 4% daily, 8% total guardian
+        # At 0.75% max risk, can have ~10 full losses before guardian = very safe
 
         # Track blocked trades for monitoring
         self.blocked_trades = {"counter_trend": 0, "guardian": 0, "risk_limit": 0}
