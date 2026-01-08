@@ -260,7 +260,7 @@ class LiveTradingRunner(PaperTradingRunner):
                 authorized_chat_ids=the5ers_account.TELEGRAM_CHAT_IDS
             )
             self.telegram = TelegramNotifier(config)
-            self.telegram.send_message("LIVE TRADING STARTED - Real money mode active")
+            self.telegram.send_alert("LIVE TRADING STARTED - Real money mode active")
         except Exception as e:
             self.logger.warning(f"Telegram init failed: {e}")
             self.telegram = None
@@ -316,7 +316,7 @@ class LiveTradingRunner(PaperTradingRunner):
 
         if self.telegram:
             accounts_info = ", ".join([f"{name}: ${ex.balance:,.0f}" for name, ex in self.executors.items()])
-            self.telegram.send_message(f"LIVE TRADING ACTIVE\n{accounts_info}")
+            self.telegram.send_alert(f"LIVE TRADING ACTIVE\n{accounts_info}")
 
         last_position_update = datetime.now()
         POSITION_UPDATE_INTERVAL = 5  # Check positions every 5 seconds
@@ -339,7 +339,7 @@ class LiveTradingRunner(PaperTradingRunner):
                                             f"P&L=${pos.unrealized_pnl:.2f}"
                                         )
                                         if self.telegram:
-                                            self.telegram.send_message(
+                                            self.telegram.send_alert(
                                                 f"POSITION CLOSED ({name})\n"
                                                 f"{pos.symbol}: ${pos.unrealized_pnl:+,.2f}"
                                             )
@@ -465,7 +465,7 @@ class LiveTradingRunner(PaperTradingRunner):
                             f"size={size_result['size']:.4f}"
                         )
                         if self.telegram:
-                            self.telegram.send_message(
+                            self.telegram.send_alert(
                                 f"TRADE OPENED ({name})\n"
                                 f"{sig.action.upper()} {symbol}\n"
                                 f"Size: {size_result['size']:.4f}\n"
@@ -536,7 +536,7 @@ class LiveTradingRunner(PaperTradingRunner):
         self._generate_final_report()
 
         if self.telegram:
-            self.telegram.send_message("LIVE TRADING STOPPED")
+            self.telegram.send_alert("LIVE TRADING STOPPED")
 
         # Disconnect all MT5 connectors
         for name, connector in self.mt5_connectors.items():
