@@ -1162,11 +1162,12 @@ class LiveExecutor:
     def _update_equity(self):
         """Update equity from MT5.
 
-        NOTE: MT5 Python lib is a singleton - must reconnect to get correct account.
+        NOTE: MT5 Python lib is a singleton - must FORCE reconnect to get correct account.
+        ensure_connected() doesn't work because MT5 stays "connected" to the wrong account.
         """
-        # Reconnect to ensure we're querying the right account
-        # (MT5 Python lib only supports one connection at a time)
-        if not self.mt5.ensure_connected():
+        # FORCE reconnect to ensure we're querying the right account
+        # (MT5 Python lib only supports one connection at a time globally)
+        if not self.mt5.connect():
             logger.warning(f"[{self.account_name}] Failed to reconnect MT5 for equity update")
             return
 
