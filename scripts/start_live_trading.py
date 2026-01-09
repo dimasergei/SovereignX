@@ -90,6 +90,24 @@ THE5ERS_SYMBOLS = [
 # ============================================================================
 # HELPER FUNCTIONS
 # ============================================================================
+def get_symbol_for_account(base_symbol: str, account_type: str) -> str:
+    """Convert base symbol to account-specific format.
+
+    GFT uses .x suffix (e.g., XAUUSD.x)
+    THE5ERS uses no suffix (e.g., XAUUSD)
+    """
+    # Strip any existing suffix first
+    base = base_symbol.upper().replace('.X', '').replace('.x', '')
+
+    if account_type == "GFT":
+        return f"{base}.x"
+    else:
+        return base
+
+def get_base_symbol(symbol: str) -> str:
+    """Get base symbol without broker suffix."""
+    return symbol.upper().replace('.X', '').replace('.x', '')
+
 def get_price_decimals(symbol: str) -> int:
     """Get decimal places for price display."""
     symbol_upper = symbol.upper().replace('.X', '')
@@ -434,7 +452,7 @@ class LiveTradingRunner:
         self.mt5_connectors = {}  # account_name -> MT5Connector
         self.executors = {}
         self.account_types = {}  # account_name -> account_type (GFT/THE5ERS)
-        self.live_symbols = []  # Symbols to trade (based on enabled accounts)
+        self.base_symbols = []  # Base symbols (converted per account)
 
         # Initialize live executors with their own MT5 connections
         self._init_live_executors()
@@ -567,21 +585,13 @@ class LiveTradingRunner:
             self.executors[name] = executor
             self.logger.info(f"  Account {name}: ${executor.balance:,.2f} ({account_type}) - LIVE")
 
-        # Determine symbols based on active account types
-        # THE5ERS uses symbols without .x suffix, GFT uses .x suffix
-        if has_the5ers and not has_gft:
-            self.live_symbols = THE5ERS_SYMBOLS
-            self.logger.info(f"  Symbol format: THE5ERS (no .x suffix)")
-        elif has_gft and not has_the5ers:
-            self.live_symbols = SYMBOLS
-            self.logger.info(f"  Symbol format: GFT (.x suffix)")
-        else:
-            # Mixed accounts - need to handle per-account (complex case)
-            # For now, warn and use THE5ERS format since GFT is disabled
-            self.live_symbols = THE5ERS_SYMBOLS
-            self.logger.warning(f"  Mixed account types - using THE5ERS symbol format")
-
-        self.logger.info(f"  Symbols: {', '.join(self.live_symbols)}")
+        # Use BASE symbols (no suffix) - convert per account when needed
+        # This allows mixed account types (GFT uses .x, THE5ERS uses no suffix)
+        self.base_symbols = THE5ERS_SYMBOLS  # Base symbols without suffix
+        self.logger.info(f"  Base symbols: {len(self.base_symbols)} instruments")
+        self.logger.info(f"  Account types: GFT={has_gft}, THE5ERS={has_the5ers}")
+        if has_gft and has_the5ers:
+            self.logger.info(f"  Mixed accounts: symbols will be converted per account")
         self.logger.info("=" * 60)
 
     def _init_position_sizer(self):
@@ -713,268 +723,237 @@ class LiveTradingRunner:
         - Position size normalization
         - Compliance checking
         """
-        # Fetch prices from first MT5 connector
-        if not self.mt5_connectors:
+        if not self.executors:
             return
 
-        first_connector = list(self.mt5_connectors.values())[0]
+        # ================================================================
+        # PROCESS EACH ACCOUNT SEPARATELY (handles different symbol formats)
+        # ================================================================
+        for name, executor in self.executors.items():
+            connector = self.mt5_connectors[name]
+            account_type = self.account_types[name]
 
-        # Update prices for all symbols (using account-specific symbol format)
-        for symbol in self.live_symbols:
-            try:
-                tick = first_connector.get_tick(symbol)
-                if tick:
-                    self.prices[symbol] = {
-                        'bid': tick['bid'],
-                        'ask': tick['ask'],
-                        'price': (tick['bid'] + tick['ask']) / 2,
-                        'close': (tick['bid'] + tick['ask']) / 2,
-                        'time': tick['time']
-                    }
-            except Exception as e:
-                self.logger.debug(f"Failed to get tick for {symbol}: {e}")
-
-        # Generate signals and execute trades
-        for symbol in self.live_symbols:
-            if symbol not in self.prices:
+            # ------------------------------------------------
+            # ACCOUNT-LEVEL CHECKS (do once per account)
+            # ------------------------------------------------
+            # News blackout check
+            if self.news_calendar.is_blackout_period(account_type):
+                blackout_info = self.news_calendar.get_blackout_info(account_type)
+                self.logger.debug(f"[{name}] News blackout: {blackout_info.get('event', 'unknown')}")
                 continue
 
-            try:
-                # ============================================================
-                # 1. MARKET HOURS CHECK (same as paper trading)
-                # ============================================================
-                market_open, reason = is_market_open(symbol)
-                if not market_open:
-                    self.logger.debug(f"[MARKET] {symbol}: {reason}")
-                    continue
+            # Compliance check
+            is_compliant, emergency_closed, dd_stats = executor.check_compliance()
+            if not is_compliant:
+                continue
 
-                # ============================================================
-                # 1.5 SESSION FILTER - Avoid high-spread/low-volatility periods
-                # ============================================================
-                good_session, session_reason = is_good_trading_session()
-                if not good_session:
-                    self.logger.debug(f"[SESSION] {symbol}: {session_reason}")
-                    continue
-
-                # ============================================================
-                # 2. GENERATE SIMPLE PRICE ACTION SIGNAL (NO ML)
-                # ============================================================
-                # Pure trend following: H4 trend + M15 pullback to EMA20
-                sig = generate_simple_signal(first_connector, symbol)
-
-                if not sig['action']:
-                    self.neutral_signals += 1
-                    continue
-
-                # ============================================================
-                # 3. SIGNAL COOLDOWN CHECK
-                # ============================================================
-                now = datetime.now()
-                last_signal = self.last_signal_time.get(symbol)
-                if last_signal:
-                    cooldown_remaining = (now - last_signal).total_seconds()
-                    if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:
-                        self.logger.debug(
-                            f"[COOLDOWN] {symbol}: {SIGNAL_COOLDOWN_SECONDS - cooldown_remaining:.0f}s remaining"
-                        )
-                        continue
-
-                # Update cooldown timer
-                self.last_signal_time[symbol] = now
-                self.total_signals += 1
-
-                self.logger.info(
-                    f"[SIGNAL] {symbol}: {sig['action'].upper()} "
-                    f"conf={sig['confidence']:.2f} (SIMPLE TREND SYSTEM)"
+            # Log emergency closures
+            for pos in emergency_closed:
+                self.logger.critical(
+                    f"[{name}] EMERGENCY CLOSE: {pos.symbol} P&L=${pos.realized_pnl:+.2f}"
                 )
 
-                # ============================================================
-                # 5. EXECUTE ON EACH ACCOUNT
-                # ============================================================
-                for name, executor in self.executors.items():
-                    try:
-                        # ------------------------------------------------
-                        # 5a. NEWS BLACKOUT CHECK (same as paper)
-                        # ------------------------------------------------
-                        if self.news_calendar.is_blackout_period(executor.account_type):
-                            blackout_info = self.news_calendar.get_blackout_info(executor.account_type)
-                            self.logger.warning(
-                                f"[{name}] News blackout: {blackout_info.get('event', 'unknown')}"
-                            )
+            # Position limit check
+            state = executor.get_account_state()
+            if state.open_positions >= 10:
+                continue
+
+            # ------------------------------------------------
+            # SCAN SYMBOLS FOR THIS ACCOUNT
+            # ------------------------------------------------
+            for base_symbol in self.base_symbols:
+                try:
+                    # Convert to account-specific symbol format
+                    symbol = get_symbol_for_account(base_symbol, account_type)
+
+                    # ============================================================
+                    # 1. MARKET HOURS CHECK
+                    # ============================================================
+                    market_open, reason = is_market_open(base_symbol)
+                    if not market_open:
+                        continue
+
+                    # ============================================================
+                    # 1.5 SESSION FILTER - Avoid high-spread/low-volatility periods
+                    # ============================================================
+                    good_session, session_reason = is_good_trading_session()
+                    if not good_session:
+                        continue
+
+                    # ============================================================
+                    # 2. GET PRICE FOR THIS ACCOUNT'S SYMBOL
+                    # ============================================================
+                    tick = connector.get_tick(symbol)
+                    if not tick:
+                        continue
+
+                    current_bid = tick['bid']
+                    current_ask = tick['ask']
+
+                    # ============================================================
+                    # 3. GENERATE SIMPLE PRICE ACTION SIGNAL (NO ML)
+                    # ============================================================
+                    sig = generate_simple_signal(connector, symbol)
+
+                    if not sig['action']:
+                        self.neutral_signals += 1
+                        continue
+
+                    # ============================================================
+                    # 4. SIGNAL COOLDOWN CHECK (per account + symbol)
+                    # ============================================================
+                    cooldown_key = f"{name}_{base_symbol}"
+                    now = datetime.now()
+                    last_signal = self.last_signal_time.get(cooldown_key)
+                    if last_signal:
+                        cooldown_remaining = (now - last_signal).total_seconds()
+                        if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:
                             continue
 
-                        # ------------------------------------------------
-                        # 5b. COMPLIANCE CHECK
-                        # ------------------------------------------------
-                        is_compliant, emergency_closed, dd_stats = executor.check_compliance()
-                        if not is_compliant:
+                    # ============================================================
+                    # 5. DUPLICATE POSITION CHECK
+                    # ============================================================
+                    existing = [p for p in executor.get_open_positions() if base_symbol in p.symbol.upper().replace('.X', '')]
+                    if existing:
+                        continue
+
+                    # Also check recently opened (race condition prevention)
+                    if hasattr(self, '_recent_opens') and cooldown_key in self._recent_opens:
+                        if (now - self._recent_opens[cooldown_key]).total_seconds() < 300:
                             continue
 
-                        # Log emergency closures
-                        for pos in emergency_closed:
-                            self.logger.critical(
-                                f"[{name}] 🚨 EMERGENCY CLOSE: {pos.symbol} "
-                                f"P&L=${pos.realized_pnl:+.2f}"
-                            )
-                            if self.telegram:
-                                self.telegram.send_compliance_warning(
-                                    account=name,
-                                    warning=f"EMERGENCY CLOSE: {pos.symbol} - {pos.comment or 'Guardian limit'}",
-                                    dd_pct=dd_stats.get('daily_dd_pct', 0)
-                                )
+                    # ============================================================
+                    # 6. UPDATE COOLDOWN & LOG SIGNAL
+                    # ============================================================
+                    self.last_signal_time[cooldown_key] = now
+                    self.total_signals += 1
 
-                        # ------------------------------------------------
-                        # 5c. POSITION LIMIT CHECK
-                        # ------------------------------------------------
-                        state = executor.get_account_state()
-                        if state.open_positions >= 10:  # Same as paper trading
-                            continue
+                    self.logger.info(
+                        f"[{name}] SIGNAL {symbol}: {sig['action'].upper()} "
+                        f"conf={sig['confidence']:.2f}"
+                    )
 
-                        # ------------------------------------------------
-                        # 5d. DUPLICATE POSITION CHECK (strict)
-                        # ------------------------------------------------
-                        # Check MT5 positions
-                        existing = [p for p in executor.get_open_positions() if symbol in p.symbol]
-                        if existing:
-                            continue
+                    # ============================================================
+                    # 7. CALCULATE ENTRY PRICE
+                    # ============================================================
+                    action = sig['action']
+                    current_price = current_ask if action == 'long' else current_bid
 
-                        # Also check recently opened (race condition prevention)
-                        recent_key = f"{name}_{symbol}"
-                        now = datetime.now()
-                        if hasattr(self, '_recent_opens') and recent_key in self._recent_opens:
-                            if (now - self._recent_opens[recent_key]).total_seconds() < 300:  # 5 min cooldown per symbol
-                                self.logger.debug(f"[{name}] {symbol} - cooldown active, skipping")
-                                continue
+                    # ============================================================
+                    # 8. CALCULATE ATR-BASED SL/TP (2:1 R:R)
+                    # ============================================================
+                    atr = sig['atr'] if sig['atr'] > 0 else current_price * 0.01
+                    if action == "long":
+                        stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
+                        take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
+                    else:
+                        stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
+                        take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
 
-                        # ------------------------------------------------
-                        # 5e. GET CURRENT PRICE
-                        # ------------------------------------------------
-                        action = sig['action']
-                        current_price = self.prices[symbol]['ask'] if action == 'long' else self.prices[symbol]['bid']
+                    # ============================================================
+                    # 9. VALIDATE MINIMUM STOP DISTANCE (broker requirement)
+                    # ============================================================
+                    symbol_info = connector.get_symbol_info(symbol)
+                    if symbol_info:
+                        min_stops_level = symbol_info.get('trade_stops_level', 0)
+                        point = symbol_info.get('point', 0.00001)
+                        min_stop_distance = min_stops_level * point
+                        min_stop_distance = max(min_stop_distance * 2, point * 50)
 
-                        # ------------------------------------------------
-                        # 5f. CALCULATE ATR-BASED SL/TP (2:1 R:R)
-                        # ------------------------------------------------
-                        atr = sig['atr'] if sig['atr'] > 0 else current_price * 0.01
-                        if action == "long":
-                            stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
-                            take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
-                        else:
-                            stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
-                            take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
+                        sl_distance = abs(current_price - stop_loss)
+                        tp_distance = abs(current_price - take_profit)
 
-                        # ------------------------------------------------
-                        # 5f2. VALIDATE MINIMUM STOP DISTANCE (broker requirement)
-                        # ------------------------------------------------
-                        symbol_info = first_connector.get_symbol_info(symbol)
-                        if symbol_info:
-                            min_stops_level = symbol_info.get('trade_stops_level', 0)
-                            point = symbol_info.get('point', 0.00001)
-                            min_stop_distance = min_stops_level * point
+                        if sl_distance < min_stop_distance:
+                            if action == "long":
+                                stop_loss = current_price - min_stop_distance
+                            else:
+                                stop_loss = current_price + min_stop_distance
 
-                            # Add safety buffer (2x minimum to avoid edge cases)
-                            min_stop_distance = max(min_stop_distance * 2, point * 50)
+                        if tp_distance < min_stop_distance:
+                            if action == "long":
+                                take_profit = current_price + min_stop_distance
+                            else:
+                                take_profit = current_price - min_stop_distance
 
-                            sl_distance = abs(current_price - stop_loss)
-                            tp_distance = abs(current_price - take_profit)
+                    # ============================================================
+                    # 10. CALCULATE POSITION SIZE
+                    # ============================================================
+                    stop_distance = abs(current_price - stop_loss)
+                    stop_distance_pct = (stop_distance / current_price) * 100
 
-                            # If stops are too tight, widen them to meet minimum
-                            if sl_distance < min_stop_distance:
-                                self.logger.debug(f"[{name}] {symbol}: Widening SL from {sl_distance:.5f} to {min_stop_distance:.5f}")
-                                if action == "long":
-                                    stop_loss = current_price - min_stop_distance
-                                else:
-                                    stop_loss = current_price + min_stop_distance
+                    size_result, rejection = self.position_sizer.calculate_with_compliance(
+                        account_balance=state.balance,
+                        account_equity=state.equity,
+                        stop_distance_pct=stop_distance_pct,
+                        signal_confidence=sig['confidence'],
+                        account_type=account_type,
+                        current_dd_pct=state.current_dd_pct,
+                        symbol=symbol
+                    )
 
-                            if tp_distance < min_stop_distance:
-                                self.logger.debug(f"[{name}] {symbol}: Widening TP from {tp_distance:.5f} to {min_stop_distance:.5f}")
-                                if action == "long":
-                                    take_profit = current_price + min_stop_distance
-                                else:
-                                    take_profit = current_price - min_stop_distance
+                    if rejection:
+                        self.logger.warning(f"[{name}] Position rejected: {rejection}")
+                        continue
 
-                        # ------------------------------------------------
-                        # 5g. CALCULATE POSITION SIZE
-                        # ------------------------------------------------
-                        stop_distance = abs(current_price - stop_loss)
-                        stop_distance_pct = (stop_distance / current_price) * 100
+                    if size_result.get('size', 0) <= 0:
+                        continue
 
-                        size_result, rejection = self.position_sizer.calculate_with_compliance(
-                            account_balance=state.balance,
-                            account_equity=state.equity,
-                            stop_distance_pct=stop_distance_pct,
-                            signal_confidence=sig['confidence'],
-                            account_type=executor.account_type,
-                            current_dd_pct=state.current_dd_pct,
-                            symbol=symbol
+                    # ============================================================
+                    # 11. NORMALIZE POSITION SIZE
+                    # ============================================================
+                    raw_size = size_result['size']
+                    position_size = self._normalize_size(symbol, raw_size, current_price)
+
+                    if position_size <= 0:
+                        continue
+
+                    # ============================================================
+                    # 12. EXECUTE TRADE
+                    # ============================================================
+                    success, msg, position = executor.open_position(
+                        symbol=symbol,
+                        direction=action,
+                        size=position_size,
+                        entry_price=current_price,
+                        stop_loss=stop_loss,
+                        take_profit=take_profit,
+                        signal_info={
+                            'confidence': sig['confidence'],
+                            'primary': 'SIMPLE_TREND',
+                        },
+                        comment=f"SV5_{action[0].upper()}"
+                    )
+
+                    if success:
+                        self.total_trades += 1
+
+                        # Track recently opened to prevent duplicates
+                        if not hasattr(self, '_recent_opens'):
+                            self._recent_opens = {}
+                        self._recent_opens[cooldown_key] = datetime.now()
+
+                        self.logger.info(
+                            f"[{name}] TRADE OPENED: {action.upper()} {symbol} "
+                            f"size={position_size:.4f} @ {current_price:.5f} "
+                            f"SL={stop_loss:.5f} TP={take_profit:.5f}"
                         )
-
-                        if rejection:
-                            self.logger.warning(f"[{name}] Position rejected: {rejection}")
-                            continue
-
-                        if size_result.get('size', 0) <= 0:
-                            continue
-
-                        # ------------------------------------------------
-                        # 5h. NORMALIZE POSITION SIZE (same as paper)
-                        # ------------------------------------------------
-                        raw_size = size_result['size']
-                        position_size = self._normalize_size(symbol, raw_size, current_price)
-
-                        if position_size <= 0:
-                            continue
-
-                        # ------------------------------------------------
-                        # 5i. EXECUTE TRADE
-                        # ------------------------------------------------
-                        success, msg, position = executor.open_position(
-                            symbol=symbol,
-                            direction=action,
-                            size=position_size,
-                            entry_price=current_price,
-                            stop_loss=stop_loss,
-                            take_profit=take_profit,
-                            signal_info={
-                                'confidence': sig['confidence'],
-                                'primary': 'SIMPLE_TREND',
-                            },
-                            comment=f"SV5_{action[0].upper()}"
-                        )
-
-                        if success:
-                            self.total_trades += 1
-
-                            # Track recently opened to prevent duplicates
-                            if not hasattr(self, '_recent_opens'):
-                                self._recent_opens = {}
-                            self._recent_opens[f"{name}_{symbol}"] = datetime.now()
-
-                            self.logger.info(
-                                f"[{name}] TRADE OPENED: {action.upper()} {symbol} "
-                                f"size={position_size:.4f} @ {current_price:.5f} "
-                                f"SL={stop_loss:.5f} TP={take_profit:.5f}"
+                        if self.telegram:
+                            self.telegram.send_trade_opened(
+                                account=name,
+                                symbol=symbol,
+                                direction=action,
+                                size=position_size,
+                                price=current_price,
+                                sl=stop_loss,
+                                tp=take_profit,
+                                risk_amount=size_result.get('risk_amount', 0),
+                                risk_pct=size_result.get('risk_pct', 0)
                             )
-                            if self.telegram:
-                                self.telegram.send_trade_opened(
-                                    account=name,
-                                    symbol=symbol,
-                                    direction=action,
-                                    size=position_size,
-                                    price=current_price,
-                                    sl=stop_loss,
-                                    tp=take_profit,
-                                    risk_amount=size_result.get('risk_amount', 0),
-                                    risk_pct=size_result.get('risk_pct', 0)
-                                )
-                        else:
-                            self.logger.warning(f"[{name}] Trade blocked: {msg}")
+                    else:
+                        self.logger.warning(f"[{name}] Trade blocked: {msg}")
 
-                    except Exception as e:
-                        self.logger.error(f"[{name}] Execution error: {e}", exc_info=True)
-
-            except Exception as e:
-                self.logger.debug(f"Signal generation error for {symbol}: {e}")
+                except Exception as e:
+                    self.logger.debug(f"[{name}] {base_symbol} error: {e}")
 
     def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
         """
