@@ -504,11 +504,12 @@ class TelegramNotifier:
         self._send_to(chat_id, msg)
 
 # ============================================================================
-# STRATEGY PARAMETERS - Simple Trend Following
+# STRATEGY PARAMETERS - TUNED FOR MAXIMUM PERFORMANCE
 # ============================================================================
 STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (cut losers fast)
-TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (let winners run)
-SIGNAL_COOLDOWN_SECONDS = 120 # 2 min cooldown between signals per symbol
+TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (let winners run) - calibrator overrides
+SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown (was 2 min - more aggressive)
+RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressive)
 
 # ============================================================================
 # TRADING SYMBOLS
@@ -1116,17 +1117,19 @@ class LiveTradingRunner:
 
         # ====================================================================
         # SIGNAL GENERATOR (Multi-Alpha Engine + ML Signal Adapter)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.signal_generator = None
         if SIGNAL_GENERATOR_AVAILABLE:
             try:
                 self.signal_generator = SignalGenerator(
-                    use_ml=True,  # Enable ML signal filtering
-                    ml_mode='confirm',  # Require both rule-based AND ML agreement
-                    min_confidence=0.40,  # Lowered threshold for more signals
-                    enable_ensemble=True  # Use ensemble meta-learner
+                    use_ml=True,            # Enable ML signal filtering
+                    ml_mode='filter',       # ML filters bad signals (more aggressive than 'confirm')
+                    min_confidence=0.35,    # Lowered from 0.40 for more signals
+                    ml_confidence_threshold=0.45,  # ML veto threshold
+                    use_enhanced_features=True     # Wavelet decomposition enabled
                 )
-                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Confirm mode)")
+                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode - AGGRESSIVE)")
             except Exception as e:
                 self.logger.warning(f"[ML] Signal generator init failed: {e}")
 
@@ -1146,27 +1149,29 @@ class LiveTradingRunner:
 
         # ====================================================================
         # CORRELATION MANAGER (Portfolio risk control)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.correlation_manager = None
         if CORRELATION_MANAGER_AVAILABLE:
             self.correlation_manager = CorrelationManager(
-                lookback_periods=60,
-                correlation_limit=0.70,  # Conservative: 70% max correlation
-                max_concentration=0.50   # Max 50% in correlated positions
+                lookback_periods=40,      # Shorter lookback (was 60) - more responsive
+                correlation_limit=0.85,   # Raised from 0.70 - allow more positions
+                max_concentration=0.70    # Raised from 0.50 - more aggressive allocation
             )
             self.logger.info("[CORRELATION] Correlation manager initialized (70% limit)")
 
         # ====================================================================
         # ORDER FLOW ANALYZERS (Microstructure signals)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
         if ORDER_FLOW_AVAILABLE:
             for symbol in self.base_symbols:
                 self.order_flow_analyzers[symbol] = OrderFlowAnalyzer(
-                    buffer_size=1000,
-                    adverse_threshold=0.6
+                    buffer_size=500,         # Smaller buffer (was 1000) - faster reaction
+                    adverse_threshold=0.75   # Raised from 0.6 - less filtering
                 )
-            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(self.base_symbols)} symbols")
+            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(self.base_symbols)} symbols (AGGRESSIVE)")
 
         # ====================================================================
         # CROSS-ASSET FEATURE ENGINEER (Inter-market relationships)
@@ -1206,23 +1211,24 @@ class LiveTradingRunner:
 
         # ====================================================================
         # CONTINUOUS LEARNING (Online model improvement)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.experience_buffer = None
         self.continuous_learner = None
         if CONTINUOUS_LEARNING_AVAILABLE:
             self.experience_buffer = ExperienceBuffer(
-                max_size=10000,
+                max_size=20000,            # Increased from 10000 - more history
                 save_path="storage/experiences"
             )
             self.continuous_learner = ContinuousLearner(
                 experience_buffer=self.experience_buffer,
                 models_path="storage/models",
-                min_experiences_for_update=100,
-                update_interval_hours=4.0,
-                enabled=True  # ENABLED for live trading
+                min_experiences_for_update=50,   # Lowered from 100 - faster learning
+                update_interval_hours=2.0,       # Reduced from 4h - more frequent updates
+                enabled=True
             )
             self.continuous_learner.start()
-            self.logger.info("[LEARNING] Continuous learner STARTED (online model improvement)")
+            self.logger.info("[LEARNING] Continuous learner STARTED (AGGRESSIVE: 50 min trades, 2h updates)")
 
         # ====================================================================
         # ONLINE LEARNING SAFEGUARDS - Wire to continuous learner
@@ -1624,11 +1630,11 @@ class LiveTradingRunner:
                     if CALIBRATOR_AVAILABLE and base_symbol in self.market_calibrators:
                         try:
                             calibrator = self.market_calibrators[base_symbol]
-                            # Check if recalibration needed (every 4 hours)
+                            # Check if recalibration needed (every 2 hours - more responsive)
                             last_cal_time = self.last_calibration_time.get(base_symbol)
                             needs_recal = (
                                 last_cal_time is None or
-                                (datetime.now() - last_cal_time).total_seconds() > 14400  # 4 hours
+                                (datetime.now() - last_cal_time).total_seconds() > 7200  # 2 hours
                             )
 
                             if needs_recal:
@@ -1770,26 +1776,32 @@ class LiveTradingRunner:
                             self.logger.debug(f"[{name}] Regime detection error: {e}")
 
                     # --- CORRELATION CHECK: Prevent over-concentration ---
+                    skip_correlation = False
                     if self.correlation_manager:
                         try:
                             # Check if new position would be too correlated with existing
                             open_positions = executor.get_open_positions()
                             if open_positions:
                                 open_symbols = [p.symbol.upper().replace('.X', '') for p in open_positions]
-                                # Simple correlation check: skip if same base currency in >2 positions
+                                # Count currency exposure across open positions
                                 base_currencies = []
                                 for s in open_symbols:
                                     if len(s) >= 6:
                                         base_currencies.extend([s[:3], s[3:6]])
                                 base_symbol_currencies = [base_symbol[:3], base_symbol[3:6]] if len(base_symbol) >= 6 else []
 
+                                # Skip if same currency appears in 3+ positions (was 2, more aggressive now)
                                 for curr in base_symbol_currencies:
-                                    if base_currencies.count(curr) >= 2:
-                                        self.logger.debug(f"[{name}] {symbol} skipped: correlation risk ({curr} overweight)")
+                                    if base_currencies.count(curr) >= 3:
+                                        self.logger.debug(f"[{name}] {symbol} skipped: correlation risk ({curr} in {base_currencies.count(curr)} positions)")
                                         self._track_filter_reason('correlation_filter')
-                                        continue
+                                        skip_correlation = True
+                                        break
                         except Exception as e:
                             self.logger.debug(f"[{name}] Correlation check error: {e}")
+
+                    if skip_correlation:
+                        continue
 
                     # --- ORDER FLOW CHECK: Confirm with microstructure ---
                     if ORDER_FLOW_AVAILABLE and base_symbol in self.order_flow_analyzers:
@@ -1858,7 +1870,7 @@ class LiveTradingRunner:
 
                     # Also check recently opened (race condition prevention)
                     if hasattr(self, '_recent_opens') and cooldown_key in self._recent_opens:
-                        if (now - self._recent_opens[cooldown_key]).total_seconds() < 300:
+                        if (now - self._recent_opens[cooldown_key]).total_seconds() < RACE_CONDITION_SECONDS:
                             continue
 
                     # ============================================================
