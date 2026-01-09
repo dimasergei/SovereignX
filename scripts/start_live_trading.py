@@ -829,6 +829,14 @@ from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
 # Account configs
 from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
 
+# Demo account for realistic paper trading (optional)
+try:
+    from config import demo_account
+    DEMO_ACCOUNT_AVAILABLE = True
+except ImportError:
+    DEMO_ACCOUNT_AVAILABLE = False
+    demo_account = None
+
 
 class LiveTradingRunner:
     """
@@ -927,6 +935,11 @@ class LiveTradingRunner:
             ("GFT_3", gft_account_3, "GFT", 10000),
             ("THE5ERS_1", the5ers_account, "THE5ERS", 5000),
         ]
+
+        # Add demo account if available (for realistic paper trading)
+        if DEMO_ACCOUNT_AVAILABLE and demo_account:
+            demo_balance = getattr(demo_account, "ACCOUNT_SIZE", 10000)
+            all_accounts.append(("DEMO_1", demo_account, "DEMO", demo_balance))
 
         # Show account status
         print("\nAccount Status:")
