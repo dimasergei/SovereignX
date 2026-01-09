@@ -247,16 +247,16 @@ position_size = kelly_fraction * 0.5 * account_equity
 
 ```python
 FOREX_SYMBOLS = [
-    'EURUSD',   # Most liquid, tightest spreads
-    'GBPUSD',   # Good volatility
-    'USDJPY',   # Session mover
-    'GBPJPY',   # Biggest mover (high volatility)
-    'AUDUSD',   # Commodity currency
-    'USDCAD',   # Oil correlated
-    'USDCHF',   # Safe haven
-    'EURJPY',   # Cross with good moves
-    'EURGBP',   # European cross
-    'NZDUSD',   # Carry trade candidate
+    'EURUSD.',   # Most liquid, tightest spreads
+    'GBPUSD.',   # Good volatility
+    'USDJPY.',   # Session mover
+    'GBPJPY.',   # Biggest mover (high volatility)
+    'AUDUSD.',   # Commodity currency
+    'USDCAD.',   # Oil correlated
+    'USDCHF.',   # Safe haven
+    'EURJPY.',   # Cross with good moves
+    'EURGBP.',   # European cross
+    'NZDUSD.',   # Carry trade candidate
 ]
 ```
 
@@ -266,7 +266,7 @@ FOREX_SYMBOLS = [
 |---------|--------|---------|
 | GFT | `.x` suffix | `EURUSD.x` |
 | THE5ERS | No suffix | `EURUSD` |
-| DEMO | No suffix | `EURUSD` |
+| DEMO (Forex.com) | `.` suffix | `EURUSD.` |
 
 ### Selection Criteria
 
