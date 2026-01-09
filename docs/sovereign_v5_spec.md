@@ -166,7 +166,7 @@ sovereign-v5/
    - Only filters OUT bad signals, doesn't require confirmation
 5. Return TradingSignal with:
    - action: 'long' | 'short' | 'neutral'
-   - confidence: 0.35 - 0.95
+   - confidence: 0.45 - 0.95
    - strategies_agreeing: list of confirming strategies
    - atr: current ATR value
 ```
@@ -291,7 +291,7 @@ FOREX_SYMBOLS = [
 ### Execution Flow
 
 ```
-1. Signal generated with confidence > 0.35
+1. Signal generated with confidence > 0.45
 2. Check all confluence gates (regime, correlation, order flow, filters)
 3. Calculate position size (Kelly + compliance)
 4. Validate minimum stop distance (broker requirement)
@@ -415,7 +415,7 @@ LEARNING_UPDATE_INTERVAL = 7200   # 2 hours
 
 # Signal Generator
 ml_mode = 'filter'                # ML only vetoes bad signals
-min_confidence = 0.35             # Entry threshold
+min_confidence = 0.45             # Entry threshold (balanced)
 ml_confidence_threshold = 0.45    # ML veto threshold
 
 # Correlation
