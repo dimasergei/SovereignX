@@ -50,6 +50,19 @@ try:
 except ImportError:
     PYTZ_AVAILABLE = False
 
+# Market simulation for realistic fills
+try:
+    from .market_simulation import (
+        MarketSimulator,
+        FillResult,
+        get_default_simulator,
+        TradingSession,
+        MarketCondition
+    )
+    MARKET_SIM_AVAILABLE = True
+except ImportError:
+    MARKET_SIM_AVAILABLE = False
+
 logger = logging.getLogger(__name__)
 
 
@@ -723,7 +736,9 @@ class PaperExecutor:
         account_type: str = "GFT",
         account_name: str = "Paper",
         state_file: Optional[str] = None,
-        config: Optional[Dict] = None
+        config: Optional[Dict] = None,
+        enable_realistic_fills: bool = True,
+        fill_aggression: float = 1.0
     ):
         """
         Initialize paper executor.
@@ -734,6 +749,8 @@ class PaperExecutor:
             account_name: Account identifier
             state_file: Path to save/load state (optional)
             config: Account configuration dict
+            enable_realistic_fills: Enable spread/slippage simulation (default True)
+            fill_aggression: Fill cost multiplier (1.0=realistic, 0.5=optimistic, 2.0=pessimistic)
         """
         self.initial_balance = initial_balance
         self.account_type = account_type.upper()
@@ -748,6 +765,29 @@ class PaperExecutor:
             self.state_file = os.path.join(repo_root, "storage", "state", f"{account_name}_paper.json")
 
         self.config = config or {}
+
+        # Realistic fill simulation
+        self.enable_realistic_fills = enable_realistic_fills and MARKET_SIM_AVAILABLE
+        self.fill_aggression = fill_aggression
+
+        # Initialize market simulator if available
+        self.market_simulator: Optional['MarketSimulator'] = None
+        if self.enable_realistic_fills:
+            try:
+                self.market_simulator = MarketSimulator(
+                    enable_slippage=True,
+                    enable_dynamic_spreads=True,
+                    enable_partial_fills=True,
+                    enable_requotes=True,
+                    aggression_factor=fill_aggression
+                )
+                logger.info(
+                    f"[{account_name}] Realistic fill simulation ENABLED "
+                    f"(aggression={fill_aggression})"
+                )
+            except Exception as e:
+                logger.warning(f"[{account_name}] Market simulator init failed: {e}")
+                self.enable_realistic_fills = False
 
         # Account state
         self.balance = initial_balance
@@ -781,6 +821,12 @@ class PaperExecutor:
         self.total_wins = 0.0
         self.total_losses = 0.0
 
+        # Fill simulation statistics
+        self.total_spread_cost = 0.0  # Total spread cost paid (USD estimate)
+        self.total_slippage_cost = 0.0  # Total slippage cost (USD estimate)
+        self.partial_fill_count = 0
+        self.requote_count = 0
+
         # Compliance
         self._init_compliance()
 
@@ -789,7 +835,7 @@ class PaperExecutor:
 
         logger.info(
             f"[{account_name}] Paper executor initialized: "
-            f"${initial_balance:.2f}, type={account_type}"
+            f"${initial_balance:.2f}, type={account_type}, realistic_fills={self.enable_realistic_fills}"
         )
 
     def _init_compliance(self):
@@ -846,20 +892,22 @@ class PaperExecutor:
         stop_loss: float,
         take_profit: float,
         signal_info: Optional[Dict] = None,
-        comment: str = ""
+        comment: str = "",
+        volatility: float = 0.0
     ) -> Tuple[bool, str, Optional[PaperPosition]]:
         """
-        Open a new paper position.
+        Open a new paper position with realistic fill simulation.
 
         Args:
             symbol: Trading symbol
             direction: "buy"/"long" or "sell"/"short"
             size: Position size
-            entry_price: Entry price
+            entry_price: Requested entry price (mid price)
             stop_loss: Stop loss price
             take_profit: Take profit price
             signal_info: Signal metadata
             comment: Trade comment
+            volatility: Current ATR% for spread/slippage calculation
 
         Returns:
             Tuple of (success, message, position)
@@ -875,27 +923,82 @@ class PaperExecutor:
             logger.warning(f"[{self.account_name}] Trade blocked: {compliance_msg}")
             return False, compliance_msg, None
 
-        # Create position
+        # =========================================================================
+        # REALISTIC FILL SIMULATION
+        # =========================================================================
+        actual_entry_price = entry_price
+        actual_size = size
+        fill_info = {}
+
+        if self.enable_realistic_fills and self.market_simulator:
+            try:
+                fill_result = self.market_simulator.get_fill_price(
+                    symbol=symbol,
+                    direction=direction,
+                    size=size,
+                    requested_price=entry_price,
+                    volatility=volatility
+                )
+
+                if fill_result.success:
+                    actual_entry_price = fill_result.fill_price
+                    actual_size = fill_result.filled_size
+
+                    # Track fill costs
+                    fill_info = {
+                        'spread_pips': fill_result.spread_pips,
+                        'slippage_pips': fill_result.slippage_pips,
+                        'total_cost_pips': fill_result.total_cost_pips,
+                        'partial_fill': fill_result.partial_fill,
+                        'requote': fill_result.requote,
+                        'session': fill_result.session.value,
+                        'condition': fill_result.condition.value,
+                        'fill_latency_ms': fill_result.fill_latency_ms,
+                    }
+
+                    # Update statistics
+                    if fill_result.partial_fill:
+                        self.partial_fill_count += 1
+                    if fill_result.requote:
+                        self.requote_count += 1
+
+                    # Estimate cost in USD (rough approximation)
+                    pip_value = self._estimate_pip_value(symbol, actual_size)
+                    self.total_spread_cost += fill_result.spread_pips * pip_value
+                    self.total_slippage_cost += fill_result.slippage_pips * pip_value
+
+                    dec = get_price_decimals(symbol)
+                    logger.info(
+                        f"[{self.account_name}] FILL: {symbol} {direction.upper()} "
+                        f"requested={entry_price:.{dec}f} filled={actual_entry_price:.{dec}f} "
+                        f"spread={fill_result.spread_pips:.1f}pips slip={fill_result.slippage_pips:.1f}pips "
+                        f"session={fill_result.session.value}"
+                    )
+
+            except Exception as e:
+                logger.debug(f"[{self.account_name}] Fill simulation error: {e}, using requested price")
+
+        # Create position with actual fill price
         position = PaperPosition(
             id=str(uuid.uuid4())[:8],
             symbol=symbol,
             direction=dir_enum,
-            size=size,
-            entry_price=entry_price,
+            size=actual_size,
+            entry_price=actual_entry_price,
             entry_time=datetime.now(),
             stop_loss=stop_loss,
             take_profit=take_profit,
-            current_price=entry_price,
-            highest_price=entry_price,
-            lowest_price=entry_price,
-            signal_info=signal_info or {},
+            current_price=actual_entry_price,
+            highest_price=actual_entry_price,
+            lowest_price=actual_entry_price,
+            signal_info={**(signal_info or {}), **{'fill_info': fill_info}},
             comment=comment
         )
 
         # Calculate initial trade idea risk %
         contract_size = get_contract_size(symbol)
-        stop_dist = abs(entry_price - stop_loss)
-        initial_risk = stop_dist * size * contract_size
+        stop_dist = abs(actual_entry_price - stop_loss)
+        initial_risk = stop_dist * actual_size * contract_size
         position.trade_idea_risk_pct = (initial_risk / self.equity * 100) if self.equity > 0 else 0
 
         self.open_positions[position.id] = position
@@ -904,12 +1007,36 @@ class PaperExecutor:
         dec = get_price_decimals(symbol)
         logger.info(
             f"[{self.account_name}] PAPER OPEN: {dir_enum.value.upper()} {symbol} "
-            f"size={size:.4f} @ {entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f} "
+            f"size={actual_size:.4f} @ {actual_entry_price:.{dec}f} SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f} "
             f"risk={position.trade_idea_risk_pct:.2f}%"
         )
 
         self._save_state()
         return True, "Position opened", position
+
+    def _estimate_pip_value(self, symbol: str, size: float) -> float:
+        """Estimate pip value in USD for cost tracking."""
+        symbol_upper = symbol.upper().replace('.X', '')
+        contract_size = get_contract_size(symbol)
+
+        # Standard forex: pip value ≈ $10 per standard lot
+        if any(fx in symbol_upper for fx in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'JPY']):
+            return 10.0 * size  # $10 per pip per lot
+
+        # Gold: pip value ≈ $10 per lot (0.10 = 1 pip)
+        if 'XAU' in symbol_upper:
+            return 10.0 * size
+
+        # Silver: pip value ≈ $50 per lot
+        if 'XAG' in symbol_upper:
+            return 50.0 * size
+
+        # Oil: pip value ≈ $1 per lot
+        if any(oil in symbol_upper for oil in ['XTI', 'XBR', 'OIL', 'WTI']):
+            return 1.0 * size
+
+        # Default
+        return 1.0 * size
 
     def update_positions(
         self,
@@ -1042,7 +1169,51 @@ class PaperExecutor:
                 else:
                     exit_price = pos.take_profit
 
-                pnl = pos.close(exit_price, close_status)
+                # =========================================================================
+                # REALISTIC STOP/TARGET EXIT SIMULATION
+                # Stop losses often slip in real markets during fast moves
+                # Take profits usually fill at or better than target
+                # =========================================================================
+                actual_exit_price = exit_price
+
+                if self.enable_realistic_fills and self.market_simulator:
+                    try:
+                        # Closing LONG = SELL, closing SHORT = BUY
+                        close_direction = "sell" if pos.direction == TradeDirection.LONG else "buy"
+
+                        # For stops, increase aggression (more slippage during fast moves)
+                        # For TPs, decrease aggression (limit orders fill better)
+                        temp_aggression = self.fill_aggression
+                        if close_status == PositionStatus.CLOSED_STOP:
+                            # Stops slip more - simulate 1.5x aggression
+                            self.market_simulator.aggression_factor = self.fill_aggression * 1.5
+                        else:
+                            # TPs fill better - simulate 0.5x aggression
+                            self.market_simulator.aggression_factor = self.fill_aggression * 0.5
+
+                        fill_result = self.market_simulator.get_fill_price(
+                            symbol=pos.symbol,
+                            direction=close_direction,
+                            size=pos.size,
+                            requested_price=exit_price,
+                            volatility=0.002  # Assume moderate volatility at stop/target
+                        )
+
+                        # Restore original aggression
+                        self.market_simulator.aggression_factor = temp_aggression
+
+                        if fill_result.success:
+                            actual_exit_price = fill_result.fill_price
+
+                            # Track exit fill costs
+                            pip_value = self._estimate_pip_value(pos.symbol, pos.size)
+                            self.total_spread_cost += fill_result.spread_pips * pip_value
+                            self.total_slippage_cost += fill_result.slippage_pips * pip_value
+
+                    except Exception as e:
+                        logger.debug(f"[{self.account_name}] Stop/target fill sim error: {e}")
+
+                pnl = pos.close(actual_exit_price, close_status)
                 self._record_trade(pos)
                 del self.open_positions[pos_id]
                 closed.append(pos)
@@ -1050,9 +1221,12 @@ class PaperExecutor:
 
                 dec = get_price_decimals(pos.symbol)
                 trade_duration = (pos.exit_time - pos.entry_time).total_seconds()
+                slip_info = ""
+                if self.enable_realistic_fills and actual_exit_price != exit_price:
+                    slip_info = f" (slipped from {exit_price:.{dec}f})"
                 logger.info(
                     f"[{self.account_name}] PAPER CLOSE: {pos.symbol} "
-                    f"{close_status.value} @ {exit_price:.{dec}f} P&L=${pnl:.2f} "
+                    f"{close_status.value} @ {actual_exit_price:.{dec}f}{slip_info} P&L=${pnl:.2f} "
                     f"(held {trade_duration:.0f}s)"
                 )
 
@@ -1060,7 +1234,7 @@ class PaperExecutor:
                 self.re_entry_candidates[pos.symbol] = {
                     "close_time": datetime.now(),
                     "direction": pos.direction.value,
-                    "close_price": exit_price,
+                    "close_price": actual_exit_price,
                     "signal_info": pos.signal_info,
                     "original_size": pos.original_size
                 }
@@ -1083,15 +1257,17 @@ class PaperExecutor:
         self,
         position_id: str,
         exit_price: float,
-        reason: str = "manual"
+        reason: str = "manual",
+        volatility: float = 0.0
     ) -> Tuple[bool, float]:
         """
-        Manually close a position.
+        Manually close a position with realistic fill simulation.
 
         Args:
             position_id: Position ID to close
-            exit_price: Exit price
+            exit_price: Requested exit price (mid price)
             reason: Close reason
+            volatility: Current ATR% for spread/slippage calculation
 
         Returns:
             Tuple of (success, realized_pnl)
@@ -1102,7 +1278,43 @@ class PaperExecutor:
         pos = self.open_positions[position_id]
         status = PositionStatus.CLOSED_MANUAL
 
-        pnl = pos.close(exit_price, status)
+        # =========================================================================
+        # REALISTIC EXIT FILL SIMULATION
+        # =========================================================================
+        actual_exit_price = exit_price
+
+        if self.enable_realistic_fills and self.market_simulator:
+            try:
+                # Closing a LONG = SELL, closing a SHORT = BUY
+                close_direction = "sell" if pos.direction == TradeDirection.LONG else "buy"
+
+                fill_result = self.market_simulator.get_fill_price(
+                    symbol=pos.symbol,
+                    direction=close_direction,
+                    size=pos.size,
+                    requested_price=exit_price,
+                    volatility=volatility
+                )
+
+                if fill_result.success:
+                    actual_exit_price = fill_result.fill_price
+
+                    # Track exit fill costs
+                    pip_value = self._estimate_pip_value(pos.symbol, pos.size)
+                    self.total_spread_cost += fill_result.spread_pips * pip_value
+                    self.total_slippage_cost += fill_result.slippage_pips * pip_value
+
+                    dec = get_price_decimals(pos.symbol)
+                    logger.debug(
+                        f"[{self.account_name}] EXIT FILL: {pos.symbol} "
+                        f"requested={exit_price:.{dec}f} filled={actual_exit_price:.{dec}f} "
+                        f"spread={fill_result.spread_pips:.1f}pips slip={fill_result.slippage_pips:.1f}pips"
+                    )
+
+            except Exception as e:
+                logger.debug(f"[{self.account_name}] Exit fill simulation error: {e}")
+
+        pnl = pos.close(actual_exit_price, status)
         self._record_trade(pos)
         del self.open_positions[position_id]
         self._update_balance(pnl)
@@ -1110,7 +1322,7 @@ class PaperExecutor:
         dec = get_price_decimals(pos.symbol)
         logger.info(
             f"[{self.account_name}] PAPER CLOSE (manual): {pos.symbol} "
-            f"@ {exit_price:.{dec}f} P&L=${pnl:.2f} reason={reason}"
+            f"@ {actual_exit_price:.{dec}f} P&L=${pnl:.2f} reason={reason}"
         )
 
         self._save_state()
@@ -1227,6 +1439,40 @@ class PaperExecutor:
             avg_loss=avg_loss,
             profit_factor=profit_factor
         )
+
+    def get_fill_statistics(self) -> Dict[str, Any]:
+        """
+        Get fill simulation statistics.
+
+        Returns statistics about spread/slippage costs incurred during paper trading.
+        This helps understand what real trading costs would be.
+        """
+        stats = {
+            'realistic_fills_enabled': self.enable_realistic_fills,
+            'fill_aggression': self.fill_aggression,
+            'total_spread_cost_usd': round(self.total_spread_cost, 2),
+            'total_slippage_cost_usd': round(self.total_slippage_cost, 2),
+            'total_fill_cost_usd': round(self.total_spread_cost + self.total_slippage_cost, 2),
+            'partial_fill_count': self.partial_fill_count,
+            'requote_count': self.requote_count,
+        }
+
+        # Add per-trade averages
+        if self.total_trades > 0:
+            # Each trade has entry + exit = 2 fills
+            total_fills = self.total_trades * 2
+            stats['avg_spread_cost_per_trade'] = round(self.total_spread_cost / self.total_trades, 2)
+            stats['avg_slippage_cost_per_trade'] = round(self.total_slippage_cost / self.total_trades, 2)
+            stats['avg_total_cost_per_trade'] = round(
+                (self.total_spread_cost + self.total_slippage_cost) / self.total_trades, 2
+            )
+
+        # Add simulator stats if available
+        if self.market_simulator:
+            sim_stats = self.market_simulator.get_statistics()
+            stats['simulator_stats'] = sim_stats
+
+        return stats
 
     def get_open_positions(self) -> List[PaperPosition]:
         """Get list of open positions."""

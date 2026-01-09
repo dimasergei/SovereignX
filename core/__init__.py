@@ -40,6 +40,17 @@ from .online_learning_safeguards import (
     OnlineUpdateTracker,
 )
 
+from .market_simulation import (
+    MarketSimulator,
+    FillResult,
+    SpreadConfig,
+    SlippageModel,
+    TradingSession,
+    MarketCondition,
+    get_default_simulator,
+    set_default_simulator,
+)
+
 
 __all__ = [
     # Exceptions
@@ -75,4 +86,14 @@ __all__ = [
     'OnlineLearningState',
     'MambaContextBuffer',
     'OnlineUpdateTracker',
+
+    # Market Simulation
+    'MarketSimulator',
+    'FillResult',
+    'SpreadConfig',
+    'SlippageModel',
+    'TradingSession',
+    'MarketCondition',
+    'get_default_simulator',
+    'set_default_simulator',
 ]
