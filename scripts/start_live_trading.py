@@ -356,8 +356,8 @@ class LiveTradingRunner(PaperTradingRunner):
         # Initialize live executors with their own MT5 connections
         self._init_live_executors()
 
-        # Initialize all the same components as paper trading
-        self._init_signal_generator()
+        # Initialize components (NO ML - using simple price action)
+        # self._init_signal_generator()  # REMOVED - using generate_simple_signal() instead
         self._init_position_sizer()
         self._init_telegram()
         self._init_news_calendar()
