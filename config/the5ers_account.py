@@ -19,56 +19,25 @@ ACCOUNT_TYPE = "THE5ERS"
 TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Full Portfolio - All symbols from paper trading (THE5ERS naming conventions)
-# ============================================================================
+# =============================================================================
+# SYMBOLS - Forex Only (THE5ERS naming - no suffix)
+# =============================================================================
+# Forex Only - Max leverage, tightest spreads, best liquidity
 
-# METALS
-METALS_SYMBOLS = ["XAUUSD", "XAGUSD"]
-
-# FOREX - Major pairs and volatile crosses
-FOREX_SYMBOLS = [
-    "EURUSD",   # Major
-    "GBPUSD",   # Volatile major
+SYMBOLS = [
+    "EURUSD",   # Most liquid, tightest spreads
+    "GBPUSD",   # Good volatility
     "USDJPY",   # Session mover
-    "GBPJPY",   # Biggest mover (GBP + JPY volatility)
+    "GBPJPY",   # Biggest mover (high volatility)
     "AUDUSD",   # Commodity currency
     "USDCAD",   # Oil correlated
     "USDCHF",   # Safe haven
+    "EURJPY",   # Good trending
+    "EURGBP",   # Tight range
+    "NZDUSD",   # Commodity currency
 ]
-
-# INDICES
-INDICES_SYMBOLS = [
-    "NAS100",   # Tech index (NASDAQ)
-    "SPX500",   # S&P 500
-    "US30",     # Dow Jones
-    "UK100",    # FTSE 100
-]
-
-# COMMODITIES (THE5ERS uses XTIUSD for WTI crude oil)
-COMMODITIES_SYMBOLS = [
-    "XTIUSD",   # WTI Crude oil (THE5ERS naming)
-]
-
-# US STOCKS (CFD) - check availability on THE5ERS MT5
-STOCKS_SYMBOLS = [
-    "AAPL",     # Apple
-    "NVDA",     # NVIDIA
-    "TSLA",     # Tesla
-    "MSFT",     # Microsoft
-    "AMZN",     # Amazon
-    "META",     # Meta
-    "JPM",      # JPMorgan
-]
-
-# CRYPTO - 24/7 trading
-CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
-
-# Combined symbol lists
-SYMBOLS = METALS_SYMBOLS + FOREX_SYMBOLS + INDICES_SYMBOLS + COMMODITIES_SYMBOLS + STOCKS_SYMBOLS
-ALL_SYMBOLS = SYMBOLS + CRYPTO_SYMBOLS
 
 TIMEFRAME = "M15"
-CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
 SCAN_INTERVAL = 60
 
 # ============================================================================

@@ -23,47 +23,25 @@ TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # =============================================================================
-# SYMBOLS - Forex.com Canada naming conventions
+# SYMBOLS - Forex Only (no suffix for Forex.com Canada)
 # =============================================================================
-# Forex.com typically uses standard naming without suffixes
-# Verify in your MT5 Market Watch and adjust if needed
+# Forex.com Canada uses standard naming without suffixes
 
-# METALS
-METALS_SYMBOLS = ["XAUUSD", "XAGUSD"]
-
-# FOREX - Major pairs
-FOREX_SYMBOLS = [
-    "EURUSD",
-    "GBPUSD",
-    "USDJPY",
-    "GBPJPY",
-    "AUDUSD",
-    "USDCAD",
-    "USDCHF",
+# Forex Only - Max leverage, tightest spreads, best liquidity
+SYMBOLS = [
+    "EURUSD",   # Most liquid, tightest spreads
+    "GBPUSD",   # Good volatility
+    "USDJPY",   # Session mover
+    "GBPJPY",   # Biggest mover (high volatility)
+    "AUDUSD",   # Commodity currency
+    "USDCAD",   # Oil correlated
+    "USDCHF",   # Safe haven
+    "EURJPY",   # Good trending
+    "EURGBP",   # Tight range
+    "NZDUSD",   # Commodity currency
 ]
-
-# INDICES (Forex.com naming - verify in Market Watch)
-# Common: US500, US30, USTEC, or SPX500, NAS100
-INDICES_SYMBOLS = [
-    "US500",    # S&P 500
-    "US30",     # Dow Jones
-    "USTEC",    # NASDAQ 100
-]
-
-# COMMODITIES
-COMMODITIES_SYMBOLS = [
-    "USOIL",    # WTI Crude oil (Forex.com may use USOIL or XTIUSD)
-]
-
-# CRYPTO (if available on Forex.com CA)
-CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
-
-# Combined
-SYMBOLS = METALS_SYMBOLS + FOREX_SYMBOLS + INDICES_SYMBOLS + COMMODITIES_SYMBOLS
-ALL_SYMBOLS = SYMBOLS + CRYPTO_SYMBOLS
 
 TIMEFRAME = "M15"
-CRYPTO_TIMEFRAME = "H1"
 SCAN_INTERVAL = 60
 
 # =============================================================================
