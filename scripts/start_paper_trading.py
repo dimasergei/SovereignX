@@ -431,6 +431,62 @@ def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, st
     return True, "Market open"
 
 
+# ============================================================================
+# SESSION FILTER - Only trade during high-volatility hours (EST timezone)
+# ============================================================================
+def is_good_trading_session() -> Tuple[bool, str]:
+    """
+    Check if current time is in a good trading session.
+
+    IMPORTANT: All times are in EST (US Eastern).
+
+    Good sessions (EST):
+    - London Open: 3:00 AM - 5:00 AM (HIGH volatility)
+    - London: 5:00 AM - 8:00 AM (Medium-High)
+    - London/NY Overlap: 8:00 AM - 11:00 AM (HIGHEST volatility)
+    - NY Morning: 11:00 AM - 12:00 PM (Medium)
+    - Asian Session: 11:00 PM - 2:00 AM (Medium for JPY)
+
+    Bad sessions to AVOID:
+    - Dead Zone: 12:00 PM - 5:00 PM (choppy, ranging)
+    - Rollover: 5:00 PM - 7:00 PM (spreads widen)
+    - Early Asian: 7:00 PM - 11:00 PM (low volatility)
+
+    Returns:
+        (is_good, reason): Tuple of boolean and description
+    """
+    try:
+        import pytz
+        est = pytz.timezone('US/Eastern')
+        hour = datetime.now(est).hour
+    except ImportError:
+        # Fallback: approximate EST as UTC-5
+        utc_hour = datetime.utcnow().hour
+        hour = (utc_hour - 5) % 24
+
+    # Good sessions
+    if 3 <= hour < 5:
+        return True, "London Open - HIGH volatility"
+    elif 5 <= hour < 8:
+        return True, "London Session - Medium-High volatility"
+    elif 8 <= hour < 11:
+        return True, "London/NY Overlap - HIGHEST volatility"
+    elif 11 <= hour < 12:
+        return True, "NY Morning - Medium volatility"
+    elif 23 <= hour or hour < 2:
+        return True, "Asian Session - Medium volatility (JPY)"
+
+    # Bad sessions - avoid trading
+    elif 12 <= hour < 17:
+        return False, "Dead Zone (12 PM - 5 PM) - choppy, avoid"
+    elif 17 <= hour < 19:
+        return False, "Rollover period (5 PM - 7 PM) - spreads wide"
+    elif 19 <= hour < 23:
+        return False, "Early Asian (7 PM - 11 PM) - low volatility"
+    else:
+        return False, "Unknown session"
+
+
 # Trading parameters
 TIMEFRAME = "M15"
 CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
@@ -1254,6 +1310,13 @@ class PaperTradingRunner:
         else:
             self.logger.warning("[MARKET] All markets closed - no trading until markets reopen")
 
+        # Log current trading session
+        is_good_session, session_reason = is_good_trading_session()
+        if is_good_session:
+            self.logger.info(f"[SESSION] ✓ {session_reason}")
+        else:
+            self.logger.warning(f"[SESSION] ✗ {session_reason} - new trades blocked")
+
         # Refresh news calendar
         self.news_calendar.refresh()
 
@@ -1908,6 +1971,12 @@ class PaperTradingRunner:
 
         for name, executor in self.executors.items():
             try:
+                # Check trading session - only trade during high-volatility hours
+                is_good_session, session_reason = is_good_trading_session()
+                if not is_good_session:
+                    self.logger.debug(f"[{name}] Session filter: {session_reason}")
+                    continue
+
                 # Check news blackout
                 if self.news_calendar.is_blackout_period(executor.account_type):
                     blackout_info = self.news_calendar.get_blackout_info(executor.account_type)
