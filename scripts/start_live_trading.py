@@ -1225,12 +1225,27 @@ class LiveTradingRunner:
             self.logger.info("[LEARNING] Continuous learner STARTED (online model improvement)")
 
         # ====================================================================
-        # ONLINE LEARNING SAFEGUARDS
+        # ONLINE LEARNING SAFEGUARDS - Wire to continuous learner
         # ====================================================================
         self.online_safeguard = None
         if SAFEGUARDS_AVAILABLE:
-            self.online_safeguard = OnlineSafeguard()
-            self.logger.info("[SAFEGUARDS] Online learning safeguards initialized")
+            try:
+                self.online_safeguard = OnlineSafeguard(
+                    config={'enabled': True},  # Enable safeguards
+                    notifier=self.telegram
+                )
+                # Connect safeguards to continuous learner
+                if self.continuous_learner:
+                    self.continuous_learner.set_safeguards(self.online_safeguard)
+                    self.logger.info("[SAFEGUARDS] Online learning safeguards CONNECTED to continuous learner")
+                else:
+                    self.logger.info("[SAFEGUARDS] Online learning safeguards initialized (standalone)")
+            except Exception as e:
+                self.logger.warning(f"[SAFEGUARDS] Initialization failed: {e}")
+
+        # Calibration cache - stores latest calibration per symbol
+        self.calibration_cache: Dict[str, Any] = {}
+        self.last_calibration_time: Dict[str, datetime] = {}
 
         # Track filtered signals for analysis
         self.filtered_signals = 0
@@ -1603,6 +1618,38 @@ class LiveTradingRunner:
                     current_ask = tick['ask']
 
                     # ============================================================
+                    # 2.5 MARKET CALIBRATION (Derive parameters from market data)
+                    # ============================================================
+                    calibration = None
+                    if CALIBRATOR_AVAILABLE and base_symbol in self.market_calibrators:
+                        try:
+                            calibrator = self.market_calibrators[base_symbol]
+                            # Check if recalibration needed (every 4 hours)
+                            last_cal_time = self.last_calibration_time.get(base_symbol)
+                            needs_recal = (
+                                last_cal_time is None or
+                                (datetime.now() - last_cal_time).total_seconds() > 14400  # 4 hours
+                            )
+
+                            if needs_recal:
+                                # Get H1 data for calibration (needs 500+ bars ideally)
+                                cal_df = connector.get_rates(symbol, 'H1', 500)
+                                if cal_df is not None and len(cal_df) >= 100:
+                                    calibration = calibrator.calibrate_all(cal_df)
+                                    self.calibration_cache[base_symbol] = calibration
+                                    self.last_calibration_time[base_symbol] = datetime.now()
+                                    self.logger.info(
+                                        f"[CALIBRATOR] {base_symbol}: regime={calibration.current_regime}, "
+                                        f"H={calibration.hurst_exponent:.2f}, "
+                                        f"SL_mult={calibration.stop_loss_atr_multiple:.2f}, "
+                                        f"TP_mult={calibration.take_profit_atr_multiple:.2f}"
+                                    )
+                            else:
+                                calibration = self.calibration_cache.get(base_symbol)
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Calibration error: {e}")
+
+                    # ============================================================
                     # 3. GENERATE ML SIGNAL (Multi-Alpha Engine + ML Adapter)
                     # ============================================================
                     sig = None
@@ -1614,10 +1661,11 @@ class LiveTradingRunner:
                             # Get OHLCV DataFrame for signal generation
                             df = connector.get_rates(symbol, 'M15', 200)
                             if df is not None and len(df) >= 50:
-                                # Generate signal using full ML system
+                                # Generate signal using full ML system + calibration
                                 trading_signal = self.signal_generator.generate_signal(
                                     df=df,
-                                    symbol=base_symbol
+                                    symbol=base_symbol,
+                                    calibration=calibration  # Pass calibration for adaptive params
                                 )
 
                                 if trading_signal.action != 'neutral':
@@ -1627,7 +1675,8 @@ class LiveTradingRunner:
                                         'atr': trading_signal.atr,
                                         'primary_strategy': trading_signal.primary_strategy,
                                         'strategies_agreeing': trading_signal.strategies_agreeing,
-                                        'position_scalar': trading_signal.position_scalar
+                                        'position_scalar': trading_signal.position_scalar,
+                                        'calibration': calibration  # Store for SL/TP calculation
                                     }
                                     # Store ML features for continuous learning
                                     ml_features = self._extract_ml_features(df)
@@ -1830,15 +1879,26 @@ class LiveTradingRunner:
                     current_price = current_ask if action == 'long' else current_bid
 
                     # ============================================================
-                    # 8. CALCULATE ATR-BASED SL/TP (2:1 R:R)
+                    # 8. CALCULATE ATR-BASED SL/TP (calibrated or default 2:1 R:R)
                     # ============================================================
                     atr = sig['atr'] if sig['atr'] > 0 else current_price * 0.01
-                    if action == "long":
-                        stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
-                        take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
+
+                    # Use calibrated SL/TP multipliers if available, else defaults
+                    cal = sig.get('calibration')
+                    if cal and hasattr(cal, 'stop_loss_atr_multiple'):
+                        sl_mult = cal.stop_loss_atr_multiple
+                        tp_mult = cal.take_profit_atr_multiple
+                        self.logger.debug(f"[{name}] {symbol} using calibrated SL={sl_mult:.2f} TP={tp_mult:.2f}")
                     else:
-                        stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
-                        take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
+                        sl_mult = STOP_LOSS_ATR_MULT
+                        tp_mult = TAKE_PROFIT_ATR_MULT
+
+                    if action == "long":
+                        stop_loss = current_price - (atr * sl_mult)
+                        take_profit = current_price + (atr * tp_mult)
+                    else:
+                        stop_loss = current_price + (atr * sl_mult)
+                        take_profit = current_price - (atr * tp_mult)
 
                     # ============================================================
                     # 9. VALIDATE MINIMUM STOP DISTANCE (broker requirement)
