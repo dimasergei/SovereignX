@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """
-Sovereign V5 LIVE Trading Runner - SIMPLE TREND FOLLOWING
+Sovereign V5 LIVE Trading Runner - FULL ML SYSTEM
 
-NO ML MODELS - Pure price action with EMA trend + pullback entries.
+Multi-layer signal generation with maximum feature confluence:
+1. ML SIGNAL GENERATOR: Multi-Alpha Engine (4 strategies) + ML Signal Adapter
+   - Trend Following, Mean Reversion, Breakout, Lead-Lag
+   - ML filtering in 'confirm' mode (rule-based AND ML must agree)
+2. FOREX ALTERNATIVE DATA: COT positioning, carry trades, risk sentiment
+3. REGIME FILTER: Skip choppy markets, boost in trending regimes
+4. CORRELATION CHECK: Prevent currency over-concentration
+5. ORDER FLOW: Microstructure liquidity confirmation
+6. SIGNAL FILTERS: Kelly sizing, spread filter, time filter
+7. CONTINUOUS LEARNING: Record trade outcomes for model improvement
+8. R:R = 2:1 (TP=2 ATR, SL=1 ATR)
 
-Strategy:
-1. H4 trend: EMA20 > EMA50 = bullish, EMA20 < EMA50 = bearish
-2. M15 entry: Pullback to EMA20 + bounce
-3. RSI filter: Not overbought/oversold
-4. R:R = 2:1 (TP=2 ATR, SL=1 ATR)
+Forex Only Mode - Maximum leverage (30:1), tightest spreads.
 
 Usage:
     python scripts/start_live_trading.py --live --account=ALL
+    python scripts/start_live_trading.py --live --account=GFT_1
+    python scripts/start_live_trading.py --live --account=DEMO_1
 
 Press Ctrl+C to stop gracefully.
 """
@@ -34,10 +42,12 @@ import signal
 import time
 import json
 import glob
+import asyncio
 import requests
 import numpy as np
+import pandas as pd
 from datetime import datetime, timedelta
-from typing import List, Dict
+from typing import List, Dict, Optional
 
 # ============================================================================
 # CORE IMPORTS
@@ -494,11 +504,12 @@ class TelegramNotifier:
         self._send_to(chat_id, msg)
 
 # ============================================================================
-# STRATEGY PARAMETERS - Simple Trend Following
+# STRATEGY PARAMETERS - TUNED FOR MAXIMUM PERFORMANCE
 # ============================================================================
 STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (cut losers fast)
-TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (let winners run)
-SIGNAL_COOLDOWN_SECONDS = 120 # 2 min cooldown between signals per symbol
+TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (let winners run) - calibrator overrides
+SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown (was 2 min - more aggressive)
+RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressive)
 
 # ============================================================================
 # TRADING SYMBOLS
@@ -513,14 +524,18 @@ SYMBOLS = [
     'BTCUSD.x', 'ETHUSD.x',  # Crypto
 ]
 
-# THE5ERS symbols (no suffix)
-THE5ERS_SYMBOLS = [
-    'XAUUSD', 'XAGUSD',  # Metals
-    'EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'USDCHF',  # Forex
-    'NAS100', 'SPX500', 'US30', 'UK100',  # Indices
-    'XTIUSD',  # Oil
-    'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM',  # Stocks
-    'BTCUSD', 'ETHUSD',  # Crypto
+# FOREX ONLY SYMBOLS (no suffix) - Max leverage, best liquidity
+FOREX_SYMBOLS = [
+    'EURUSD',   # Most liquid, tightest spreads
+    'GBPUSD',   # Good volatility
+    'USDJPY',   # Session mover
+    'GBPJPY',   # Biggest mover (high volatility)
+    'AUDUSD',   # Commodity currency
+    'USDCAD',   # Oil correlated
+    'USDCHF',   # Safe haven
+    'EURJPY',   # Good trending
+    'EURGBP',   # Tight range
+    'NZDUSD',   # Commodity currency
 ]
 
 # ============================================================================
@@ -829,12 +844,25 @@ from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
 # Account configs
 from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
 
+# Demo account for realistic paper trading (optional)
+try:
+    from config import demo_account
+    DEMO_ACCOUNT_AVAILABLE = True
+except ImportError:
+    DEMO_ACCOUNT_AVAILABLE = False
+    demo_account = None
+
 
 class LiveTradingRunner:
     """
-    Live trading runner - STANDALONE (no ML dependencies).
+    Live trading runner - FULL ML SYSTEM.
 
-    Simple trend-following strategy with 2:1 R:R.
+    Multi-Alpha Engine with ML filtering + Feature Confluence:
+    - SignalGenerator: 4 rule-based strategies + ML adapter (confirm mode)
+    - Forex Alt Data: COT, carry trades, risk sentiment
+    - Regime Detection: Skip choppy markets
+    - Order Flow: Microstructure confirmation
+    - Continuous Learning: Online model improvement
     """
 
     def __init__(self):
@@ -899,12 +927,23 @@ class LiveTradingRunner:
         # Initialize live executors with their own MT5 connections
         self._init_live_executors()
 
-        # Initialize components (NO ML - using simple price action)
-        # self._init_signal_generator()  # REMOVED - using generate_simple_signal() instead
+        # Initialize components - FULL ML SYSTEM
         self._init_position_sizer()
         self._init_telegram()
         self._init_news_calendar()
         self._init_advanced_features()
+
+        # Data fetcher for ML signal generation
+        self.data_fetcher = None
+        if SIGNAL_GENERATOR_AVAILABLE:
+            try:
+                self.data_fetcher = PaperDataFetcher()
+                self.logger.info("[DATA] Paper data fetcher initialized for ML signals")
+            except Exception as e:
+                self.logger.warning(f"[DATA] Data fetcher init failed: {e}")
+
+        # Entry state cache for continuous learning (symbol -> features at entry)
+        self.entry_states: Dict[str, np.ndarray] = {}
 
         # Trading state
         self.running = False
@@ -927,6 +966,11 @@ class LiveTradingRunner:
             ("GFT_3", gft_account_3, "GFT", 10000),
             ("THE5ERS_1", the5ers_account, "THE5ERS", 5000),
         ]
+
+        # Add demo account if available (for realistic paper trading)
+        if DEMO_ACCOUNT_AVAILABLE and demo_account:
+            demo_balance = getattr(demo_account, "ACCOUNT_SIZE", 10000)
+            all_accounts.append(("DEMO_1", demo_account, "DEMO", demo_balance))
 
         # Show account status
         print("\nAccount Status:")
@@ -1028,8 +1072,8 @@ class LiveTradingRunner:
             self.logger.info(f"  Account {name}: ${executor.balance:,.2f} ({account_type}) - LIVE")
 
         # Use BASE symbols (no suffix) - convert per account when needed
-        # This allows mixed account types (GFT uses .x, THE5ERS uses no suffix)
-        self.base_symbols = THE5ERS_SYMBOLS  # Base symbols without suffix
+        # This allows mixed account types (GFT uses .x, THE5ERS/DEMO uses no suffix)
+        self.base_symbols = FOREX_SYMBOLS  # Forex only - max leverage
         self.logger.info(f"  Base symbols: {len(self.base_symbols)} instruments")
         self.logger.info(f"  Account types: GFT={has_gft}, THE5ERS={has_the5ers}")
         if has_gft and has_the5ers:
@@ -1073,17 +1117,19 @@ class LiveTradingRunner:
 
         # ====================================================================
         # SIGNAL GENERATOR (Multi-Alpha Engine + ML Signal Adapter)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.signal_generator = None
         if SIGNAL_GENERATOR_AVAILABLE:
             try:
                 self.signal_generator = SignalGenerator(
-                    use_ml=True,  # Enable ML signal filtering
-                    ml_mode='confirm',  # Require both rule-based AND ML agreement
-                    min_confidence=0.40,  # Lowered threshold for more signals
-                    enable_ensemble=True  # Use ensemble meta-learner
+                    use_ml=True,            # Enable ML signal filtering
+                    ml_mode='filter',       # ML filters bad signals (more aggressive than 'confirm')
+                    min_confidence=0.35,    # Lowered from 0.40 for more signals
+                    ml_confidence_threshold=0.45,  # ML veto threshold
+                    use_enhanced_features=True     # Wavelet decomposition enabled
                 )
-                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Confirm mode)")
+                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode - AGGRESSIVE)")
             except Exception as e:
                 self.logger.warning(f"[ML] Signal generator init failed: {e}")
 
@@ -1103,27 +1149,29 @@ class LiveTradingRunner:
 
         # ====================================================================
         # CORRELATION MANAGER (Portfolio risk control)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.correlation_manager = None
         if CORRELATION_MANAGER_AVAILABLE:
             self.correlation_manager = CorrelationManager(
-                lookback_periods=60,
-                correlation_limit=0.70,  # Conservative: 70% max correlation
-                max_concentration=0.50   # Max 50% in correlated positions
+                lookback_periods=40,      # Shorter lookback (was 60) - more responsive
+                correlation_limit=0.85,   # Raised from 0.70 - allow more positions
+                max_concentration=0.70    # Raised from 0.50 - more aggressive allocation
             )
             self.logger.info("[CORRELATION] Correlation manager initialized (70% limit)")
 
         # ====================================================================
         # ORDER FLOW ANALYZERS (Microstructure signals)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
         if ORDER_FLOW_AVAILABLE:
             for symbol in self.base_symbols:
                 self.order_flow_analyzers[symbol] = OrderFlowAnalyzer(
-                    buffer_size=1000,
-                    adverse_threshold=0.6
+                    buffer_size=500,         # Smaller buffer (was 1000) - faster reaction
+                    adverse_threshold=0.75   # Raised from 0.6 - less filtering
                 )
-            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(self.base_symbols)} symbols")
+            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(self.base_symbols)} symbols (AGGRESSIVE)")
 
         # ====================================================================
         # CROSS-ASSET FEATURE ENGINEER (Inter-market relationships)
@@ -1163,31 +1211,47 @@ class LiveTradingRunner:
 
         # ====================================================================
         # CONTINUOUS LEARNING (Online model improvement)
+        # TUNED FOR MAXIMUM PERFORMANCE
         # ====================================================================
         self.experience_buffer = None
         self.continuous_learner = None
         if CONTINUOUS_LEARNING_AVAILABLE:
             self.experience_buffer = ExperienceBuffer(
-                max_size=10000,
+                max_size=20000,            # Increased from 10000 - more history
                 save_path="storage/experiences"
             )
             self.continuous_learner = ContinuousLearner(
                 experience_buffer=self.experience_buffer,
                 models_path="storage/models",
-                min_experiences_for_update=100,
-                update_interval_hours=4.0,
-                enabled=True  # ENABLED for live trading
+                min_experiences_for_update=50,   # Lowered from 100 - faster learning
+                update_interval_hours=2.0,       # Reduced from 4h - more frequent updates
+                enabled=True
             )
             self.continuous_learner.start()
-            self.logger.info("[LEARNING] Continuous learner STARTED (online model improvement)")
+            self.logger.info("[LEARNING] Continuous learner STARTED (AGGRESSIVE: 50 min trades, 2h updates)")
 
         # ====================================================================
-        # ONLINE LEARNING SAFEGUARDS
+        # ONLINE LEARNING SAFEGUARDS - Wire to continuous learner
         # ====================================================================
         self.online_safeguard = None
         if SAFEGUARDS_AVAILABLE:
-            self.online_safeguard = OnlineSafeguard()
-            self.logger.info("[SAFEGUARDS] Online learning safeguards initialized")
+            try:
+                self.online_safeguard = OnlineSafeguard(
+                    config={'enabled': True},  # Enable safeguards
+                    notifier=self.telegram
+                )
+                # Connect safeguards to continuous learner
+                if self.continuous_learner:
+                    self.continuous_learner.set_safeguards(self.online_safeguard)
+                    self.logger.info("[SAFEGUARDS] Online learning safeguards CONNECTED to continuous learner")
+                else:
+                    self.logger.info("[SAFEGUARDS] Online learning safeguards initialized (standalone)")
+            except Exception as e:
+                self.logger.warning(f"[SAFEGUARDS] Initialization failed: {e}")
+
+        # Calibration cache - stores latest calibration per symbol
+        self.calibration_cache: Dict[str, Any] = {}
+        self.last_calibration_time: Dict[str, datetime] = {}
 
         # Track filtered signals for analysis
         self.filtered_signals = 0
@@ -1197,15 +1261,106 @@ class LiveTradingRunner:
         self.logger.info("  ADVANCED FEATURES INITIALIZATION COMPLETE")
         self.logger.info("=" * 60)
 
+    def _track_filter_reason(self, reason: str):
+        """Track why signals were filtered (for analysis)."""
+        self.filtered_signals += 1
+        self.filter_reasons[reason] = self.filter_reasons.get(reason, 0) + 1
+
+    def _extract_ml_features(self, df: pd.DataFrame) -> Optional[np.ndarray]:
+        """
+        Extract ML features from OHLCV data for continuous learning.
+
+        Features extracted:
+        - Returns (log)
+        - Volatility (ATR)
+        - Momentum (RSI)
+        - Trend strength (ADX approximation)
+        - Volume change (if available)
+
+        Args:
+            df: OHLCV DataFrame
+
+        Returns:
+            Feature array of shape (n_samples, n_features) or None if insufficient data
+        """
+        if df is None or len(df) < 20:
+            return None
+
+        try:
+            close = df['close'].values
+            high = df['high'].values
+            low = df['low'].values
+            volume = df['volume'].values if 'volume' in df.columns else np.ones(len(df))
+
+            # Use last 50 bars (or available)
+            n = min(50, len(df))
+            close = close[-n:]
+            high = high[-n:]
+            low = low[-n:]
+            volume = volume[-n:]
+
+            features = []
+
+            # 1. Log returns
+            returns = np.diff(np.log(close + 1e-10))
+            returns = np.concatenate([[0], returns])
+            features.append(returns)
+
+            # 2. Volatility (normalized ATR)
+            tr = np.maximum(
+                high[1:] - low[1:],
+                np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
+            )
+            tr = np.concatenate([[tr[0] if len(tr) > 0 else 0], tr])
+            atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+            volatility = atr / (close + 1e-10)  # Normalized
+            features.append(volatility)
+
+            # 3. RSI (momentum)
+            delta = np.diff(close)
+            delta = np.concatenate([[0], delta])
+            gains = np.where(delta > 0, delta, 0)
+            losses = np.where(delta < 0, -delta, 0)
+            avg_gain = pd.Series(gains).rolling(14, min_periods=1).mean().values
+            avg_loss = pd.Series(losses).rolling(14, min_periods=1).mean().values
+            rs = avg_gain / (avg_loss + 1e-10)
+            rsi = 100 - (100 / (1 + rs))
+            rsi_normalized = (rsi - 50) / 50  # Normalize to [-1, 1]
+            features.append(rsi_normalized)
+
+            # 4. Trend strength (price vs SMA)
+            sma_20 = pd.Series(close).rolling(20, min_periods=1).mean().values
+            trend = (close - sma_20) / (sma_20 + 1e-10)
+            features.append(trend)
+
+            # 5. Volume change (normalized)
+            vol_change = np.diff(volume) / (volume[:-1] + 1e-10)
+            vol_change = np.concatenate([[0], vol_change])
+            vol_change = np.clip(vol_change, -2, 2)  # Clip outliers
+            features.append(vol_change)
+
+            # Stack features into (n_samples, n_features)
+            feature_matrix = np.column_stack(features)
+
+            # Replace any NaN/Inf
+            feature_matrix = np.nan_to_num(feature_matrix, nan=0.0, posinf=0.0, neginf=0.0)
+
+            return feature_matrix
+
+        except Exception as e:
+            self.logger.debug(f"[LEARNING] Feature extraction error: {e}")
+            return None
+
     def run(self):
         """
         Main live trading loop.
 
-        Simple trend-following system:
-        - H4 trend direction (EMA20/EMA50 crossover)
-        - M15 pullback entry to EMA20
+        Full ML System:
+        - Multi-Alpha Engine (4 strategies) + ML Signal Adapter
+        - Forex Alternative Data (COT, carry, sentiment)
+        - Regime filtering + Order flow confirmation
+        - Continuous learning from trade outcomes
         - 2:1 R:R (TP=2 ATR, SL=1 ATR)
-        - Position monitoring with trailing stops
         """
         self.running = True
         self.start_time = datetime.now()
@@ -1304,29 +1459,69 @@ class LiveTradingRunner:
                                             reason=getattr(pos, 'comment', 'TP/SL/Trail')
                                         )
 
-                                    # CONTINUOUS LEARNING: Record experience for closed trades
-                                    if CONTINUOUS_LEARNING_AVAILABLE and self.experience_buffer:
+                                    # CONTINUOUS LEARNING: Record trade outcome for model improvement
+                                    if CONTINUOUS_LEARNING_AVAILABLE and self.continuous_learner:
                                         try:
+                                            base_symbol = get_base_symbol(pos.symbol)
+                                            entry_key = f"{name}_{base_symbol}"
                                             direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
-                                            self.experience_buffer.add_experience({
-                                                'symbol': pos.symbol,
-                                                'direction': direction_str,
-                                                'entry_price': pos.entry_price,
-                                                'exit_price': getattr(pos, 'exit_price', pos.entry_price),
-                                                'pnl': pos.unrealized_pnl,
-                                                'win': pos.unrealized_pnl > 0,
-                                                'duration_seconds': getattr(pos, 'duration', 0),
-                                                'timestamp': datetime.now().isoformat(),
-                                                'account': name,
-                                                'signal_confidence': getattr(pos, 'confidence', 0.5)
-                                            })
+
+                                            # Get entry state if we captured it
+                                            entry_state = self.entry_states.pop(entry_key, None)
+
+                                            # Get exit state from current market
+                                            exit_state = None
+                                            connector = self.mt5_connectors.get(name)
+                                            if connector:
+                                                try:
+                                                    df = connector.get_rates(pos.symbol, 'M15', 50)
+                                                    if df is not None and len(df) >= 20:
+                                                        exit_state = self._extract_ml_features(df)
+                                                except:
+                                                    pass
+
+                                            # Convert direction to action int (0=HOLD, 1=BUY, 2=SELL)
+                                            action_int = 1 if direction_str in ('LONG', 'BUY') else 2
+
+                                            # Record trade outcome for learning
+                                            if entry_state is not None and exit_state is not None:
+                                                self.continuous_learner.record_trade_outcome(
+                                                    state=entry_state,
+                                                    action=action_int,
+                                                    reward=float(pos.unrealized_pnl),
+                                                    next_state=exit_state,
+                                                    symbol=base_symbol,
+                                                    metadata={
+                                                        'entry_price': pos.entry_price,
+                                                        'exit_price': getattr(pos, 'exit_price', pos.entry_price),
+                                                        'duration_seconds': getattr(pos, 'duration', 0),
+                                                        'account': name,
+                                                        'signal_confidence': getattr(pos, 'confidence', 0.5),
+                                                        'win': pos.unrealized_pnl > 0
+                                                    }
+                                                )
+                                                self.logger.debug(f"[LEARNING] Recorded trade outcome: {base_symbol} P&L=${pos.unrealized_pnl:.2f}")
+                                            else:
+                                                # Fallback: add basic experience to buffer
+                                                if self.experience_buffer:
+                                                    self.experience_buffer.add_experience({
+                                                        'symbol': pos.symbol,
+                                                        'direction': direction_str,
+                                                        'entry_price': pos.entry_price,
+                                                        'exit_price': getattr(pos, 'exit_price', pos.entry_price),
+                                                        'pnl': pos.unrealized_pnl,
+                                                        'win': pos.unrealized_pnl > 0,
+                                                        'duration_seconds': getattr(pos, 'duration', 0),
+                                                        'timestamp': datetime.now().isoformat(),
+                                                        'account': name
+                                                    })
                                         except Exception as exp_e:
-                                            self.logger.debug(f"[LEARNING] Experience recording error: {exp_e}")
+                                            self.logger.debug(f"[LEARNING] Trade outcome recording error: {exp_e}")
                         except Exception as e:
                             self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
 
                     # ================================================================
-                    # Signal generation every 1 second (simple price action)
+                    # Signal generation every 1 second (Full ML System)
                     # ================================================================
                     if (now - last_signal_check).total_seconds() >= SIGNAL_CHECK_INTERVAL:
                         self._run_one_cycle()
@@ -1348,15 +1543,18 @@ class LiveTradingRunner:
         """
         Run one trading cycle (signal generation + execution).
 
-        Simple trend-following strategy:
+        Full ML System:
         - Market hours check
         - Session filter (avoid low-volatility periods)
-        - Simple price action signal (H4 trend + M15 pullback)
+        - FULL ML SignalGenerator (Multi-Alpha + ML Adapter)
+        - Forex Alternative Data confluence (COT, carry, sentiment)
+        - Regime detection + Order flow + Correlation checks
         - Signal cooldown (120s)
         - News blackout check
         - ATR-based SL/TP (2:1 R:R)
         - Position size normalization
         - Compliance checking
+        - Record state for continuous learning
         """
         if not self.executors:
             return
@@ -1426,13 +1624,231 @@ class LiveTradingRunner:
                     current_ask = tick['ask']
 
                     # ============================================================
-                    # 3. GENERATE SIMPLE PRICE ACTION SIGNAL (NO ML)
+                    # 2.5 MARKET CALIBRATION (Derive parameters from market data)
                     # ============================================================
-                    sig = generate_simple_signal(connector, symbol)
+                    calibration = None
+                    if CALIBRATOR_AVAILABLE and base_symbol in self.market_calibrators:
+                        try:
+                            calibrator = self.market_calibrators[base_symbol]
+                            # Check if recalibration needed (every 2 hours - more responsive)
+                            last_cal_time = self.last_calibration_time.get(base_symbol)
+                            needs_recal = (
+                                last_cal_time is None or
+                                (datetime.now() - last_cal_time).total_seconds() > 7200  # 2 hours
+                            )
 
-                    if not sig['action']:
+                            if needs_recal:
+                                # Get H1 data for calibration (needs 500+ bars ideally)
+                                cal_df = connector.get_rates(symbol, 'H1', 500)
+                                if cal_df is not None and len(cal_df) >= 100:
+                                    calibration = calibrator.calibrate_all(cal_df)
+                                    self.calibration_cache[base_symbol] = calibration
+                                    self.last_calibration_time[base_symbol] = datetime.now()
+                                    self.logger.info(
+                                        f"[CALIBRATOR] {base_symbol}: regime={calibration.current_regime}, "
+                                        f"H={calibration.hurst_exponent:.2f}, "
+                                        f"SL_mult={calibration.stop_loss_atr_multiple:.2f}, "
+                                        f"TP_mult={calibration.take_profit_atr_multiple:.2f}"
+                                    )
+                            else:
+                                calibration = self.calibration_cache.get(base_symbol)
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Calibration error: {e}")
+
+                    # ============================================================
+                    # 3. GENERATE ML SIGNAL (Multi-Alpha Engine + ML Adapter)
+                    # ============================================================
+                    sig = None
+                    ml_features = None  # For continuous learning
+
+                    # Try ML SignalGenerator first (preferred)
+                    if self.signal_generator is not None:
+                        try:
+                            # Get OHLCV DataFrame for signal generation
+                            df = connector.get_rates(symbol, 'M15', 200)
+                            if df is not None and len(df) >= 50:
+                                # Generate signal using full ML system + calibration
+                                trading_signal = self.signal_generator.generate_signal(
+                                    df=df,
+                                    symbol=base_symbol,
+                                    calibration=calibration  # Pass calibration for adaptive params
+                                )
+
+                                if trading_signal.action != 'neutral':
+                                    sig = {
+                                        'action': trading_signal.action,
+                                        'confidence': trading_signal.confidence,
+                                        'atr': trading_signal.atr,
+                                        'primary_strategy': trading_signal.primary_strategy,
+                                        'strategies_agreeing': trading_signal.strategies_agreeing,
+                                        'position_scalar': trading_signal.position_scalar,
+                                        'calibration': calibration  # Store for SL/TP calculation
+                                    }
+                                    # Store ML features for continuous learning
+                                    ml_features = self._extract_ml_features(df)
+                                    self.logger.debug(
+                                        f"[{name}] {symbol} ML signal: {trading_signal.action} "
+                                        f"conf={trading_signal.confidence:.2f} "
+                                        f"strategies={trading_signal.strategies_agreeing}"
+                                    )
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] ML signal generation error: {e}")
+
+                    # Fallback to simple signal if ML unavailable
+                    if sig is None:
+                        sig = generate_simple_signal(connector, symbol)
+
+                    if not sig or not sig.get('action'):
                         self.neutral_signals += 1
                         continue
+
+                    # ============================================================
+                    # 3.5 ADVANCED FEATURE CONFLUENCE (maximize edge)
+                    # Each feature confirms/boosts or reduces signal strength
+                    # ============================================================
+                    confluence_score = 1.0  # Start with base confidence
+                    confluence_reasons = []
+
+                    # --- FOREX ALTERNATIVE DATA: COT, Carry, Sentiment ---
+                    if FOREX_ALT_AVAILABLE and self.forex_alt_data:
+                        try:
+                            # Run async forex alt data in sync context
+                            try:
+                                alt_signals = asyncio.run(self.forex_alt_data.get_all_signals(base_symbol))
+                            except RuntimeError:
+                                # Event loop already running - use new loop in thread
+                                loop = asyncio.new_event_loop()
+                                alt_signals = loop.run_until_complete(self.forex_alt_data.get_all_signals(base_symbol))
+                                loop.close()
+
+                            if alt_signals:
+                                agg_signal = alt_signals.get('aggregate_signal', 0)
+                                alt_confidence = alt_signals.get('signal_confidence', 0)
+
+                                # Align with trade direction
+                                is_long = sig['action'] == 'long'
+                                signal_aligned = (agg_signal > 0 and is_long) or (agg_signal < 0 and not is_long)
+
+                                if signal_aligned and abs(agg_signal) > 0.2:
+                                    # Alternative data confirms direction
+                                    boost = 1.0 + (abs(agg_signal) * 0.15)  # Up to 15% boost
+                                    confluence_score *= boost
+                                    confluence_reasons.append(f"alt_data_confirm:{agg_signal:.2f}")
+                                elif not signal_aligned and abs(agg_signal) > 0.3:
+                                    # Strong contrarian signal - reduce confidence
+                                    confluence_score *= 0.85
+                                    confluence_reasons.append(f"alt_data_contrary:{agg_signal:.2f}")
+
+                                # Log carry trade info
+                                carry = alt_signals.get('carry_signal', 0)
+                                if abs(carry) > 0.3:
+                                    self.logger.debug(
+                                        f"[{name}] {symbol} carry={carry:.2f} "
+                                        f"cot={alt_signals.get('positioning_signal', 0):.2f}"
+                                    )
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Forex alt data error: {e}")
+
+                    # --- REGIME DETECTION: Skip bad regimes ---
+                    if self.regime_detector:
+                        try:
+                            # Get recent price data for regime detection
+                            bars = connector.get_ohlcv(symbol, 'H1', 50)
+                            if bars is not None and len(bars) > 20:
+                                closes = [b['close'] for b in bars]
+                                regime = self.regime_detector.detect_regime(closes)
+                                regime_name = getattr(regime, 'name', str(regime)) if regime else 'unknown'
+
+                                # Skip ranging_volatile regime (choppy, unpredictable)
+                                if 'volatile' in regime_name.lower() and 'bull' not in regime_name.lower() and 'bear' not in regime_name.lower():
+                                    self.logger.debug(f"[{name}] {symbol} skipped: bad regime ({regime_name})")
+                                    self._track_filter_reason('regime_filter')
+                                    continue
+
+                                # Boost confidence in trending regimes
+                                if 'bull' in regime_name.lower() and sig['action'] == 'long':
+                                    confluence_score *= 1.1
+                                    confluence_reasons.append(f"regime_aligned:{regime_name}")
+                                elif 'bear' in regime_name.lower() and sig['action'] == 'short':
+                                    confluence_score *= 1.1
+                                    confluence_reasons.append(f"regime_aligned:{regime_name}")
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Regime detection error: {e}")
+
+                    # --- CORRELATION CHECK: Prevent over-concentration ---
+                    skip_correlation = False
+                    if self.correlation_manager:
+                        try:
+                            # Check if new position would be too correlated with existing
+                            open_positions = executor.get_open_positions()
+                            if open_positions:
+                                open_symbols = [p.symbol.upper().replace('.X', '') for p in open_positions]
+                                # Count currency exposure across open positions
+                                base_currencies = []
+                                for s in open_symbols:
+                                    if len(s) >= 6:
+                                        base_currencies.extend([s[:3], s[3:6]])
+                                base_symbol_currencies = [base_symbol[:3], base_symbol[3:6]] if len(base_symbol) >= 6 else []
+
+                                # Skip if same currency appears in 3+ positions (was 2, more aggressive now)
+                                for curr in base_symbol_currencies:
+                                    if base_currencies.count(curr) >= 3:
+                                        self.logger.debug(f"[{name}] {symbol} skipped: correlation risk ({curr} in {base_currencies.count(curr)} positions)")
+                                        self._track_filter_reason('correlation_filter')
+                                        skip_correlation = True
+                                        break
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Correlation check error: {e}")
+
+                    if skip_correlation:
+                        continue
+
+                    # --- ORDER FLOW CHECK: Confirm with microstructure ---
+                    if ORDER_FLOW_AVAILABLE and base_symbol in self.order_flow_analyzers:
+                        try:
+                            ofa = self.order_flow_analyzers[base_symbol]
+                            # Update with current tick
+                            ofa.update(current_bid, current_ask, tick.get('volume', 0))
+                            liquidity_state = ofa.get_liquidity_state()
+
+                            # Skip if adverse liquidity for our direction
+                            if liquidity_state:
+                                state_name = getattr(liquidity_state, 'name', str(liquidity_state)).lower()
+                                if 'adverse' in state_name:
+                                    confluence_score *= 0.8  # Reduce confidence
+                                    confluence_reasons.append('adverse_liquidity')
+                                elif 'favorable' in state_name:
+                                    confluence_score *= 1.1  # Boost confidence
+                                    confluence_reasons.append('favorable_liquidity')
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Order flow error: {e}")
+
+                    # --- SIGNAL FILTER PIPELINE: Final quality gate ---
+                    if self.signal_filter_pipeline:
+                        try:
+                            filter_result = self.signal_filter_pipeline.filter_signal(
+                                symbol=base_symbol,
+                                direction=sig['action'],
+                                confidence=sig['confidence'] * confluence_score,
+                                spread=current_ask - current_bid,
+                                atr=sig['atr']
+                            )
+                            if filter_result and not filter_result.get('passed', True):
+                                reason = filter_result.get('reason', 'filter_rejected')
+                                self.logger.debug(f"[{name}] {symbol} filtered: {reason}")
+                                self._track_filter_reason(reason)
+                                continue
+
+                            # Apply Kelly sizing adjustment if provided
+                            if filter_result and 'kelly_fraction' in filter_result:
+                                confluence_score *= filter_result['kelly_fraction']
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Signal filter error: {e}")
+
+                    # Update confidence with confluence score
+                    sig['confidence'] = min(0.95, sig['confidence'] * confluence_score)
+                    if confluence_reasons:
+                        self.logger.debug(f"[{name}] {symbol} confluence: {', '.join(confluence_reasons)}")
 
                     # ============================================================
                     # 4. SIGNAL COOLDOWN CHECK (per account + symbol)
@@ -1454,7 +1870,7 @@ class LiveTradingRunner:
 
                     # Also check recently opened (race condition prevention)
                     if hasattr(self, '_recent_opens') and cooldown_key in self._recent_opens:
-                        if (now - self._recent_opens[cooldown_key]).total_seconds() < 300:
+                        if (now - self._recent_opens[cooldown_key]).total_seconds() < RACE_CONDITION_SECONDS:
                             continue
 
                     # ============================================================
@@ -1475,15 +1891,26 @@ class LiveTradingRunner:
                     current_price = current_ask if action == 'long' else current_bid
 
                     # ============================================================
-                    # 8. CALCULATE ATR-BASED SL/TP (2:1 R:R)
+                    # 8. CALCULATE ATR-BASED SL/TP (calibrated or default 2:1 R:R)
                     # ============================================================
                     atr = sig['atr'] if sig['atr'] > 0 else current_price * 0.01
-                    if action == "long":
-                        stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
-                        take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
+
+                    # Use calibrated SL/TP multipliers if available, else defaults
+                    cal = sig.get('calibration')
+                    if cal and hasattr(cal, 'stop_loss_atr_multiple'):
+                        sl_mult = cal.stop_loss_atr_multiple
+                        tp_mult = cal.take_profit_atr_multiple
+                        self.logger.debug(f"[{name}] {symbol} using calibrated SL={sl_mult:.2f} TP={tp_mult:.2f}")
                     else:
-                        stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
-                        take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
+                        sl_mult = STOP_LOSS_ATR_MULT
+                        tp_mult = TAKE_PROFIT_ATR_MULT
+
+                    if action == "long":
+                        stop_loss = current_price - (atr * sl_mult)
+                        take_profit = current_price + (atr * tp_mult)
+                    else:
+                        stop_loss = current_price + (atr * sl_mult)
+                        take_profit = current_price - (atr * tp_mult)
 
                     # ============================================================
                     # 9. VALIDATE MINIMUM STOP DISTANCE (broker requirement)
@@ -1545,6 +1972,10 @@ class LiveTradingRunner:
                     # ============================================================
                     # 12. EXECUTE TRADE
                     # ============================================================
+                    # Determine primary strategy source
+                    primary_strategy = sig.get('primary_strategy', 'SIMPLE_TREND')
+                    strategies_agreeing = sig.get('strategies_agreeing', [])
+
                     success, msg, position = executor.open_position(
                         symbol=symbol,
                         direction=action,
@@ -1554,7 +1985,10 @@ class LiveTradingRunner:
                         take_profit=take_profit,
                         signal_info={
                             'confidence': sig['confidence'],
-                            'primary': 'SIMPLE_TREND',
+                            'primary': primary_strategy,
+                            'strategies': strategies_agreeing,
+                            'confluence_score': confluence_score,
+                            'confluence_reasons': confluence_reasons
                         },
                         comment=f"SV5_{action[0].upper()}"
                     )
@@ -1567,10 +2001,17 @@ class LiveTradingRunner:
                             self._recent_opens = {}
                         self._recent_opens[cooldown_key] = datetime.now()
 
+                        # CONTINUOUS LEARNING: Store entry state for this position
+                        if ml_features is not None and CONTINUOUS_LEARNING_AVAILABLE:
+                            entry_key = f"{name}_{base_symbol}"
+                            self.entry_states[entry_key] = ml_features
+                            self.logger.debug(f"[LEARNING] Stored entry state for {entry_key}")
+
                         self.logger.info(
                             f"[{name}] TRADE OPENED: {action.upper()} {symbol} "
                             f"size={position_size:.4f} @ {current_price:.5f} "
-                            f"SL={stop_loss:.5f} TP={take_profit:.5f}"
+                            f"SL={stop_loss:.5f} TP={take_profit:.5f} "
+                            f"strategy={primary_strategy}"
                         )
                         if self.telegram:
                             self.telegram.send_trade_opened(

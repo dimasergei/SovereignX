@@ -200,24 +200,37 @@ class LiveExecutor:
         )
 
     def _init_compliance(self):
-        """Initialize compliance limits based on account type."""
+        """Initialize compliance limits based on account type.
+
+        NOTE: Guardian auto-close limits DISABLED per user request.
+        Only keeping min_trade_duration_seconds for GFT (prop firm rule).
+        Risk is managed at signal level, not by emergency closes.
+        """
         if self.account_type == "GFT":
+            # Actual prop firm limits (for reference only)
             self.max_floating_loss_pct = 2.0
-            self.guardian_floating_pct = 1.8
             self.max_daily_dd_pct = 3.0
-            self.guardian_daily_dd_pct = 2.5
             self.max_total_dd_pct = 6.0
-            self.guardian_total_dd_pct = 5.0
             self.daily_profit_cap = 3000.0
+
+            # GUARDIAN LIMITS DISABLED - set to 100% so they never trigger
+            self.guardian_floating_pct = 100.0   # Disabled
+            self.guardian_daily_dd_pct = 100.0   # Disabled
+            self.guardian_total_dd_pct = 100.0   # Disabled
+
+            # KEEP: 120 second minimum trade duration (GFT prop firm rule)
             self.min_trade_duration_seconds = 120
-        else:  # THE5ERS
+        else:  # THE5ERS / DEMO
             self.max_floating_loss_pct = 10.0
-            self.guardian_floating_pct = 10.0
             self.max_daily_dd_pct = 5.0
-            self.guardian_daily_dd_pct = 4.9   # Push to limit (actual: 5%)
             self.max_total_dd_pct = 10.0
-            self.guardian_total_dd_pct = 9.9   # Push to limit (actual: 10%)
             self.daily_profit_cap = float('inf')
+
+            # GUARDIAN LIMITS DISABLED
+            self.guardian_floating_pct = 100.0   # Disabled
+            self.guardian_daily_dd_pct = 100.0   # Disabled
+            self.guardian_total_dd_pct = 100.0   # Disabled
+
             self.min_trade_duration_seconds = 0
 
     def _calculate_total_dd(self) -> float:

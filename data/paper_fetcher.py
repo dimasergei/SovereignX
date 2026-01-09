@@ -5,6 +5,7 @@ Uses:
 - CoinGecko API for crypto (BTC, ETH, SOL, XRP, LTC)
 - Free forex APIs for currency pairs
 - Falls back to synthetic data if APIs unavailable
+- MarketSimulator for realistic bid/ask spreads
 """
 
 import logging
@@ -17,6 +18,14 @@ import pandas as pd
 import requests
 
 logger = logging.getLogger(__name__)
+
+# Import market simulator for realistic spreads
+try:
+    from core.market_simulation import MarketSimulator, get_default_simulator
+    MARKET_SIM_AVAILABLE = True
+except ImportError:
+    MARKET_SIM_AVAILABLE = False
+    logger.debug("[PAPER_FETCHER] MarketSimulator not available, using static spreads")
 
 
 # Symbol mappings to API identifiers
@@ -461,20 +470,52 @@ class PaperDataFetcher:
         }
         return rules.get(timeframe.upper(), '5min')
 
-    def get_current_price(self, symbol: str) -> Optional[Dict[str, float]]:
-        """Get current price estimate."""
+    def get_current_price(
+        self,
+        symbol: str,
+        volatility: float = 0.0
+    ) -> Optional[Dict[str, float]]:
+        """
+        Get current price estimate with realistic bid/ask spread.
+
+        Args:
+            symbol: Trading symbol
+            volatility: Current ATR% for dynamic spread calculation (0.001 = 0.1%)
+
+        Returns:
+            Dict with bid, ask, last, spread, spread_pips, time
+        """
         df = self.get_historical_bars(symbol, 'M5', 1)
         if df.empty:
             return None
 
         last = df.iloc[-1]
-        spread = last['close'] * 0.0002  # 2 pip spread estimate
+        mid_price = last['close']
 
+        # Use market simulator for realistic dynamic spreads
+        if MARKET_SIM_AVAILABLE:
+            try:
+                simulator = get_default_simulator()
+                price_data = simulator.get_bid_ask(
+                    symbol=symbol,
+                    mid_price=mid_price,
+                    volatility=volatility
+                )
+                price_data['last'] = mid_price
+                price_data['time'] = last['time']
+                return price_data
+            except Exception as e:
+                logger.debug(f"[PAPER_FETCHER] MarketSimulator error: {e}, using fallback")
+
+        # Fallback: Static 2 pip spread estimate
+        spread = mid_price * 0.0002
         return {
-            'bid': last['close'] - spread / 2,
-            'ask': last['close'] + spread / 2,
-            'last': last['close'],
+            'bid': mid_price - spread / 2,
+            'ask': mid_price + spread / 2,
+            'mid': mid_price,
+            'last': mid_price,
             'spread': spread,
+            'spread_pips': 2.0,
             'time': last['time'],
         }
 

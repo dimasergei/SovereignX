@@ -18,8 +18,19 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Elite Portfolio - Top 6 by Sharpe ratio (projected +63% annual)
-SYMBOLS = ["XAUUSD.x", "XAGUSD.x", "NAS100.x", "UK100.x", "SPX500.x", "EURUSD.x"]
+# Forex Only - Max leverage (30:1), tightest spreads, best liquidity
+SYMBOLS = [
+    "EURUSD.x",   # Most liquid, tightest spreads
+    "GBPUSD.x",   # Good volatility
+    "USDJPY.x",   # Session mover
+    "GBPJPY.x",   # Biggest mover (high volatility)
+    "AUDUSD.x",   # Commodity currency
+    "USDCAD.x",   # Oil correlated
+    "USDCHF.x",   # Safe haven
+    "EURJPY.x",   # Good trending
+    "EURGBP.x",   # Tight range
+    "NZDUSD.x",   # Commodity currency
+]
 TIMEFRAME = "M15"
 SCAN_INTERVAL = 60
 
@@ -35,7 +46,7 @@ GUARDIAN_DAILY_DD_PCT = 2.5
 GUARDIAN_TOTAL_DD_PCT = 5.0
 GUARDIAN_FLOATING_PCT = 1.8
 NEWS_BLACKOUT_MINUTES = 5
-LEVERAGE = {"forex": 50, "indices": 10, "commodities": 10}
+LEVERAGE = {"forex": 30, "indices": 10, "commodities": 10}
 
 # ============================================================================
 # TRADING PARAMETERS
