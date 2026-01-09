@@ -353,16 +353,17 @@ class LiveTradingRunner(PaperTradingRunner):
 
     def _init_advanced_features(self):
         """Initialize advanced features (same as paper)."""
-        # Signal filters
+        # Signal filters - AGGRESSIVE for quality trades with 1 ATR TP
         try:
             from signals.signal_filters import SignalFilterPipeline
             self.signal_filter = SignalFilterPipeline(
-                enable_disagreement=True,
-                enable_spread=False,
-                enable_time=False,
-                enable_volatility=False,
-                enable_kelly=False
+                enable_disagreement=True,   # Skip when models disagree (agreement < 0.5)
+                enable_spread=True,         # Skip when spread is abnormally high
+                enable_time=False,          # Session filter handles this
+                enable_volatility=True,     # Adjust for market conditions
+                enable_kelly=False          # Not needed with fixed R:R
             )
+            self.logger.info("[FILTERS] Signal filters enabled: disagreement, spread, volatility")
         except ImportError:
             self.signal_filter = None
 

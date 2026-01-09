@@ -445,8 +445,8 @@ DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 # Risk Management - BALANCED R:R (1:1 ratio, need only 55% win rate)
 STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tighter = less loss when wrong)
 TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (wider = more room for spreads)
-MIN_SIGNAL_CONFIDENCE = 0.35  # Lower threshold for paper validation (was 0.60)
-SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown per symbol (was 5 min - paper validation)
+MIN_SIGNAL_CONFIDENCE = 0.50  # Higher threshold for quality trades (was 0.35)
+SIGNAL_COOLDOWN_SECONDS = 180  # 3 min cooldown per symbol (quality over quantity)
 
 # Paths
 LOGS_DIR = "logs"
