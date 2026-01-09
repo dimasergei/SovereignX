@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """
-Sovereign V5 LIVE Trading Runner - SIMPLE TREND FOLLOWING
+Sovereign V5 LIVE Trading Runner - ADVANCED ML + PRICE ACTION
 
-NO ML MODELS - Pure price action with EMA trend + pullback entries.
+Multi-layer signal generation with feature confluence:
+1. BASE SIGNAL: H4 EMA trend + M15 pullback + RSI filter
+2. REGIME FILTER: Skip choppy markets, boost in trending regimes
+3. CORRELATION CHECK: Prevent currency over-concentration
+4. ORDER FLOW: Microstructure liquidity confirmation
+5. SIGNAL FILTERS: Kelly sizing, spread filter, time filter
+6. R:R = 2:1 (TP=2 ATR, SL=1 ATR)
 
-Strategy:
-1. H4 trend: EMA20 > EMA50 = bullish, EMA20 < EMA50 = bearish
-2. M15 entry: Pullback to EMA20 + bounce
-3. RSI filter: Not overbought/oversold
-4. R:R = 2:1 (TP=2 ATR, SL=1 ATR)
+Forex Only Mode - Maximum leverage (30:1), tightest spreads.
 
 Usage:
     python scripts/start_live_trading.py --live --account=ALL
+    python scripts/start_live_trading.py --live --account=GFT_1
+    python scripts/start_live_trading.py --live --account=DEMO_1
 
 Press Ctrl+C to stop gracefully.
 """
@@ -513,14 +517,18 @@ SYMBOLS = [
     'BTCUSD.x', 'ETHUSD.x',  # Crypto
 ]
 
-# THE5ERS symbols (no suffix)
-THE5ERS_SYMBOLS = [
-    'XAUUSD', 'XAGUSD',  # Metals
-    'EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'USDCHF',  # Forex
-    'NAS100', 'SPX500', 'US30', 'UK100',  # Indices
-    'XTIUSD',  # Oil
-    'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM',  # Stocks
-    'BTCUSD', 'ETHUSD',  # Crypto
+# FOREX ONLY SYMBOLS (no suffix) - Max leverage, best liquidity
+FOREX_SYMBOLS = [
+    'EURUSD',   # Most liquid, tightest spreads
+    'GBPUSD',   # Good volatility
+    'USDJPY',   # Session mover
+    'GBPJPY',   # Biggest mover (high volatility)
+    'AUDUSD',   # Commodity currency
+    'USDCAD',   # Oil correlated
+    'USDCHF',   # Safe haven
+    'EURJPY',   # Good trending
+    'EURGBP',   # Tight range
+    'NZDUSD',   # Commodity currency
 ]
 
 # ============================================================================
@@ -1041,8 +1049,8 @@ class LiveTradingRunner:
             self.logger.info(f"  Account {name}: ${executor.balance:,.2f} ({account_type}) - LIVE")
 
         # Use BASE symbols (no suffix) - convert per account when needed
-        # This allows mixed account types (GFT uses .x, THE5ERS uses no suffix)
-        self.base_symbols = THE5ERS_SYMBOLS  # Base symbols without suffix
+        # This allows mixed account types (GFT uses .x, THE5ERS/DEMO uses no suffix)
+        self.base_symbols = FOREX_SYMBOLS  # Forex only - max leverage
         self.logger.info(f"  Base symbols: {len(self.base_symbols)} instruments")
         self.logger.info(f"  Account types: GFT={has_gft}, THE5ERS={has_the5ers}")
         if has_gft and has_the5ers:
@@ -1209,6 +1217,11 @@ class LiveTradingRunner:
         self.logger.info("=" * 60)
         self.logger.info("  ADVANCED FEATURES INITIALIZATION COMPLETE")
         self.logger.info("=" * 60)
+
+    def _track_filter_reason(self, reason: str):
+        """Track why signals were filtered (for analysis)."""
+        self.filtered_signals += 1
+        self.filter_reasons[reason] = self.filter_reasons.get(reason, 0) + 1
 
     def run(self):
         """
@@ -1439,13 +1452,115 @@ class LiveTradingRunner:
                     current_ask = tick['ask']
 
                     # ============================================================
-                    # 3. GENERATE SIMPLE PRICE ACTION SIGNAL (NO ML)
+                    # 3. GENERATE SIMPLE PRICE ACTION SIGNAL (base signal)
                     # ============================================================
                     sig = generate_simple_signal(connector, symbol)
 
                     if not sig['action']:
                         self.neutral_signals += 1
                         continue
+
+                    # ============================================================
+                    # 3.5 ADVANCED FEATURE CONFLUENCE (enhance edge)
+                    # Each feature can veto or confirm the signal
+                    # ============================================================
+                    confluence_score = 1.0  # Start with base confidence
+                    confluence_reasons = []
+
+                    # --- REGIME DETECTION: Skip bad regimes ---
+                    if self.regime_detector:
+                        try:
+                            # Get recent price data for regime detection
+                            bars = connector.get_ohlcv(symbol, 'H1', 50)
+                            if bars is not None and len(bars) > 20:
+                                closes = [b['close'] for b in bars]
+                                regime = self.regime_detector.detect_regime(closes)
+                                regime_name = getattr(regime, 'name', str(regime)) if regime else 'unknown'
+
+                                # Skip ranging_volatile regime (choppy, unpredictable)
+                                if 'volatile' in regime_name.lower() and 'bull' not in regime_name.lower() and 'bear' not in regime_name.lower():
+                                    self.logger.debug(f"[{name}] {symbol} skipped: bad regime ({regime_name})")
+                                    self._track_filter_reason('regime_filter')
+                                    continue
+
+                                # Boost confidence in trending regimes
+                                if 'bull' in regime_name.lower() and sig['action'] == 'long':
+                                    confluence_score *= 1.1
+                                    confluence_reasons.append(f"regime_aligned:{regime_name}")
+                                elif 'bear' in regime_name.lower() and sig['action'] == 'short':
+                                    confluence_score *= 1.1
+                                    confluence_reasons.append(f"regime_aligned:{regime_name}")
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Regime detection error: {e}")
+
+                    # --- CORRELATION CHECK: Prevent over-concentration ---
+                    if self.correlation_manager:
+                        try:
+                            # Check if new position would be too correlated with existing
+                            open_positions = executor.get_open_positions()
+                            if open_positions:
+                                open_symbols = [p.symbol.upper().replace('.X', '') for p in open_positions]
+                                # Simple correlation check: skip if same base currency in >2 positions
+                                base_currencies = []
+                                for s in open_symbols:
+                                    if len(s) >= 6:
+                                        base_currencies.extend([s[:3], s[3:6]])
+                                base_symbol_currencies = [base_symbol[:3], base_symbol[3:6]] if len(base_symbol) >= 6 else []
+
+                                for curr in base_symbol_currencies:
+                                    if base_currencies.count(curr) >= 2:
+                                        self.logger.debug(f"[{name}] {symbol} skipped: correlation risk ({curr} overweight)")
+                                        self._track_filter_reason('correlation_filter')
+                                        continue
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Correlation check error: {e}")
+
+                    # --- ORDER FLOW CHECK: Confirm with microstructure ---
+                    if ORDER_FLOW_AVAILABLE and base_symbol in self.order_flow_analyzers:
+                        try:
+                            ofa = self.order_flow_analyzers[base_symbol]
+                            # Update with current tick
+                            ofa.update(current_bid, current_ask, tick.get('volume', 0))
+                            liquidity_state = ofa.get_liquidity_state()
+
+                            # Skip if adverse liquidity for our direction
+                            if liquidity_state:
+                                state_name = getattr(liquidity_state, 'name', str(liquidity_state)).lower()
+                                if 'adverse' in state_name:
+                                    confluence_score *= 0.8  # Reduce confidence
+                                    confluence_reasons.append('adverse_liquidity')
+                                elif 'favorable' in state_name:
+                                    confluence_score *= 1.1  # Boost confidence
+                                    confluence_reasons.append('favorable_liquidity')
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Order flow error: {e}")
+
+                    # --- SIGNAL FILTER PIPELINE: Final quality gate ---
+                    if self.signal_filter_pipeline:
+                        try:
+                            filter_result = self.signal_filter_pipeline.filter_signal(
+                                symbol=base_symbol,
+                                direction=sig['action'],
+                                confidence=sig['confidence'] * confluence_score,
+                                spread=current_ask - current_bid,
+                                atr=sig['atr']
+                            )
+                            if filter_result and not filter_result.get('passed', True):
+                                reason = filter_result.get('reason', 'filter_rejected')
+                                self.logger.debug(f"[{name}] {symbol} filtered: {reason}")
+                                self._track_filter_reason(reason)
+                                continue
+
+                            # Apply Kelly sizing adjustment if provided
+                            if filter_result and 'kelly_fraction' in filter_result:
+                                confluence_score *= filter_result['kelly_fraction']
+                        except Exception as e:
+                            self.logger.debug(f"[{name}] Signal filter error: {e}")
+
+                    # Update confidence with confluence score
+                    sig['confidence'] = min(0.95, sig['confidence'] * confluence_score)
+                    if confluence_reasons:
+                        self.logger.debug(f"[{name}] {symbol} confluence: {', '.join(confluence_reasons)}")
 
                     # ============================================================
                     # 4. SIGNAL COOLDOWN CHECK (per account + symbol)
