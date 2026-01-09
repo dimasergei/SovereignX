@@ -199,6 +199,15 @@ class LiveExecutor:
             f"${self.balance:.2f}, type={account_type}"
         )
 
+    @property
+    def open_positions(self) -> Dict[int, 'LivePosition']:
+        """
+        Property for compatibility with PaperExecutor interface.
+        Returns dict of ticket -> LivePosition for open positions.
+        """
+        positions = self.get_open_positions()
+        return {pos.ticket: pos for pos in positions}
+
     def _init_compliance(self):
         """Initialize compliance limits based on account type.
 

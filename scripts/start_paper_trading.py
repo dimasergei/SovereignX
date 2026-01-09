@@ -40,6 +40,7 @@ if sys.platform == 'win32':
     sys.stderr.reconfigure(encoding='utf-8')
 
 from core.paper_executor import PaperExecutor, AccountState
+from core.live_executor import LiveExecutor
 from data.paper_fetcher import PaperDataFetcher
 from signals.generator import SignalGenerator, TradingSignal
 from core.news_calendar import get_news_calendar
@@ -1150,7 +1151,7 @@ class PaperTradingRunner:
         signal.signal(signal.SIGTERM, self._signal_handler)
 
     def _init_accounts(self):
-        """Initialize paper trading accounts."""
+        """Initialize trading accounts with REAL MT5 execution."""
         os.makedirs(STATE_DIR, exist_ok=True)
 
         for account in ACCOUNTS:
@@ -1161,18 +1162,33 @@ class PaperTradingRunner:
                 self.logger.info(f"  [DISABLED] {account['name']}")
                 continue
 
-            executor = PaperExecutor(
-                initial_balance=account["initial_balance"],
-                account_type=account["account_type"],
-                account_name=account["name"],
-                state_file=os.path.join(STATE_DIR, f"{account['name']}_paper.json"),
-                config={"MAX_POSITIONS": 10}  # AGGRESSIVE: 10 positions (Guardian protects DD)
-            )
+            # Use LiveExecutor for REAL order execution on demo account
+            # Demo account = real MT5 orders, just with virtual money
+            if self.mt5_connector:
+                executor = LiveExecutor(
+                    mt5_connector=self.mt5_connector,
+                    account_name=account["name"],
+                    account_type=account["account_type"],
+                    config={"MAX_POSITIONS": 10}  # AGGRESSIVE: 10 positions (Guardian protects DD)
+                )
+                self.logger.info(
+                    f"  [LIVE] {account['name']}: ${account['initial_balance']:,.0f} "
+                    f"({account['account_type']}) - REAL MT5 ORDERS"
+                )
+            else:
+                # Fallback to paper execution if MT5 not connected
+                executor = PaperExecutor(
+                    initial_balance=account["initial_balance"],
+                    account_type=account["account_type"],
+                    account_name=account["name"],
+                    state_file=os.path.join(STATE_DIR, f"{account['name']}_paper.json"),
+                    config={"MAX_POSITIONS": 10}
+                )
+                self.logger.info(
+                    f"  [PAPER] {account['name']}: ${account['initial_balance']:,.0f} "
+                    f"({account['account_type']}) - SIMULATED (no MT5)"
+                )
             self.executors[account["name"]] = executor
-            self.logger.info(
-                f"  [ENABLED] {account['name']}: ${account['initial_balance']:,.0f} "
-                f"({account['account_type']})"
-            )
 
         self.logger.info(f"  Symbols: {', '.join(SYMBOLS)}")
         self.logger.info("=" * 60)
