@@ -18,7 +18,7 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Forex Only - Max leverage (50:1), tightest spreads, best liquidity
+# Forex Only - Max leverage (30:1), tightest spreads, best liquidity
 SYMBOLS = [
     "EURUSD.x",   # Most liquid, tightest spreads
     "GBPUSD.x",   # Good volatility
@@ -46,7 +46,7 @@ GUARDIAN_DAILY_DD_PCT = 2.5
 GUARDIAN_TOTAL_DD_PCT = 5.0
 GUARDIAN_FLOATING_PCT = 1.8
 NEWS_BLACKOUT_MINUTES = 5
-LEVERAGE = {"forex": 50, "indices": 10, "commodities": 10}
+LEVERAGE = {"forex": 30, "indices": 10, "commodities": 10}
 
 # ============================================================================
 # TRADING PARAMETERS
