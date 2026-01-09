@@ -41,6 +41,10 @@ logger = logging.getLogger(__name__)
 # Magic number for identifying our bot's trades
 SOVEREIGN_MAGIC = 123456
 
+# Track which account is currently connected (MT5 singleton limitation)
+# This prevents excessive reconnections when querying the same account
+_current_connected_account: Optional[int] = None
+
 # Minimum lot size for MT5 (most brokers require 0.01 minimum)
 MIN_LOT_SIZE = 0.01
 
@@ -1162,14 +1166,17 @@ class LiveExecutor:
     def _update_equity(self):
         """Update equity from MT5.
 
-        NOTE: MT5 Python lib is a singleton - must FORCE reconnect to get correct account.
-        ensure_connected() doesn't work because MT5 stays "connected" to the wrong account.
+        NOTE: MT5 Python lib is a singleton - only reconnect if switching accounts.
         """
-        # FORCE reconnect to ensure we're querying the right account
-        # (MT5 Python lib only supports one connection at a time globally)
-        if not self.mt5.connect():
-            logger.warning(f"[{self.account_name}] Failed to reconnect MT5 for equity update")
-            return
+        global _current_connected_account
+
+        # Only reconnect if we're switching to a different account
+        my_login = self.mt5.credentials.login
+        if _current_connected_account != my_login:
+            if not self.mt5.connect():
+                logger.warning(f"[{self.account_name}] Failed to reconnect MT5 for equity update")
+                return
+            _current_connected_account = my_login
 
         account_info = self.mt5.get_account_info()
         if account_info:
