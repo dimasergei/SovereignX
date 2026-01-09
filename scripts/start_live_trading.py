@@ -671,6 +671,12 @@ class LiveTradingRunner:
             print("WARNING: This will trade with REAL MONEY on THE5ERS account!")
             sys.exit(0)
 
+        # Check for --no-commands flag (disable Telegram command polling)
+        # Use this when running multiple terminals to avoid HTTP 409 conflicts
+        self.telegram_commands_enabled = '--no-commands' not in sys.argv
+        if not self.telegram_commands_enabled:
+            print("Telegram command polling DISABLED (--no-commands flag)")
+
         # Call parent init but skip executor setup
         self._init_base_components()
 
@@ -914,8 +920,9 @@ class LiveTradingRunner:
 
                     # ================================================================
                     # CHECK TELEGRAM COMMANDS (every 1 second)
+                    # Only if commands enabled (use --no-commands to disable)
                     # ================================================================
-                    if self.telegram and (now - last_telegram_check).total_seconds() >= TELEGRAM_CHECK_INTERVAL:
+                    if self.telegram and self.telegram_commands_enabled and (now - last_telegram_check).total_seconds() >= TELEGRAM_CHECK_INTERVAL:
                         self.telegram.check_commands()
                         last_telegram_check = now
 
