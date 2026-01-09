@@ -182,6 +182,109 @@ def is_trade_with_trend(connector, symbol: str, signal_direction: str) -> tuple[
     else:
         return False, f"Signal {signal_direction.upper()} against H4 {trend} trend - BLOCKED"
 
+# ============================================================================
+# SIMPLE PRICE ACTION SIGNAL GENERATOR - No ML, pure trend following
+# ============================================================================
+def generate_simple_signal(connector, symbol: str) -> dict:
+    """
+    DEAD SIMPLE trend-following system. No ML, just price action.
+
+    Rules:
+    1. H4 trend determines direction (EMA20 > EMA50 = bullish)
+    2. M15 pullback to EMA20 = entry trigger
+    3. RSI confirmation (not overbought/oversold against trend)
+
+    Returns:
+        {'action': 'long'/'short'/None, 'confidence': float, 'atr': float}
+    """
+    import numpy as np
+
+    try:
+        # Get H4 data for trend
+        df_h4 = connector.get_rates(symbol, 'H4', 100)
+        if df_h4 is None or len(df_h4) < 50:
+            return {'action': None, 'confidence': 0, 'atr': 0}
+
+        # Get M15 data for entry
+        df_m15 = connector.get_rates(symbol, 'M15', 100)
+        if df_m15 is None or len(df_m15) < 50:
+            return {'action': None, 'confidence': 0, 'atr': 0}
+
+        # Calculate H4 EMAs for trend
+        h4_close = df_h4['close'].values
+        h4_ema20 = _ema(h4_close, 20)
+        h4_ema50 = _ema(h4_close, 50)
+
+        # Calculate M15 EMAs for entry
+        m15_close = df_m15['close'].values
+        m15_high = df_m15['high'].values
+        m15_low = df_m15['low'].values
+        m15_ema20 = _ema(m15_close, 20)
+
+        # Calculate ATR for stops
+        tr = np.maximum(
+            m15_high[1:] - m15_low[1:],
+            np.maximum(
+                np.abs(m15_high[1:] - m15_close[:-1]),
+                np.abs(m15_low[1:] - m15_close[:-1])
+            )
+        )
+        atr = np.mean(tr[-14:])  # 14-period ATR
+
+        # Calculate RSI
+        delta = np.diff(m15_close)
+        gains = np.where(delta > 0, delta, 0)
+        losses = np.where(delta < 0, -delta, 0)
+        avg_gain = np.mean(gains[-14:])
+        avg_loss = np.mean(losses[-14:])
+        rs = avg_gain / avg_loss if avg_loss != 0 else 100
+        rsi = 100 - (100 / (1 + rs))
+
+        # Current values
+        price = m15_close[-1]
+        prev_price = m15_close[-2]
+        ema20_now = m15_ema20[-1]
+        h4_ema20_now = h4_ema20[-1]
+        h4_ema50_now = h4_ema50[-1]
+        h4_price = h4_close[-1]
+
+        # TREND DETERMINATION (H4)
+        bullish_trend = h4_price > h4_ema20_now > h4_ema50_now
+        bearish_trend = h4_price < h4_ema20_now < h4_ema50_now
+
+        if not bullish_trend and not bearish_trend:
+            return {'action': None, 'confidence': 0, 'atr': atr}
+
+        # ENTRY TRIGGER (M15 pullback to EMA20)
+        # For LONG: price was below EMA20 and now crosses above, or touches EMA20 and bounces
+        # For SHORT: price was above EMA20 and now crosses below, or touches EMA20 and rejects
+
+        touched_ema = abs(price - ema20_now) / ema20_now < 0.002  # Within 0.2% of EMA
+        crossed_up = prev_price < m15_ema20[-2] and price > ema20_now
+        crossed_down = prev_price > m15_ema20[-2] and price < ema20_now
+        bounce_up = m15_low[-1] <= ema20_now <= price and price > prev_price
+        bounce_down = m15_high[-1] >= ema20_now >= price and price < prev_price
+
+        action = None
+        confidence = 0
+
+        # LONG SIGNAL
+        if bullish_trend and (crossed_up or bounce_up or touched_ema) and price > ema20_now:
+            if rsi < 70:  # Not overbought
+                action = 'long'
+                confidence = 0.70 + (0.15 if rsi < 50 else 0)  # Higher confidence if RSI has room
+
+        # SHORT SIGNAL
+        elif bearish_trend and (crossed_down or bounce_down or touched_ema) and price < ema20_now:
+            if rsi > 30:  # Not oversold
+                action = 'short'
+                confidence = 0.70 + (0.15 if rsi > 50 else 0)  # Higher confidence if RSI has room
+
+        return {'action': action, 'confidence': confidence, 'atr': atr}
+
+    except Exception as e:
+        return {'action': None, 'confidence': 0, 'atr': 0}
+
 # Import live executor
 from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
 
@@ -652,25 +755,17 @@ class LiveTradingRunner(PaperTradingRunner):
                     continue
 
                 # ============================================================
-                # 2. GET DATA FOR SIGNAL GENERATION
+                # 2. GENERATE SIMPLE PRICE ACTION SIGNAL (NO ML)
                 # ============================================================
-                df = first_connector.get_rates(symbol, 'M15', 256)
-                if df is None or len(df) < 100:
-                    continue
+                # Pure trend following: H4 trend + M15 pullback to EMA20
+                sig = generate_simple_signal(first_connector, symbol)
 
-                # Update signal generator with data (same as paper)
-                self.signal_generator.update_related_data(symbol, df)
-
-                # ============================================================
-                # 3. GENERATE SIGNAL
-                # ============================================================
-                sig = self.signal_generator.generate_signal(df, symbol)
-                if not sig or sig.action == 'neutral':
+                if not sig['action']:
                     self.neutral_signals += 1
                     continue
 
                 # ============================================================
-                # 4. SIGNAL COOLDOWN CHECK (same as paper - 60s)
+                # 3. SIGNAL COOLDOWN CHECK
                 # ============================================================
                 now = datetime.now()
                 last_signal = self.last_signal_time.get(symbol)
@@ -687,20 +782,9 @@ class LiveTradingRunner(PaperTradingRunner):
                 self.total_signals += 1
 
                 self.logger.info(
-                    f"[SIGNAL] {symbol}: {sig.action.upper()} "
-                    f"conf={sig.confidence:.2f}"
+                    f"[SIGNAL] {symbol}: {sig['action'].upper()} "
+                    f"conf={sig['confidence']:.2f} (SIMPLE TREND SYSTEM)"
                 )
-
-                # ============================================================
-                # 4.5 H4 TREND FILTER - Only trade WITH the trend
-                # ============================================================
-                with_trend, trend_reason = is_trade_with_trend(first_connector, symbol, sig.action)
-                if not with_trend:
-                    self.logger.info(f"[TREND] {symbol}: {trend_reason}")
-                    self.filtered_signals += 1
-                    continue
-
-                self.logger.info(f"[TREND] {symbol}: ✓ {trend_reason}")
 
                 # ============================================================
                 # 5. EXECUTE ON EACH ACCOUNT
@@ -763,13 +847,14 @@ class LiveTradingRunner(PaperTradingRunner):
                         # ------------------------------------------------
                         # 5e. GET CURRENT PRICE
                         # ------------------------------------------------
-                        current_price = self.prices[symbol]['ask'] if sig.action == 'long' else self.prices[symbol]['bid']
+                        action = sig['action']
+                        current_price = self.prices[symbol]['ask'] if action == 'long' else self.prices[symbol]['bid']
 
                         # ------------------------------------------------
-                        # 5f. CALCULATE ATR-BASED SL/TP (same as paper)
+                        # 5f. CALCULATE ATR-BASED SL/TP (2:1 R:R)
                         # ------------------------------------------------
-                        atr = sig.atr if sig.atr > 0 else current_price * 0.01
-                        if sig.action == "long":
+                        atr = sig['atr'] if sig['atr'] > 0 else current_price * 0.01
+                        if action == "long":
                             stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
                             take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
                         else:
@@ -794,14 +879,14 @@ class LiveTradingRunner(PaperTradingRunner):
                             # If stops are too tight, widen them to meet minimum
                             if sl_distance < min_stop_distance:
                                 self.logger.debug(f"[{name}] {symbol}: Widening SL from {sl_distance:.5f} to {min_stop_distance:.5f}")
-                                if sig.action == "long":
+                                if action == "long":
                                     stop_loss = current_price - min_stop_distance
                                 else:
                                     stop_loss = current_price + min_stop_distance
 
                             if tp_distance < min_stop_distance:
                                 self.logger.debug(f"[{name}] {symbol}: Widening TP from {tp_distance:.5f} to {min_stop_distance:.5f}")
-                                if sig.action == "long":
+                                if action == "long":
                                     take_profit = current_price + min_stop_distance
                                 else:
                                     take_profit = current_price - min_stop_distance
@@ -816,7 +901,7 @@ class LiveTradingRunner(PaperTradingRunner):
                             account_balance=state.balance,
                             account_equity=state.equity,
                             stop_distance_pct=stop_distance_pct,
-                            signal_confidence=sig.confidence,
+                            signal_confidence=sig['confidence'],
                             account_type=executor.account_type,
                             current_dd_pct=state.current_dd_pct,
                             symbol=symbol
@@ -843,16 +928,16 @@ class LiveTradingRunner(PaperTradingRunner):
                         # ------------------------------------------------
                         success, msg, position = executor.open_position(
                             symbol=symbol,
-                            direction=sig.action,
+                            direction=action,
                             size=position_size,
                             entry_price=current_price,
                             stop_loss=stop_loss,
                             take_profit=take_profit,
                             signal_info={
-                                'confidence': sig.confidence,
-                                'primary': sig.primary_strategy,
+                                'confidence': sig['confidence'],
+                                'primary': 'SIMPLE_TREND',
                             },
-                            comment=f"SV5_{sig.action[:1].upper()}"
+                            comment=f"SV5_{action[0].upper()}"
                         )
 
                         if success:
@@ -864,7 +949,7 @@ class LiveTradingRunner(PaperTradingRunner):
                             self._recent_opens[f"{name}_{symbol}"] = datetime.now()
 
                             self.logger.info(
-                                f"[{name}] TRADE OPENED: {sig.action.upper()} {symbol} "
+                                f"[{name}] TRADE OPENED: {action.upper()} {symbol} "
                                 f"size={position_size:.4f} @ {current_price:.5f} "
                                 f"SL={stop_loss:.5f} TP={take_profit:.5f}"
                             )
@@ -872,7 +957,7 @@ class LiveTradingRunner(PaperTradingRunner):
                                 self.telegram.send_trade_opened(
                                     account=name,
                                     symbol=symbol,
-                                    direction=sig.action,
+                                    direction=action,
                                     size=position_size,
                                     price=current_price,
                                     sl=stop_loss,
