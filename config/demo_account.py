@@ -9,7 +9,7 @@ ENABLED = True  # Set to False to disable trading on this account
 # =============================================================================
 MT5_LOGIN = 22127300
 MT5_PASSWORD = "04092124Dd$"
-MT5_SERVER = "Forex.comCA-Demo 531"
+MT5_SERVER = "FOREX.comCA-Demo 531"
 MT5_PATH = r"C:\Program Files\FOREX.com CA MT5 Terminal\terminal64.exe"
 
 ACCOUNT_NAME = "DEMO_1"

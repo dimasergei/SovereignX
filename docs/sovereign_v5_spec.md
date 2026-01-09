@@ -396,7 +396,7 @@ FOREX_SYMBOLS = [
 
 ```python
 MT5_LOGIN = 22127300
-MT5_SERVER = "Forex.comCA-Demo 531"
+MT5_SERVER = "FOREX.comCA-Demo 531"
 MT5_PATH = r"C:\Program Files\MetaTrader 5\terminal64.exe"
 ```
 
