@@ -33,6 +33,7 @@ import logging
 import signal
 import time
 import json
+import glob
 import requests
 import numpy as np
 from datetime import datetime, timedelta
@@ -211,71 +212,150 @@ class TelegramNotifier:
         self._send_to(chat_id, msg)
 
     def _cmd_status(self, chat_id: int):
-        """Send status summary."""
-        if not self.runner:
-            self._send_to(chat_id, "❌ Runner not initialized")
-            return
-
-        runtime = str(datetime.now() - self.runner.start_time).split('.')[0]
+        """Send status summary from ALL accounts (reads shared status files)."""
         total_equity = 0
         total_pnl = 0
         total_positions = 0
+        total_signals = 0
+        total_trades = 0
+        accounts_found = []
 
-        msg = f"📊 <b>ACCOUNT STATUS</b>\n\n"
-        msg += f"⏱ <b>Runtime:</b> {runtime}\n\n"
+        msg = f"📊 <b>ALL ACCOUNTS STATUS</b>\n\n"
 
-        for name, executor in self.runner.executors.items():
-            state = executor.get_account_state()
-            pnl = state.realized_pnl + state.unrealized_pnl
-            total_equity += state.equity
-            total_pnl += pnl
-            total_positions += state.open_positions
+        # Read all account status files
+        status_files = glob.glob("logs/account_status_*.json")
 
-            emoji = "🟢" if pnl >= 0 else "🔴"
-            dd_warn = " ⚠️" if state.current_dd_pct > 3 else ""
+        if not status_files:
+            # Fallback to local runner if no status files
+            if self.runner:
+                for name, executor in self.runner.executors.items():
+                    state = executor.get_account_state()
+                    pnl = state.realized_pnl + state.unrealized_pnl
+                    total_equity += state.equity
+                    total_pnl += pnl
+                    total_positions += state.open_positions
+                    emoji = "🟢" if pnl >= 0 else "🔴"
+                    dd_warn = " ⚠️" if state.current_dd_pct > 3 else ""
+                    msg += (
+                        f"{emoji} <b>{name}</b>\n"
+                        f"   ${state.equity:,.0f} | P&L: ${pnl:+,.0f} | DD: {state.current_dd_pct:.1f}%{dd_warn}\n"
+                        f"   Positions: {state.open_positions}\n\n"
+                    )
+                total_signals = self.runner.total_signals
+                total_trades = self.runner.total_trades
+            else:
+                self._send_to(chat_id, "❌ No status data available")
+                return
+        else:
+            # Read from all status files (all accounts across terminals)
+            for status_file in sorted(status_files):
+                try:
+                    with open(status_file, 'r') as f:
+                        data = json.load(f)
 
-            msg += (
-                f"{emoji} <b>{name}</b>\n"
-                f"   Equity: ${state.equity:,.0f} | P&L: ${pnl:+,.0f}\n"
-                f"   DD: {state.current_dd_pct:.1f}%{dd_warn} | Pos: {state.open_positions}\n\n"
-            )
+                    name = data.get('account', 'UNKNOWN')
+                    accounts_found.append(name)
+                    equity = data.get('equity', 0)
+                    pnl = data.get('pnl', 0)
+                    dd_pct = data.get('current_dd_pct', 0)
+                    positions = data.get('open_positions', 0)
+
+                    total_equity += equity
+                    total_pnl += pnl
+                    total_positions += positions
+                    total_signals += data.get('signals', 0)
+                    total_trades += data.get('trades', 0)
+
+                    emoji = "🟢" if pnl >= 0 else "🔴"
+                    dd_warn = " ⚠️" if dd_pct > 3 else ""
+
+                    # Check if data is stale (older than 2 minutes)
+                    updated = data.get('updated', '')
+                    stale = ""
+                    if updated:
+                        try:
+                            updated_time = datetime.fromisoformat(updated)
+                            if (datetime.now() - updated_time).total_seconds() > 120:
+                                stale = " ⏸"
+                        except:
+                            pass
+
+                    msg += (
+                        f"{emoji} <b>{name}</b>{stale}\n"
+                        f"   ${equity:,.0f} | P&L: ${pnl:+,.0f} | DD: {dd_pct:.1f}%{dd_warn}\n"
+                        f"   Positions: {positions}\n\n"
+                    )
+                except Exception as e:
+                    self.logger.warning(f"Error reading {status_file}: {e}")
 
         total_emoji = "🟢" if total_pnl >= 0 else "🔴"
         msg += f"━━━━━━━━━━━━━━━━━━━━\n"
         msg += f"{total_emoji} <b>TOTAL:</b> ${total_equity:,.0f}\n"
         msg += f"💰 <b>P&L:</b> ${total_pnl:+,.2f}\n"
         msg += f"📈 <b>Positions:</b> {total_positions}\n"
-        msg += f"📊 <b>Signals:</b> {self.runner.total_signals} | <b>Trades:</b> {self.runner.total_trades}"
+        msg += f"📊 <b>Signals:</b> {total_signals} | <b>Trades:</b> {total_trades}"
 
         self._send_to(chat_id, msg)
 
     def _cmd_positions(self, chat_id: int):
-        """Send open positions."""
-        if not self.runner:
-            self._send_to(chat_id, "❌ Runner not initialized")
-            return
-
-        msg = "📈 <b>OPEN POSITIONS</b>\n\n"
+        """Send open positions from ALL accounts."""
+        msg = "📈 <b>ALL OPEN POSITIONS</b>\n\n"
         total_positions = 0
 
-        for name, executor in self.runner.executors.items():
-            positions = executor.get_open_positions()
-            if not positions:
-                continue
+        # Read from all status files
+        status_files = glob.glob("logs/account_status_*.json")
 
-            msg += f"<b>{name}</b>\n"
-            for pos in positions:
-                total_positions += 1
-                direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
-                emoji = "📈" if direction_str == "LONG" else "📉"
-                decimals = self._get_price_decimals(pos.symbol)
-                msg += (
-                    f"  {emoji} {pos.symbol}\n"
-                    f"     {direction_str} @ {pos.entry_price:.{decimals}f}\n"
-                    f"     SL: {pos.stop_loss:.{decimals}f} | TP: {pos.take_profit:.{decimals}f}\n"
-                    f"     P&L: ${pos.unrealized_pnl:+,.2f}\n"
-                )
-            msg += "\n"
+        if status_files:
+            for status_file in sorted(status_files):
+                try:
+                    with open(status_file, 'r') as f:
+                        data = json.load(f)
+
+                    name = data.get('account', 'UNKNOWN')
+                    positions = data.get('positions', [])
+
+                    if not positions:
+                        continue
+
+                    msg += f"<b>{name}</b>\n"
+                    for pos in positions:
+                        total_positions += 1
+                        direction_str = pos.get('direction', 'UNKNOWN')
+                        symbol = pos.get('symbol', '?')
+                        emoji = "📈" if direction_str == "LONG" else "📉"
+                        decimals = self._get_price_decimals(symbol)
+                        entry = pos.get('entry_price', 0)
+                        sl = pos.get('stop_loss', 0)
+                        tp = pos.get('take_profit', 0)
+                        pnl = pos.get('unrealized_pnl', 0)
+                        msg += (
+                            f"  {emoji} {symbol}\n"
+                            f"     {direction_str} @ {entry:.{decimals}f}\n"
+                            f"     SL: {sl:.{decimals}f} | TP: {tp:.{decimals}f}\n"
+                            f"     P&L: ${pnl:+,.2f}\n"
+                        )
+                    msg += "\n"
+                except Exception as e:
+                    self.logger.warning(f"Error reading {status_file}: {e}")
+        elif self.runner:
+            # Fallback to local runner
+            for name, executor in self.runner.executors.items():
+                positions = executor.get_open_positions()
+                if not positions:
+                    continue
+                msg += f"<b>{name}</b>\n"
+                for pos in positions:
+                    total_positions += 1
+                    direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
+                    emoji = "📈" if direction_str == "LONG" else "📉"
+                    decimals = self._get_price_decimals(pos.symbol)
+                    msg += (
+                        f"  {emoji} {pos.symbol}\n"
+                        f"     {direction_str} @ {pos.entry_price:.{decimals}f}\n"
+                        f"     SL: {pos.stop_loss:.{decimals}f} | TP: {pos.take_profit:.{decimals}f}\n"
+                        f"     P&L: ${pos.unrealized_pnl:+,.2f}\n"
+                    )
+                msg += "\n"
 
         if total_positions == 0:
             msg += "No open positions."
@@ -910,10 +990,12 @@ class LiveTradingRunner:
         last_signal_check = datetime.now()
         last_telegram_check = datetime.now()
         last_status_update = datetime.now()
+        last_status_file_write = datetime.now()
         SIGNAL_CHECK_INTERVAL = 1  # MATCH PAPER: Generate signals every 1 second for scalping
         TELEGRAM_CHECK_INTERVAL = 1  # Check telegram every 1 second
         POSITION_CHECK_INTERVAL = 0.25  # Check positions every 250ms (fast - just price checks)
         STATUS_UPDATE_INTERVAL = 1800  # Send status update every 30 minutes
+        STATUS_FILE_INTERVAL = 30  # Write status file every 30 seconds for cross-account /status
 
         try:
             while self.running:
@@ -964,6 +1046,13 @@ class LiveTradingRunner:
                         self.telegram.send(msg)
                         last_status_update = now
                         self.logger.info("[TELEGRAM] Sent 30-minute status update")
+
+                    # ================================================================
+                    # WRITE STATUS FILE (every 30 seconds for cross-account /status)
+                    # ================================================================
+                    if (now - last_status_file_write).total_seconds() >= STATUS_FILE_INTERVAL:
+                        self._write_status_files()
+                        last_status_file_write = now
 
                     # ================================================================
                     # FAST: Position monitoring every 250ms (trailing, TP/SL checks)
@@ -1355,6 +1444,49 @@ class LiveTradingRunner:
         # lots = risk / (stop_pips * pip_value_per_lot)
         lots = risk_amount / (stop_pips * pip_value_per_lot)
         return max(0.01, round(lots, 2))
+
+    def _write_status_files(self):
+        """Write status files for each account (enables cross-account /status command)."""
+        try:
+            for name, executor in self.executors.items():
+                state = executor.get_account_state()
+                pnl = state.realized_pnl + state.unrealized_pnl
+
+                # Get open positions
+                positions = []
+                for pos in executor.get_open_positions():
+                    direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
+                    positions.append({
+                        'symbol': pos.symbol,
+                        'direction': direction_str,
+                        'entry_price': pos.entry_price,
+                        'stop_loss': pos.stop_loss,
+                        'take_profit': pos.take_profit,
+                        'unrealized_pnl': pos.unrealized_pnl
+                    })
+
+                status_data = {
+                    'account': name,
+                    'account_type': self.account_types.get(name, 'UNKNOWN'),
+                    'equity': state.equity,
+                    'balance': state.balance,
+                    'pnl': pnl,
+                    'realized_pnl': state.realized_pnl,
+                    'unrealized_pnl': state.unrealized_pnl,
+                    'current_dd_pct': state.current_dd_pct,
+                    'open_positions': state.open_positions,
+                    'positions': positions,
+                    'signals': self.total_signals,
+                    'trades': self.total_trades,
+                    'runtime': str(datetime.now() - self.start_time).split('.')[0],
+                    'updated': datetime.now().isoformat()
+                }
+
+                status_file = f"logs/account_status_{name}.json"
+                with open(status_file, 'w') as f:
+                    json.dump(status_data, f, indent=2)
+        except Exception as e:
+            self.logger.debug(f"Error writing status file: {e}")
 
     def _generate_final_report(self):
         """Generate final report."""
