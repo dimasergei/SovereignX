@@ -442,13 +442,12 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - TREND FOLLOWING (2:1 R:R in your favor)
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tight stop, cut losers fast)
-TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (let winners run)
-MIN_SIGNAL_CONFIDENCE = 0.65  # Higher threshold = quality trades only
-SIGNAL_COOLDOWN_SECONDS = 120 # 2 min cooldown - fewer, better trades
+# Risk Management - MATCHED TO LIVE TRADING (1:1)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (calibrator may override)
+TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (calibrator may override)
+SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
+RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # R:R = 2:1 in your favor. Only need 33% win rate to profit.
-# Trailing stops still protect profits on big moves.
 
 # Paths
 LOGS_DIR = "logs"
@@ -1016,8 +1015,24 @@ class PaperTradingRunner:
                 self.logger.info("[CONFIG] USE_MT5_DATA=False - using synthetic data")
             self.data_fetcher = PaperDataFetcher()
 
-        # Initialize other components
-        self.signal_generator = SignalGenerator(min_confidence=MIN_SIGNAL_CONFIDENCE)
+        # Initialize SignalGenerator - MATCHED TO LIVE TRADING (1:1)
+        # Full ML system with filter mode
+        if SIGNAL_GENERATOR_AVAILABLE:
+            try:
+                self.signal_generator = SignalGenerator(
+                    use_ml=True,                    # Enable ML signal filtering
+                    ml_mode='filter',               # ML filters bad signals
+                    min_confidence=0.45,            # Rule-based confidence threshold
+                    ml_confidence_threshold=0.45,   # ML veto threshold
+                    use_enhanced_features=True      # Wavelet decomposition enabled
+                )
+                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)")
+            except Exception as e:
+                self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
+                self.signal_generator = SignalGenerator(min_confidence=0.45)
+        else:
+            self.signal_generator = SignalGenerator(min_confidence=0.45)
+
         self.position_sizer = PositionSizer()
         self.news_calendar = get_news_calendar()
         self.telegram = TelegramNotifier(TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS)
@@ -1047,25 +1062,25 @@ class PaperTradingRunner:
             )
             self.logger.info("[FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)")
 
-        # Correlation Manager (portfolio correlation limits)
+        # Correlation Manager - MATCHED TO LIVE TRADING (1:1)
         self.correlation_manager = None
         if CORRELATION_MANAGER_AVAILABLE:
             self.correlation_manager = CorrelationManager(
-                lookback_periods=60,
-                correlation_limit=0.85,  # AGGRESSIVE: 85% correlation allowed (was 70%)
-                max_concentration=0.75   # Allow 75% concentration - more trades, still diversified
+                lookback_periods=40,      # Matches live (was 60)
+                correlation_limit=0.85,   # 85% correlation allowed
+                max_concentration=0.70    # Matches live (was 0.75)
             )
-            self.logger.info("[CORRELATION] Correlation manager initialized (aggressive: 85% limit)")
+            self.logger.info("[CORRELATION] Correlation manager initialized (matches live)")
 
-        # Order Flow Analyzer (microstructure signals)
+        # Order Flow Analyzer - MATCHED TO LIVE TRADING (1:1)
         self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
         if ORDER_FLOW_AVAILABLE:
             for symbol in SYMBOLS:
                 self.order_flow_analyzers[symbol] = OrderFlowAnalyzer(
-                    buffer_size=1000,
-                    adverse_threshold=0.6
+                    buffer_size=500,         # Matches live (was 1000)
+                    adverse_threshold=0.75   # Matches live (was 0.6)
                 )
-            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(SYMBOLS)} symbols")
+            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized (matches live)")
 
         # Cross-Asset Feature Engineer
         self.cross_asset_engineer = None
@@ -1097,23 +1112,23 @@ class PaperTradingRunner:
             self.regime_detector = VolatilityRegimeFilter()
             self.logger.info("[REGIME] Volatility regime filter initialized")
 
-        # Continuous Learning (online model improvement)
+        # Continuous Learning - MATCHED TO LIVE TRADING (1:1)
         self.experience_buffer = None
         self.continuous_learner = None
         if CONTINUOUS_LEARNING_AVAILABLE:
             self.experience_buffer = ExperienceBuffer(
-                max_size=10000,
+                max_size=20000,              # Matches live (was 10000)
                 save_path="storage/experiences"
             )
             self.continuous_learner = ContinuousLearner(
                 experience_buffer=self.experience_buffer,
                 models_path="storage/models",
-                min_experiences_for_update=100,
-                update_interval_hours=4.0,
+                min_experiences_for_update=50,   # Matches live (was 100)
+                update_interval_hours=2.0,       # Matches live (was 4.0)
                 enabled=True
             )
             self.continuous_learner.start()
-            self.logger.info("[LEARNING] Continuous learner started (online model improvement)")
+            self.logger.info("[LEARNING] Continuous learner started (matches live)")
 
         # Track filtered/blocked signals for analysis
         self.filtered_signals = 0
@@ -1454,13 +1469,21 @@ class PaperTradingRunner:
             except Exception as e:
                 self.logger.error(f"[{name}] Compliance check error: {e}")
 
+    def _track_filter_reason(self, reason: str):
+        """Track why a signal was filtered out."""
+        self.filter_reasons[reason] = self.filter_reasons.get(reason, 0) + 1
+        self.filtered_signals += 1
+
     def _scan_for_signals(self):
-        """Scan for trading signals across all symbols."""
+        """Scan for trading signals across all symbols - MATCHED TO LIVE TRADING (1:1)."""
         for symbol in SYMBOLS:
             try:
                 # Skip if market is closed (except crypto which trades 24/7)
                 if not self._is_market_open(symbol):
                     continue
+
+                # Base symbol without suffix (for features/signals)
+                base_symbol = symbol.replace('.x', '').replace('.X', '')
 
                 # Get data for signal generation
                 df = self.data_fetcher.get_historical_bars(
@@ -1470,13 +1493,128 @@ class PaperTradingRunner:
                 if df.empty or len(df) < 50:
                     continue
 
-                # Generate signal
-                sig = self.signal_generator.generate_signal(df, symbol)
+                # ============================================================
+                # MARKET CALIBRATION - matches live trading
+                # ============================================================
+                calibration = None
+                if CALIBRATOR_AVAILABLE and symbol in self.market_calibrators:
+                    try:
+                        self.market_calibrators[symbol].update(df)
+                        calibration = self.market_calibrators[symbol].get_calibration()
+                    except Exception as e:
+                        self.logger.debug(f"[CALIBRATOR] {symbol} error: {e}")
+
+                # Generate signal with calibration - matches live trading
+                sig = self.signal_generator.generate_signal(df, base_symbol, calibration=calibration)
 
                 # Check if actionable
                 if sig.action == "neutral":
                     self.neutral_signals += 1
                     continue
+
+                # ============================================================
+                # FEATURE CONFLUENCE - matches live trading exactly
+                # ============================================================
+                confluence_score = 1.0
+                confluence_reasons = []
+
+                # --- FOREX ALTERNATIVE DATA: COT, Carry, Sentiment ---
+                if FOREX_ALT_AVAILABLE and self.forex_alt_data:
+                    try:
+                        import asyncio
+                        try:
+                            alt_signals = asyncio.run(self.forex_alt_data.get_all_signals(base_symbol))
+                        except RuntimeError:
+                            loop = asyncio.new_event_loop()
+                            alt_signals = loop.run_until_complete(self.forex_alt_data.get_all_signals(base_symbol))
+                            loop.close()
+
+                        if alt_signals:
+                            agg_signal = alt_signals.get('aggregate_signal', 0)
+                            is_long = sig.action == 'long'
+                            signal_aligned = (agg_signal > 0 and is_long) or (agg_signal < 0 and not is_long)
+
+                            if signal_aligned and abs(agg_signal) > 0.2:
+                                boost = 1.0 + (abs(agg_signal) * 0.15)
+                                confluence_score *= boost
+                                confluence_reasons.append(f"alt_data:{agg_signal:.2f}")
+                            elif not signal_aligned and abs(agg_signal) > 0.3:
+                                confluence_score *= 0.85
+                                confluence_reasons.append(f"alt_contrary:{agg_signal:.2f}")
+                    except Exception as e:
+                        self.logger.debug(f"[ALT_DATA] {symbol} error: {e}")
+
+                # --- REGIME DETECTION: Skip bad regimes ---
+                if self.regime_detector:
+                    try:
+                        closes = df['close'].values[-50:].tolist()
+                        regime = self.regime_detector.detect_regime(closes)
+                        regime_name = getattr(regime, 'name', str(regime)) if regime else 'unknown'
+
+                        if 'volatile' in regime_name.lower() and 'bull' not in regime_name.lower() and 'bear' not in regime_name.lower():
+                            self.logger.debug(f"[REGIME] {symbol} skipped: bad regime ({regime_name})")
+                            self._track_filter_reason('regime_filter')
+                            continue
+
+                        if 'bull' in regime_name.lower() and sig.action == 'long':
+                            confluence_score *= 1.1
+                            confluence_reasons.append(f"regime:{regime_name}")
+                        elif 'bear' in regime_name.lower() and sig.action == 'short':
+                            confluence_score *= 1.1
+                            confluence_reasons.append(f"regime:{regime_name}")
+                    except Exception as e:
+                        self.logger.debug(f"[REGIME] {symbol} error: {e}")
+
+                # --- CORRELATION CHECK: Prevent over-concentration ---
+                skip_correlation = False
+                if self.correlation_manager:
+                    try:
+                        for name, executor in self.executors.items():
+                            open_positions = executor.get_open_positions()
+                            if open_positions:
+                                open_symbols = [p.symbol.upper().replace('.X', '') for p in open_positions]
+                                base_currencies = []
+                                for s in open_symbols:
+                                    if len(s) >= 6:
+                                        base_currencies.extend([s[:3], s[3:6]])
+                                base_symbol_currencies = [base_symbol[:3], base_symbol[3:6]] if len(base_symbol) >= 6 else []
+
+                                for curr in base_symbol_currencies:
+                                    if base_currencies.count(curr) >= 3:
+                                        self.logger.debug(f"[CORR] {symbol} skipped: {curr} in {base_currencies.count(curr)} positions")
+                                        self._track_filter_reason('correlation_filter')
+                                        skip_correlation = True
+                                        break
+                            if skip_correlation:
+                                break
+                    except Exception as e:
+                        self.logger.debug(f"[CORR] {symbol} error: {e}")
+
+                if skip_correlation:
+                    continue
+
+                # --- ORDER FLOW CHECK ---
+                if ORDER_FLOW_AVAILABLE and symbol in self.order_flow_analyzers:
+                    try:
+                        ofa = self.order_flow_analyzers[symbol]
+                        current_price = df['close'].iloc[-1]
+                        spread_estimate = current_price * 0.0001  # Estimate spread
+                        ofa.update(current_price - spread_estimate/2, current_price + spread_estimate/2, df['volume'].iloc[-1] if 'volume' in df else 0)
+                        liquidity_state = ofa.get_liquidity_state()
+
+                        if liquidity_state:
+                            state_name = getattr(liquidity_state, 'name', str(liquidity_state)).lower()
+                            if 'adverse' in state_name:
+                                confluence_score *= 0.8
+                                confluence_reasons.append('adverse_liq')
+                            elif 'favorable' in state_name:
+                                confluence_score *= 1.1
+                                confluence_reasons.append('favorable_liq')
+                    except Exception as e:
+                        self.logger.debug(f"[ORDER_FLOW] {symbol} error: {e}")
+
+                # Apply confluence score to signal confidence
+                sig.confidence = min(0.95, sig.confidence * confluence_score)
 
                 # Check signal cooldown (prevent flip-flopping)
                 now = datetime.now()
@@ -1495,10 +1633,11 @@ class PaperTradingRunner:
                 # Count actionable signals
                 self.total_signals += 1
 
+                confluence_str = f" [{', '.join(confluence_reasons)}]" if confluence_reasons else ""
                 self.logger.info(
                     f"[SIGNAL] {symbol}: {sig.action.upper()} "
                     f"conf={sig.confidence:.2f} "
-                    f"reason={sig.entry_reason}"
+                    f"reason={sig.entry_reason}{confluence_str}"
                 )
 
                 # Try to execute on each account
