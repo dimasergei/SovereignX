@@ -147,6 +147,7 @@ except ImportError:
 
 # Account config imports
 from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
+from config import demo_account  # Forex.com Canada demo for paper trading
 
 
 # ============================================================================
@@ -157,60 +158,44 @@ from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
 TELEGRAM_BOT_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# MT5 Configuration - Use real data from MT5 demo account
+# MT5 Configuration - Forex.com Canada Demo (for paper trading)
+# GFT/THE5ERS MT5 instances are reserved for LIVE trading only
 USE_MT5_DATA = True  # Set to False to use synthetic data
-MT5_LOGIN = 314329147
-MT5_PASSWORD = "e#sBIdI0sV"
-MT5_SERVER = "GoatFunded-Server"
+MT5_LOGIN = 22127300
+MT5_PASSWORD = "04092124Dd$"
+MT5_SERVER = "Forex.comCA-Demo 531"
 MT5_PATH = r"C:\Program Files\MetaTrader 5\terminal64.exe"
 
-# Account configurations
+# Account configurations - DEMO ONLY for paper trading
+# GFT/THE5ERS accounts are reserved for LIVE trading
 ACCOUNTS = [
     {
-        "name": "GFT_1",
+        "name": "DEMO_1",
         "initial_balance": 10000.0,
-        "account_type": "GFT",
-        "config": gft_account_1,
-    },
-    {
-        "name": "GFT_2",
-        "initial_balance": 10000.0,
-        "account_type": "GFT",
-        "config": gft_account_2,
-    },
-    {
-        "name": "GFT_3",
-        "initial_balance": 10000.0,
-        "account_type": "GFT",
-        "config": gft_account_3,
-    },
-    {
-        "name": "THE5ERS_1",
-        "initial_balance": 5000.0,
-        "account_type": "THE5ERS",
-        "config": the5ers_account,
+        "account_type": "DEMO",
+        "config": demo_account,
     },
 ]
 
 # =============================================================================
-# TRADING SYMBOLS (use .x suffix for GFT broker)
+# TRADING SYMBOLS - Forex.com Canada (NO suffix)
 # =============================================================================
 
 # METALS
 METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
 
-# FOREX ONLY - Matches live trading (10 pairs, max leverage, best liquidity)
+# FOREX ONLY - Forex.com Canada uses standard naming (NO .x suffix)
 FOREX_SYMBOLS = [
-    "EURUSD.x",   # Most liquid, tightest spreads
-    "GBPUSD.x",   # Good volatility
-    "USDJPY.x",   # Session mover
-    "GBPJPY.x",   # Biggest mover (high volatility)
-    "AUDUSD.x",   # Commodity currency
-    "USDCAD.x",   # Oil correlated
-    "USDCHF.x",   # Safe haven
-    "EURJPY.x",   # Good trending
-    "EURGBP.x",   # Tight range
-    "NZDUSD.x",   # Commodity currency
+    "EURUSD",   # Most liquid, tightest spreads
+    "GBPUSD",   # Good volatility
+    "USDJPY",   # Session mover
+    "GBPJPY",   # Biggest mover (high volatility)
+    "AUDUSD",   # Commodity currency
+    "USDCAD",   # Oil correlated
+    "USDCHF",   # Safe haven
+    "EURJPY",   # Good trending
+    "EURGBP",   # Tight range
+    "NZDUSD",   # Commodity currency
 ]
 
 # INDICES
