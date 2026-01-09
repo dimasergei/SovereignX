@@ -352,17 +352,18 @@ class LiveTradingRunner(PaperTradingRunner):
         self.news_calendar = get_news_calendar()
 
     def _init_advanced_features(self):
-        """Initialize advanced features (same as paper)."""
-        # Signal filters
+        """Initialize advanced features (MATCHING PAPER TRADING EXACTLY)."""
+        # Signal filters - MATCH PAPER TRADING (disagreement only)
         try:
             from signals.signal_filters import SignalFilterPipeline
             self.signal_filter = SignalFilterPipeline(
-                enable_disagreement=True,
-                enable_spread=False,
-                enable_time=False,
-                enable_volatility=False,
-                enable_kelly=False
+                enable_disagreement=True,   # Keep: model consensus matters
+                enable_spread=False,        # MATCH PAPER: allow wider spreads
+                enable_time=False,          # Disabled
+                enable_volatility=False,    # MATCH PAPER: trade all regimes
+                enable_kelly=False          # Disabled: full position sizing
             )
+            self.logger.info("[FILTERS] Signal filters: disagreement only (MATCHING PAPER TRADING)")
         except ImportError:
             self.signal_filter = None
 
@@ -377,17 +378,30 @@ class LiveTradingRunner(PaperTradingRunner):
         except ImportError:
             self.correlation_manager = None
 
-        # Experience Buffer for recording live trades (Option 1: record only, no auto-update)
+        # Experience Buffer + Continuous Learner (MATCH PAPER TRADING)
         self.experience_buffer = None
+        self.continuous_learner = None
         try:
             from core.experience_buffer import ExperienceBuffer
+            from core.continuous_learner import ContinuousLearner
+
             self.experience_buffer = ExperienceBuffer(
                 max_size=10000,
                 save_path="storage/live_experiences"  # Separate from paper experiences
             )
-            self.logger.info("[LEARNING] Experience buffer initialized (recording live trades for future model improvement)")
+
+            # MATCH PAPER: Enable continuous learning for online model improvement
+            self.continuous_learner = ContinuousLearner(
+                experience_buffer=self.experience_buffer,
+                models_path="storage/models",
+                min_experiences_for_update=100,
+                update_interval_hours=4.0,
+                enabled=True
+            )
+            self.continuous_learner.start()
+            self.logger.info("[LEARNING] Continuous learner ENABLED (MATCHING PAPER TRADING)")
         except ImportError as e:
-            self.logger.warning(f"Experience buffer not available: {e}")
+            self.logger.warning(f"Continuous learning not available: {e}")
 
         # Crypto Strategy Engine (specialized crypto logic)
         self.crypto_engine = None
@@ -422,7 +436,7 @@ class LiveTradingRunner(PaperTradingRunner):
 
         last_signal_check = datetime.now()
         last_telegram_check = datetime.now()
-        SIGNAL_CHECK_INTERVAL = 10  # Generate signals every 10 seconds (slow - ML models)
+        SIGNAL_CHECK_INTERVAL = 1  # MATCH PAPER: Generate signals every 1 second for scalping
         TELEGRAM_CHECK_INTERVAL = 1  # Check telegram every 1 second
         POSITION_CHECK_INTERVAL = 0.25  # Check positions every 250ms (fast - just price checks)
 
@@ -551,12 +565,13 @@ class LiveTradingRunner(PaperTradingRunner):
                     continue
 
                 # ============================================================
-                # 1.5 SESSION FILTER - Skip dead zones for new trades
+                # 1.5 SESSION FILTER - DISABLED TO MATCH PAPER TRADING
                 # ============================================================
-                good_session, session_reason = is_good_trading_session()
-                if not good_session:
-                    self.logger.debug(f"[SESSION] {symbol}: {session_reason}")
-                    continue
+                # MATCH PAPER: Paper trading trades all sessions, so we do too
+                # good_session, session_reason = is_good_trading_session()
+                # if not good_session:
+                #     self.logger.debug(f"[SESSION] {symbol}: {session_reason}")
+                #     continue
 
                 # ============================================================
                 # 2. GET DATA FOR SIGNAL GENERATION
@@ -788,7 +803,8 @@ class LiveTradingRunner(PaperTradingRunner):
     def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
         """
         Normalize position size to LOTS based on symbol type.
-        INCLUDES HARD CAPS to prevent oversized positions on $5K accounts.
+        UNCAPPED - matches paper trading sizing for optimal performance.
+        Trailing stops protect profits on larger positions.
 
         Returns size in LOTS (not units). Contract sizes:
         - Forex: 100,000 units per lot
@@ -805,52 +821,44 @@ class LiveTradingRunner(PaperTradingRunner):
                          'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
         if any(stock in symbol_upper for stock in stock_symbols):
             lots = raw_size / price
-            lots = max(1.0, round(lots, 0))
-            return min(lots, 10.0)  # MAX 10 shares
+            return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
 
         # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
         if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
             lots = raw_size / (price * 100)
-            lots = max(0.01, round(lots, 2))
-            return min(lots, 0.10)  # MAX 0.10 lots (10 barrels) - was getting 1.26!
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Gold (100 oz per lot)
         if 'XAU' in symbol_upper:
             lots = raw_size / (price * 100)
-            lots = max(0.01, round(lots, 2))
-            return min(lots, 0.05)  # MAX 0.05 lots (5 oz)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Silver (5000 oz per lot)
         if 'XAG' in symbol_upper:
             lots = raw_size / (price * 5000)
-            lots = max(0.01, round(lots, 2))
-            return min(lots, 0.02)  # MAX 0.02 lots (100 oz)
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Forex pairs (100,000 unit lots)
         if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
            'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
            'CHF' in symbol_upper:
             lots = raw_size / (price * 100000)
-            lots = max(0.01, round(lots, 2))
-            return min(lots, 0.05)  # MAX 0.05 lots (5000 units) - was getting 0.39!
+            return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Indices (1 contract per lot typically)
         if 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
            'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
            'DOW' in symbol_upper:
             lots = raw_size / price
-            lots = max(0.1, round(lots, 1))
-            return min(lots, 1.0)  # MAX 1.0 lots
+            return max(0.1, round(lots, 1))  # Min 0.1 lots
 
         # Crypto (1 unit per lot)
         if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
             lots = raw_size / price
-            lots = max(0.001, round(lots, 3))
-            return min(lots, 0.01)  # MAX 0.01 lots
+            return max(0.001, round(lots, 3))  # Min 0.001 lots
 
         # Default: assume 1:1 (lot = unit)
-        lots = max(0.01, round(raw_size / price, 2))
-        return min(lots, 0.05)  # MAX 0.05 lots
+        return max(0.01, round(raw_size / price, 2))  # Min 0.01 lots
 
     def _generate_final_report(self):
         """Generate final report."""
@@ -914,6 +922,17 @@ class LiveTradingRunner(PaperTradingRunner):
 
         if self.telegram:
             self.telegram.send("🔴 <b>LIVE TRADING STOPPED</b>")
+
+        # Stop continuous learner (MATCH PAPER TRADING)
+        if self.continuous_learner:
+            self.logger.info("[LEARNING] Stopping continuous learner...")
+            try:
+                self.continuous_learner.stop()
+                if self.experience_buffer:
+                    exp_count = len(self.experience_buffer) if hasattr(self.experience_buffer, '__len__') else 'N/A'
+                    self.logger.info(f"[LEARNING] Experiences recorded: {exp_count}")
+            except Exception as e:
+                self.logger.warning(f"[LEARNING] Shutdown error: {e}")
 
         # Disconnect all MT5 connectors
         for name, connector in self.mt5_connectors.items():

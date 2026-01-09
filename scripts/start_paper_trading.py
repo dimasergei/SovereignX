@@ -442,11 +442,12 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - BALANCED R:R (1:1 ratio, need only 55% win rate)
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tighter = less loss when wrong)
-TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (wider = more room for spreads)
-MIN_SIGNAL_CONFIDENCE = 0.35  # Lower threshold for paper validation (was 0.60)
-SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown per symbol (was 5 min - paper validation)
+# Risk Management - FAST SCALPING (original 119% settings + trailing protection)
+STOP_LOSS_ATR_MULT = 1.5      # 1.5 ATR for SL (room to breathe)
+TAKE_PROFIT_ATR_MULT = 0.5    # 0.5 ATR for TP (quick profits)
+MIN_SIGNAL_CONFIDENCE = 0.35  # Lower threshold for scalping frequency
+SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - high frequency scalping
+# NOTE: $3 trailing stops now protect profits - reversals exit at breakeven, not full SL
 
 # Paths
 LOGS_DIR = "logs"
