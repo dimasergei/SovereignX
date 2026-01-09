@@ -514,17 +514,8 @@ RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressi
 # ============================================================================
 # TRADING SYMBOLS
 # ============================================================================
-# GFT symbols (with .x suffix)
-SYMBOLS = [
-    'XAUUSD.x', 'XAGUSD.x',  # Metals
-    'EURUSD.x', 'GBPUSD.x', 'USDJPY.x', 'GBPJPY.x', 'AUDUSD.x', 'USDCAD.x', 'USDCHF.x',  # Forex
-    'NAS100.x', 'SPX500.x', 'US30.x', 'UK100.x',  # Indices
-    'XTIUSD.x',  # Oil
-    'AAPL.x', 'NVDA.x', 'TSLA.x', 'MSFT.x', 'AMZN.x', 'META.x', 'JPM.x',  # Stocks
-    'BTCUSD.x', 'ETHUSD.x',  # Crypto
-]
-
-# FOREX ONLY SYMBOLS (no suffix) - Max leverage, best liquidity
+# FOREX ONLY - Max leverage, best liquidity, tightest spreads
+# No metals, indices, stocks, or crypto
 FOREX_SYMBOLS = [
     'EURUSD',   # Most liquid, tightest spreads
     'GBPUSD',   # Good volatility
@@ -537,6 +528,9 @@ FOREX_SYMBOLS = [
     'EURGBP',   # Tight range
     'NZDUSD',   # Commodity currency
 ]
+
+# Use FOREX ONLY for trading
+SYMBOLS = FOREX_SYMBOLS
 
 # ============================================================================
 # HELPER FUNCTIONS
