@@ -2036,6 +2036,7 @@ class LiveTradingRunner:
         Calculate correct lot size based on risk amount and stop distance.
 
         Uses proper pip value calculations for each instrument type.
+        Includes max lot caps to prevent margin overuse.
 
         Args:
             symbol: Trading symbol
@@ -2044,8 +2045,14 @@ class LiveTradingRunner:
             price: Current price
 
         Returns:
-            Lot size (properly calculated)
+            Lot size (properly calculated, capped)
         """
+        # Maximum lot sizes to prevent margin overuse
+        MAX_FOREX_LOTS = 1.0
+        MAX_METALS_LOTS = 0.5
+        MAX_INDEX_LOTS = 1.0
+        MAX_STOCK_LOTS = 50
+
         symbol_upper = symbol.upper().replace('.X', '')
 
         if risk_amount <= 0 or stop_distance <= 0:
@@ -2057,6 +2064,7 @@ class LiveTradingRunner:
         if any(stock in symbol_upper for stock in stock_symbols):
             # shares = risk / stop_distance
             shares = risk_amount / stop_distance
+            shares = min(shares, MAX_STOCK_LOTS)
             return max(1.0, round(shares, 0))  # Whole shares only
 
         # Gold XAU (100 oz per lot, $1 per oz per $1 move)
@@ -2064,39 +2072,46 @@ class LiveTradingRunner:
             # 1 lot = 100 oz, so $1 move = $100 per lot
             # lots = risk / (stop_distance * 100)
             lots = risk_amount / (stop_distance * 100)
+            lots = min(lots, MAX_METALS_LOTS)
             return max(0.01, round(lots, 2))
 
         # Silver XAG (5000 oz per lot)
         if 'XAG' in symbol_upper:
             # 1 lot = 5000 oz, so $1 move = $5000 per lot
             lots = risk_amount / (stop_distance * 5000)
+            lots = min(lots, MAX_METALS_LOTS)
             return max(0.01, round(lots, 2))
 
         # Oil/Energy (100 barrels per lot)
         if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
             # 1 lot = 100 barrels, $1 move = $100 per lot
             lots = risk_amount / (stop_distance * 100)
+            lots = min(lots, MAX_METALS_LOTS)
             return max(0.01, round(lots, 2))
 
         # Indices - US30, NAS100, SPX500, UK100
         if 'US30' in symbol_upper or 'DOW' in symbol_upper:
             # US30: typically $1 per point per mini lot
             lots = risk_amount / stop_distance
+            lots = min(lots, MAX_INDEX_LOTS)
             return max(0.1, round(lots, 1))
 
         if 'NAS' in symbol_upper or 'USTEC' in symbol_upper:
             # NAS100: typically $1 per point per lot
             lots = risk_amount / stop_distance
+            lots = min(lots, MAX_INDEX_LOTS)
             return max(0.1, round(lots, 1))
 
         if 'SPX' in symbol_upper or 'US500' in symbol_upper:
             # SPX500: typically $1 per point per lot
             lots = risk_amount / stop_distance
+            lots = min(lots, MAX_INDEX_LOTS)
             return max(0.1, round(lots, 1))
 
         if 'UK' in symbol_upper or 'FTSE' in symbol_upper:
             # UK100: ~$1.25 per point per lot (GBP conversion)
             lots = risk_amount / (stop_distance * 1.25)
+            lots = min(lots, MAX_INDEX_LOTS)
             return max(0.1, round(lots, 1))
 
         # Crypto
@@ -2133,6 +2148,7 @@ class LiveTradingRunner:
 
         # lots = risk / (stop_pips * pip_value_per_lot)
         lots = risk_amount / (stop_pips * pip_value_per_lot)
+        lots = min(lots, MAX_FOREX_LOTS)
         return max(0.01, round(lots, 2))
 
     def _write_status_files(self):
