@@ -316,7 +316,8 @@ MARKET_HOURS = {
 
 def get_market_type(symbol: str) -> str:
     """Determine market type from symbol."""
-    symbol_upper = symbol.upper().replace('.X', '')
+    # Strip broker suffixes (.x for GFT, . for Forex.com)
+    symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
 
     # Crypto
     if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
@@ -368,8 +369,17 @@ def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, st
         else:
             current_time = current_time.astimezone(est)
     except ImportError:
-        # No pytz, assume market is open (MT5 will handle it)
-        return True, "pytz not available, assuming open"
+        # No pytz - use basic UTC offset for EST (UTC-5, ignoring DST)
+        # WARNING: This won't handle DST correctly
+        logging.warning("pytz not installed - market hours check may be inaccurate. Install with: pip install pytz")
+        import time
+        # Get current UTC time and subtract 5 hours for EST (approximate)
+        utc_now = datetime.utcnow()
+        # Simple EST approximation (doesn't handle DST)
+        current_time = utc_now.replace(hour=(utc_now.hour - 5) % 24)
+        if utc_now.hour < 5:
+            # Adjust day if we crossed midnight
+            current_time = current_time.replace(day=utc_now.day - 1 if utc_now.day > 1 else utc_now.day)
 
     market_type = get_market_type(symbol)
     hours = MARKET_HOURS.get(market_type, MARKET_HOURS["forex"])
@@ -419,6 +429,62 @@ def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, st
         return False, f"Market closed after {close_hour}:{close_minute:02d} EST"
 
     return True, "Market open"
+
+
+# ============================================================================
+# SESSION FILTER - Only trade during high-volatility hours (EST timezone)
+# ============================================================================
+def is_good_trading_session() -> Tuple[bool, str]:
+    """
+    Check if current time is in a good trading session.
+
+    IMPORTANT: All times are in EST (US Eastern).
+
+    Good sessions (EST):
+    - London Open: 3:00 AM - 5:00 AM (HIGH volatility)
+    - London: 5:00 AM - 8:00 AM (Medium-High)
+    - London/NY Overlap: 8:00 AM - 11:00 AM (HIGHEST volatility)
+    - NY Morning: 11:00 AM - 12:00 PM (Medium)
+    - Asian Session: 11:00 PM - 2:00 AM (Medium for JPY)
+
+    Bad sessions to AVOID:
+    - Dead Zone: 12:00 PM - 5:00 PM (choppy, ranging)
+    - Rollover: 5:00 PM - 7:00 PM (spreads widen)
+    - Early Asian: 7:00 PM - 11:00 PM (low volatility)
+
+    Returns:
+        (is_good, reason): Tuple of boolean and description
+    """
+    try:
+        import pytz
+        est = pytz.timezone('US/Eastern')
+        hour = datetime.now(est).hour
+    except ImportError:
+        # Fallback: approximate EST as UTC-5
+        utc_hour = datetime.utcnow().hour
+        hour = (utc_hour - 5) % 24
+
+    # Good sessions
+    if 3 <= hour < 5:
+        return True, "London Open - HIGH volatility"
+    elif 5 <= hour < 8:
+        return True, "London Session - Medium-High volatility"
+    elif 8 <= hour < 11:
+        return True, "London/NY Overlap - HIGHEST volatility"
+    elif 11 <= hour < 12:
+        return True, "NY Morning - Medium volatility"
+    elif 23 <= hour or hour < 2:
+        return True, "Asian Session - Medium volatility (JPY)"
+
+    # Bad sessions - avoid trading
+    elif 12 <= hour < 17:
+        return False, "Dead Zone (12 PM - 5 PM) - choppy, avoid"
+    elif 17 <= hour < 19:
+        return False, "Rollover period (5 PM - 7 PM) - spreads wide"
+    elif 19 <= hour < 23:
+        return False, "Early Asian (7 PM - 11 PM) - low volatility"
+    else:
+        return False, "Unknown session"
 
 
 # Trading parameters
@@ -1225,6 +1291,15 @@ class PaperTradingRunner:
         self.logger.info(f"[CONFIG] Status log interval: {STATUS_LOG_INTERVAL_SECONDS}s")
         self.logger.info(f"[CONFIG] Telegram status interval: {TELEGRAM_STATUS_INTERVAL_SECONDS}s")
 
+        # Log current EST time for market hours debugging
+        try:
+            import pytz
+            est = pytz.timezone('US/Eastern')
+            est_now = datetime.now(est)
+            self.logger.info(f"[TIME] Current EST: {est_now.strftime('%Y-%m-%d %H:%M:%S %Z')} (weekday={est_now.weekday()})")
+        except ImportError:
+            self.logger.warning("[TIME] pytz not installed - market hours may be inaccurate!")
+
         # Log market status for each symbol
         open_symbols = [s for s in SYMBOLS if self._is_market_open(s)]
         closed_symbols = [s for s in SYMBOLS if not self._is_market_open(s)]
@@ -1234,6 +1309,13 @@ class PaperTradingRunner:
             self.logger.info(f"[MARKET] Open: {', '.join(open_symbols)}")
         else:
             self.logger.warning("[MARKET] All markets closed - no trading until markets reopen")
+
+        # Log current trading session
+        is_good_session, session_reason = is_good_trading_session()
+        if is_good_session:
+            self.logger.info(f"[SESSION] ✓ {session_reason}")
+        else:
+            self.logger.warning(f"[SESSION] ✗ {session_reason} - new trades blocked")
 
         # Refresh news calendar
         self.news_calendar.refresh()
@@ -1889,6 +1971,12 @@ class PaperTradingRunner:
 
         for name, executor in self.executors.items():
             try:
+                # Check trading session - only trade during high-volatility hours
+                is_good_session, session_reason = is_good_trading_session()
+                if not is_good_session:
+                    self.logger.debug(f"[{name}] Session filter: {session_reason}")
+                    continue
+
                 # Check news blackout
                 if self.news_calendar.is_blackout_period(executor.account_type):
                     blackout_info = self.news_calendar.get_blackout_info(executor.account_type)
