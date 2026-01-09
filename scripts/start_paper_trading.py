@@ -184,18 +184,18 @@ ACCOUNTS = [
 # METALS
 METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
 
-# FOREX ONLY - Forex.com Canada uses standard naming (NO .x suffix)
+# FOREX ONLY - Forex.com Canada uses "." suffix (e.g., EURUSD.)
 FOREX_SYMBOLS = [
-    "EURUSD",   # Most liquid, tightest spreads
-    "GBPUSD",   # Good volatility
-    "USDJPY",   # Session mover
-    "GBPJPY",   # Biggest mover (high volatility)
-    "AUDUSD",   # Commodity currency
-    "USDCAD",   # Oil correlated
-    "USDCHF",   # Safe haven
-    "EURJPY",   # Good trending
-    "EURGBP",   # Tight range
-    "NZDUSD",   # Commodity currency
+    "EURUSD.",   # Most liquid, tightest spreads
+    "GBPUSD.",   # Good volatility
+    "USDJPY.",   # Session mover
+    "GBPJPY.",   # Biggest mover (high volatility)
+    "AUDUSD.",   # Commodity currency
+    "USDCAD.",   # Oil correlated
+    "USDCHF.",   # Safe haven
+    "EURJPY.",   # Good trending
+    "EURGBP.",   # Tight range
+    "NZDUSD.",   # Commodity currency
 ]
 
 # INDICES

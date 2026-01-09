@@ -25,20 +25,20 @@ TELEGRAM_CHAT_IDS = [7898079111]
 # =============================================================================
 # SYMBOLS - Forex Only (no suffix for Forex.com Canada)
 # =============================================================================
-# Forex.com Canada uses standard naming without suffixes
+# Forex.com Canada uses "." suffix (e.g., EURUSD.)
 
 # Forex Only - Max leverage, tightest spreads, best liquidity
 SYMBOLS = [
-    "EURUSD",   # Most liquid, tightest spreads
-    "GBPUSD",   # Good volatility
-    "USDJPY",   # Session mover
-    "GBPJPY",   # Biggest mover (high volatility)
-    "AUDUSD",   # Commodity currency
-    "USDCAD",   # Oil correlated
-    "USDCHF",   # Safe haven
-    "EURJPY",   # Good trending
-    "EURGBP",   # Tight range
-    "NZDUSD",   # Commodity currency
+    "EURUSD.",   # Most liquid, tightest spreads
+    "GBPUSD.",   # Good volatility
+    "USDJPY.",   # Session mover
+    "GBPJPY.",   # Biggest mover (high volatility)
+    "AUDUSD.",   # Commodity currency
+    "USDCAD.",   # Oil correlated
+    "USDCHF.",   # Safe haven
+    "EURJPY.",   # Good trending
+    "EURGBP.",   # Tight range
+    "NZDUSD.",   # Commodity currency
 ]
 
 TIMEFRAME = "M15"
