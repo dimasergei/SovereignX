@@ -40,7 +40,7 @@ from datetime import datetime, timedelta
 from typing import List, Dict
 
 # ============================================================================
-# DIRECT IMPORTS - NO PAPER TRADING (avoids ML model loading)
+# CORE IMPORTS
 # ============================================================================
 
 # MT5 connector
@@ -52,6 +52,111 @@ except ImportError:
 
 # Position sizer
 from core.position_sizer import PositionSizer
+
+# ============================================================================
+# ADVANCED ML/SIGNAL IMPORTS - FULL SYSTEM POWER
+# ============================================================================
+
+# Signal Generator (Multi-Alpha Engine + ML Signal Adapter integration)
+try:
+    from signals.generator import SignalGenerator, TradingSignal
+    from data.paper_fetcher import PaperDataFetcher
+    SIGNAL_GENERATOR_AVAILABLE = True
+except ImportError as e:
+    SIGNAL_GENERATOR_AVAILABLE = False
+    logging.warning(f"Signal generator not available: {e}")
+
+# Signal Filters (Kelly, disagreement sizing, spread filter, time filter, volatility)
+try:
+    from signals.signal_filters import (
+        SignalFilterPipeline,
+        DisagreementSizer,
+        SpreadFilter,
+        TimeOfDayFilter,
+        KellyCriterionSizer,
+        VolatilityScaledStops,
+        MarketData
+    )
+    SIGNAL_FILTERS_AVAILABLE = True
+except ImportError as e:
+    SIGNAL_FILTERS_AVAILABLE = False
+    logging.warning(f"Signal filters not available: {e}")
+
+# Correlation Manager (portfolio correlation, VaR, concentration risk)
+try:
+    from core.risk.correlation_manager import CorrelationManager, Position as CorrelationPosition
+    CORRELATION_MANAGER_AVAILABLE = True
+except ImportError as e:
+    CORRELATION_MANAGER_AVAILABLE = False
+    logging.warning(f"Correlation manager not available: {e}")
+
+# Risk Engine (full prop firm compliance)
+try:
+    from core.risk_engine import RiskManager, FirmType, FirmRules
+    RISK_ENGINE_AVAILABLE = True
+except ImportError as e:
+    RISK_ENGINE_AVAILABLE = False
+    logging.warning(f"Risk engine not available: {e}")
+
+# Continuous Learning + Experience Buffer
+try:
+    from core.continuous_learner import ContinuousLearner
+    from core.experience_buffer import ExperienceBuffer
+    CONTINUOUS_LEARNING_AVAILABLE = True
+except ImportError as e:
+    CONTINUOUS_LEARNING_AVAILABLE = False
+    logging.warning(f"Continuous learning not available: {e}")
+
+# Order Flow Analyzer (microstructure signals)
+try:
+    from signals.microstructure.order_flow import OrderFlowAnalyzer, LiquidityState
+    ORDER_FLOW_AVAILABLE = True
+except ImportError as e:
+    ORDER_FLOW_AVAILABLE = False
+    logging.warning(f"Order flow analyzer not available: {e}")
+
+# Cross-Asset Correlations
+try:
+    from data.cross_asset import CrossAssetFeatureEngineer
+    CROSS_ASSET_AVAILABLE = True
+except ImportError as e:
+    CROSS_ASSET_AVAILABLE = False
+    logging.warning(f"Cross-asset features not available: {e}")
+
+# Forex Alternative Data (COT, carry trades, sentiment)
+try:
+    from data.external.forex_alternative import ForexAlternativeData
+    FOREX_ALT_AVAILABLE = True
+except ImportError as e:
+    FOREX_ALT_AVAILABLE = False
+    logging.warning(f"Forex alternative data not available: {e}")
+
+# Market Calibrator (lossless parameter derivation from market data)
+try:
+    from core.lossless.calibrator import MarketCalibrator
+    CALIBRATOR_AVAILABLE = True
+except ImportError as e:
+    CALIBRATOR_AVAILABLE = False
+    logging.warning(f"Market calibrator not available: {e}")
+
+# Regime Detection (HMM + volatility regimes)
+try:
+    from models.regime.volatility_regime import VolatilityRegimeFilter
+    REGIME_DETECTOR_AVAILABLE = True
+except ImportError as e:
+    REGIME_DETECTOR_AVAILABLE = False
+    logging.warning(f"Regime detector not available: {e}")
+
+# Online Learning Safeguards
+try:
+    from core.online_learning_safeguards import OnlineSafeguard
+    SAFEGUARDS_AVAILABLE = True
+except ImportError as e:
+    SAFEGUARDS_AVAILABLE = False
+    logging.warning(f"Online learning safeguards not available: {e}")
+
+# News Calendar
+from core.news_calendar import get_news_calendar
 
 # ============================================================================
 # TELEGRAM NOTIFIER - Simple HTTP-based notifications
@@ -961,11 +1066,136 @@ class LiveTradingRunner:
         self.news_calendar = get_news_calendar()
 
     def _init_advanced_features(self):
-        """Initialize advanced features - MINIMAL for simple strategy."""
-        # Simple trend-following strategy - no ML components needed
-        self.logger.info("[CONFIG] Simple trend-following strategy (NO ML)")
-        self.logger.info("[CONFIG] H4 trend (EMA20/EMA50) + M15 pullback entry")
-        self.logger.info("[CONFIG] R:R = 2:1 (TP=2 ATR, SL=1 ATR)")
+        """Initialize ALL advanced features for maximum edge."""
+        self.logger.info("=" * 60)
+        self.logger.info("  INITIALIZING ADVANCED ML TRADING SYSTEM")
+        self.logger.info("=" * 60)
+
+        # ====================================================================
+        # SIGNAL GENERATOR (Multi-Alpha Engine + ML Signal Adapter)
+        # ====================================================================
+        self.signal_generator = None
+        if SIGNAL_GENERATOR_AVAILABLE:
+            try:
+                self.signal_generator = SignalGenerator(
+                    use_ml=True,  # Enable ML signal filtering
+                    ml_mode='confirm',  # Require both rule-based AND ML agreement
+                    min_confidence=0.40,  # Lowered threshold for more signals
+                    enable_ensemble=True  # Use ensemble meta-learner
+                )
+                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Confirm mode)")
+            except Exception as e:
+                self.logger.warning(f"[ML] Signal generator init failed: {e}")
+
+        # ====================================================================
+        # SIGNAL FILTER PIPELINE (Quality gates for signals)
+        # ====================================================================
+        self.signal_filter_pipeline = None
+        if SIGNAL_FILTERS_AVAILABLE:
+            self.signal_filter_pipeline = SignalFilterPipeline(
+                enable_disagreement=True,   # Model consensus matters - reduces noise
+                enable_spread=True,         # Filter wide spreads
+                enable_time=True,           # Session-aware trading
+                enable_volatility=True,     # Regime-aware sizing
+                enable_kelly=True           # Kelly criterion position sizing
+            )
+            self.logger.info("[FILTERS] Signal filter pipeline initialized (ALL filters ENABLED)")
+
+        # ====================================================================
+        # CORRELATION MANAGER (Portfolio risk control)
+        # ====================================================================
+        self.correlation_manager = None
+        if CORRELATION_MANAGER_AVAILABLE:
+            self.correlation_manager = CorrelationManager(
+                lookback_periods=60,
+                correlation_limit=0.70,  # Conservative: 70% max correlation
+                max_concentration=0.50   # Max 50% in correlated positions
+            )
+            self.logger.info("[CORRELATION] Correlation manager initialized (70% limit)")
+
+        # ====================================================================
+        # ORDER FLOW ANALYZERS (Microstructure signals)
+        # ====================================================================
+        self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
+        if ORDER_FLOW_AVAILABLE:
+            for symbol in self.base_symbols:
+                self.order_flow_analyzers[symbol] = OrderFlowAnalyzer(
+                    buffer_size=1000,
+                    adverse_threshold=0.6
+                )
+            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(self.base_symbols)} symbols")
+
+        # ====================================================================
+        # CROSS-ASSET FEATURE ENGINEER (Inter-market relationships)
+        # ====================================================================
+        self.cross_asset_engineer = None
+        if CROSS_ASSET_AVAILABLE:
+            self.cross_asset_engineer = CrossAssetFeatureEngineer(
+                symbols=self.base_symbols,
+                correlation_spike_threshold=0.8
+            )
+            self.logger.info("[CROSS_ASSET] Cross-asset feature engineer initialized")
+
+        # ====================================================================
+        # FOREX ALTERNATIVE DATA (COT, carry trades, sentiment)
+        # ====================================================================
+        self.forex_alt_data = None
+        if FOREX_ALT_AVAILABLE:
+            self.forex_alt_data = ForexAlternativeData(cache_ttl_seconds=3600)
+            self.logger.info("[ALT_DATA] Forex alternative data (COT, carry) initialized")
+
+        # ====================================================================
+        # MARKET CALIBRATORS (Lossless parameter derivation)
+        # ====================================================================
+        self.market_calibrators: Dict[str, 'MarketCalibrator'] = {}
+        if CALIBRATOR_AVAILABLE:
+            for symbol in self.base_symbols:
+                self.market_calibrators[symbol] = MarketCalibrator()
+            self.logger.info(f"[CALIBRATOR] Market calibrators initialized for {len(self.base_symbols)} symbols")
+
+        # ====================================================================
+        # REGIME DETECTOR (Volatility regime awareness)
+        # ====================================================================
+        self.regime_detector = None
+        if REGIME_DETECTOR_AVAILABLE:
+            self.regime_detector = VolatilityRegimeFilter()
+            self.logger.info("[REGIME] Volatility regime filter initialized")
+
+        # ====================================================================
+        # CONTINUOUS LEARNING (Online model improvement)
+        # ====================================================================
+        self.experience_buffer = None
+        self.continuous_learner = None
+        if CONTINUOUS_LEARNING_AVAILABLE:
+            self.experience_buffer = ExperienceBuffer(
+                max_size=10000,
+                save_path="storage/experiences"
+            )
+            self.continuous_learner = ContinuousLearner(
+                experience_buffer=self.experience_buffer,
+                models_path="storage/models",
+                min_experiences_for_update=100,
+                update_interval_hours=4.0,
+                enabled=True  # ENABLED for live trading
+            )
+            self.continuous_learner.start()
+            self.logger.info("[LEARNING] Continuous learner STARTED (online model improvement)")
+
+        # ====================================================================
+        # ONLINE LEARNING SAFEGUARDS
+        # ====================================================================
+        self.online_safeguard = None
+        if SAFEGUARDS_AVAILABLE:
+            self.online_safeguard = OnlineSafeguard()
+            self.logger.info("[SAFEGUARDS] Online learning safeguards initialized")
+
+        # Track filtered signals for analysis
+        self.filtered_signals = 0
+        self.filter_reasons: Dict[str, int] = {}
+
+        self.logger.info("=" * 60)
+        self.logger.info("  ADVANCED FEATURES INITIALIZATION COMPLETE")
+        self.logger.info("=" * 60)
 
     def run(self):
         """
@@ -1073,6 +1303,25 @@ class LiveTradingRunner:
                                             pnl=pos.unrealized_pnl,
                                             reason=getattr(pos, 'comment', 'TP/SL/Trail')
                                         )
+
+                                    # CONTINUOUS LEARNING: Record experience for closed trades
+                                    if CONTINUOUS_LEARNING_AVAILABLE and self.experience_buffer:
+                                        try:
+                                            direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
+                                            self.experience_buffer.add_experience({
+                                                'symbol': pos.symbol,
+                                                'direction': direction_str,
+                                                'entry_price': pos.entry_price,
+                                                'exit_price': getattr(pos, 'exit_price', pos.entry_price),
+                                                'pnl': pos.unrealized_pnl,
+                                                'win': pos.unrealized_pnl > 0,
+                                                'duration_seconds': getattr(pos, 'duration', 0),
+                                                'timestamp': datetime.now().isoformat(),
+                                                'account': name,
+                                                'signal_confidence': getattr(pos, 'confidence', 0.5)
+                                            })
+                                        except Exception as exp_e:
+                                            self.logger.debug(f"[LEARNING] Experience recording error: {exp_e}")
                         except Exception as e:
                             self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
 
@@ -1547,6 +1796,17 @@ class LiveTradingRunner:
         """Stop live trading."""
         self.running = False
         self._generate_final_report()
+
+        # Stop continuous learner
+        if CONTINUOUS_LEARNING_AVAILABLE and hasattr(self, 'continuous_learner') and self.continuous_learner:
+            self.logger.info("[LEARNING] Stopping continuous learner...")
+            try:
+                self.continuous_learner.stop()
+                if self.experience_buffer:
+                    exp_count = len(self.experience_buffer) if hasattr(self.experience_buffer, '__len__') else 'N/A'
+                    self.logger.info(f"[LEARNING] Experience buffer size: {exp_count}")
+            except Exception as e:
+                self.logger.warning(f"[LEARNING] Error stopping: {e}")
 
         if self.telegram:
             self.telegram.send("🔴 <b>LIVE TRADING STOPPED</b>")
