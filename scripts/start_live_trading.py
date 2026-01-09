@@ -1196,10 +1196,10 @@ class LiveTradingRunner:
                         continue
 
                     # ============================================================
-                    # 11. NORMALIZE POSITION SIZE
+                    # 11. NORMALIZE POSITION SIZE (using risk_amount for accuracy)
                     # ============================================================
-                    raw_size = size_result['size']
-                    position_size = self._normalize_size(symbol, raw_size, current_price)
+                    risk_amount = size_result.get('risk_amount', 0)
+                    position_size = self._calculate_lot_size(symbol, risk_amount, stop_distance, current_price)
 
                     if position_size <= 0:
                         continue
@@ -1252,65 +1252,109 @@ class LiveTradingRunner:
                 except Exception as e:
                     self.logger.debug(f"[{name}] {base_symbol} error: {e}")
 
-    def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
+    def _calculate_lot_size(self, symbol: str, risk_amount: float, stop_distance: float, price: float) -> float:
         """
-        Normalize position size to LOTS based on symbol type.
-        UNCAPPED - matches paper trading sizing for optimal performance.
-        Trailing stops protect profits on larger positions.
+        Calculate correct lot size based on risk amount and stop distance.
 
-        Returns size in LOTS (not units). Contract sizes:
-        - Forex: 100,000 units per lot
-        - Gold (XAU): 100 oz per lot
-        - Silver (XAG): 5,000 oz per lot
-        - Oil: 100 barrels per lot
-        - Stocks: 1 share per lot
-        - Indices: 1 contract per lot
+        Uses proper pip value calculations for each instrument type.
+
+        Args:
+            symbol: Trading symbol
+            risk_amount: Dollar amount to risk
+            stop_distance: Stop distance in price units (e.g., 0.0005 for 5 pips)
+            price: Current price
+
+        Returns:
+            Lot size (properly calculated)
         """
         symbol_upper = symbol.upper().replace('.X', '')
 
-        # US Stocks (1 share per lot) - check FIRST to avoid false forex matches
+        if risk_amount <= 0 or stop_distance <= 0:
+            return 0.0
+
+        # US Stocks (1 share per "lot", $1 per share per $1 move)
         stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
                          'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
         if any(stock in symbol_upper for stock in stock_symbols):
-            lots = raw_size / price
-            return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
+            # shares = risk / stop_distance
+            shares = risk_amount / stop_distance
+            return max(1.0, round(shares, 0))  # Whole shares only
 
-        # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
-        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
-            lots = raw_size / (price * 100)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
-
-        # Gold (100 oz per lot)
+        # Gold XAU (100 oz per lot, $1 per oz per $1 move)
         if 'XAU' in symbol_upper:
-            lots = raw_size / (price * 100)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            # 1 lot = 100 oz, so $1 move = $100 per lot
+            # lots = risk / (stop_distance * 100)
+            lots = risk_amount / (stop_distance * 100)
+            return max(0.01, round(lots, 2))
 
-        # Silver (5000 oz per lot)
+        # Silver XAG (5000 oz per lot)
         if 'XAG' in symbol_upper:
-            lots = raw_size / (price * 5000)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            # 1 lot = 5000 oz, so $1 move = $5000 per lot
+            lots = risk_amount / (stop_distance * 5000)
+            return max(0.01, round(lots, 2))
 
-        # Forex pairs (100,000 unit lots)
-        if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
-           'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
-           'CHF' in symbol_upper:
-            lots = raw_size / (price * 100000)
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+        # Oil/Energy (100 barrels per lot)
+        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
+            # 1 lot = 100 barrels, $1 move = $100 per lot
+            lots = risk_amount / (stop_distance * 100)
+            return max(0.01, round(lots, 2))
 
-        # Indices (1 contract per lot typically)
-        if 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
-           'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
-           'DOW' in symbol_upper:
-            lots = raw_size / price
-            return max(0.1, round(lots, 1))  # Min 0.1 lots
+        # Indices - US30, NAS100, SPX500, UK100
+        if 'US30' in symbol_upper or 'DOW' in symbol_upper:
+            # US30: typically $1 per point per mini lot
+            lots = risk_amount / stop_distance
+            return max(0.1, round(lots, 1))
 
-        # Crypto (1 unit per lot)
-        if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
-            lots = raw_size / price
-            return max(0.001, round(lots, 3))  # Min 0.001 lots
+        if 'NAS' in symbol_upper or 'USTEC' in symbol_upper:
+            # NAS100: typically $1 per point per lot
+            lots = risk_amount / stop_distance
+            return max(0.1, round(lots, 1))
 
-        # Default: assume 1:1 (lot = unit)
-        return max(0.01, round(raw_size / price, 2))  # Min 0.01 lots
+        if 'SPX' in symbol_upper or 'US500' in symbol_upper:
+            # SPX500: typically $1 per point per lot
+            lots = risk_amount / stop_distance
+            return max(0.1, round(lots, 1))
+
+        if 'UK' in symbol_upper or 'FTSE' in symbol_upper:
+            # UK100: ~$1.25 per point per lot (GBP conversion)
+            lots = risk_amount / (stop_distance * 1.25)
+            return max(0.1, round(lots, 1))
+
+        # Crypto
+        if 'BTC' in symbol_upper:
+            # 1 lot = 1 BTC, $1 move = $1 per lot
+            lots = risk_amount / stop_distance
+            return max(0.001, round(lots, 3))
+
+        if 'ETH' in symbol_upper:
+            lots = risk_amount / stop_distance
+            return max(0.01, round(lots, 2))
+
+        # Forex pairs - CRITICAL: proper pip value calculation
+        # Standard lot = 100,000 units
+        # Pip = 0.0001 for most pairs, 0.01 for JPY pairs
+
+        is_jpy = 'JPY' in symbol_upper
+        pip_size = 0.01 if is_jpy else 0.0001
+        stop_pips = stop_distance / pip_size
+
+        # Pip value depends on quote currency
+        # For XXX/USD pairs (EURUSD, GBPUSD): pip value = $10 per standard lot
+        # For USD/XXX pairs (USDCAD, USDJPY): pip value = $10 / exchange_rate per standard lot
+
+        if symbol_upper.startswith('USD'):
+            # USD is base currency (USDCAD, USDCHF, USDJPY)
+            pip_value_per_lot = 10.0 / price
+        elif symbol_upper.endswith('USD') or 'USD' in symbol_upper[-5:]:
+            # USD is quote currency (EURUSD, GBPUSD, AUDUSD)
+            pip_value_per_lot = 10.0
+        else:
+            # Cross pairs (EURGBP, GBPJPY, etc.) - approximate
+            pip_value_per_lot = 10.0
+
+        # lots = risk / (stop_pips * pip_value_per_lot)
+        lots = risk_amount / (stop_pips * pip_value_per_lot)
+        return max(0.01, round(lots, 2))
 
     def _generate_final_report(self):
         """Generate final report."""
