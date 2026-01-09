@@ -222,9 +222,10 @@ STOCKS_SYMBOLS = [
     "JPM.x",      # JPMorgan
 ]
 
-# CRYPTO
+# CRYPTO - Disabled for Forex.com demo (crypto only available on GFT/The5ers)
 CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
 CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x"]  # For paper trading (GFT MT5)
+CRYPTO_ENABLED = False  # Forex.com demo doesn't have crypto
 
 # FOREX ONLY - matches live trading exactly (no metals, indices, stocks)
 SYMBOLS = FOREX_SYMBOLS
@@ -1024,8 +1025,9 @@ class PaperTradingRunner:
         self.telegram.runner = self  # Enable command handling
 
         # Initialize crypto strategy engine for The5ers 24/7 trading
+        # Disabled for Forex.com demo - crypto only available on GFT/The5ers
         self.crypto_engine = None
-        if CRYPTO_AVAILABLE:
+        if CRYPTO_AVAILABLE and CRYPTO_ENABLED:
             self.crypto_engine = CryptoStrategyEngine(account_balance=5000.0)
             self.logger.info("[CRYPTO] Crypto strategy engine initialized for The5ers")
 
