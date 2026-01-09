@@ -1020,20 +1020,17 @@ class PaperTradingRunner:
 
         # Initialize SignalGenerator - MATCHED TO LIVE TRADING (1:1)
         # Full ML system with filter mode
-        if SIGNAL_GENERATOR_AVAILABLE:
-            try:
-                self.signal_generator = SignalGenerator(
-                    use_ml=True,                    # Enable ML signal filtering
-                    ml_mode='filter',               # ML filters bad signals
-                    min_confidence=0.45,            # Rule-based confidence threshold
-                    ml_confidence_threshold=0.45,   # ML veto threshold
-                    use_enhanced_features=True      # Wavelet decomposition enabled
-                )
-                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)")
-            except Exception as e:
-                self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
-                self.signal_generator = SignalGenerator(min_confidence=0.45)
-        else:
+        try:
+            self.signal_generator = SignalGenerator(
+                use_ml=True,                    # Enable ML signal filtering
+                ml_mode='filter',               # ML filters bad signals
+                min_confidence=0.45,            # Rule-based confidence threshold
+                ml_confidence_threshold=0.45,   # ML veto threshold
+                use_enhanced_features=True      # Wavelet decomposition enabled
+            )
+            self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)")
+        except Exception as e:
+            self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
             self.signal_generator = SignalGenerator(min_confidence=0.45)
 
         self.position_sizer = PositionSizer()
