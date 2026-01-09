@@ -286,6 +286,11 @@ class ForexAlternativeData:
     def _parse_pair(self, pair: str) -> Tuple[str, str]:
         """Parse currency pair into base and quote."""
         pair = pair.upper().replace("/", "")
+        # Strip broker-specific suffixes (.x for GFT, . for Forex.com)
+        if pair.endswith(".X"):
+            pair = pair[:-2]
+        elif pair.endswith("."):
+            pair = pair[:-1]
         if len(pair) == 6:
             return pair[:3], pair[3:]
         raise ValueError(f"Invalid currency pair: {pair}")
