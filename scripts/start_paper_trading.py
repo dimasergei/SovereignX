@@ -199,15 +199,18 @@ ACCOUNTS = [
 # METALS
 METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
 
-# FOREX - Major pairs and volatile crosses
+# FOREX ONLY - Matches live trading (10 pairs, max leverage, best liquidity)
 FOREX_SYMBOLS = [
-    "EURUSD.x",   # Major
-    "GBPUSD.x",   # Volatile major
+    "EURUSD.x",   # Most liquid, tightest spreads
+    "GBPUSD.x",   # Good volatility
     "USDJPY.x",   # Session mover
-    "GBPJPY.x",   # Biggest mover (GBP + JPY volatility)
+    "GBPJPY.x",   # Biggest mover (high volatility)
     "AUDUSD.x",   # Commodity currency
     "USDCAD.x",   # Oil correlated
     "USDCHF.x",   # Safe haven
+    "EURJPY.x",   # Good trending
+    "EURGBP.x",   # Tight range
+    "NZDUSD.x",   # Commodity currency
 ]
 
 # INDICES
@@ -238,8 +241,8 @@ STOCKS_SYMBOLS = [
 CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
 CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x"]  # For paper trading (GFT MT5)
 
-# Combined symbol list for GFT trading
-SYMBOLS = METALS_SYMBOLS + FOREX_SYMBOLS + INDICES_SYMBOLS + COMMODITIES_SYMBOLS + STOCKS_SYMBOLS
+# FOREX ONLY - matches live trading exactly (no metals, indices, stocks)
+SYMBOLS = FOREX_SYMBOLS
 
 # ============================================================================
 # THE5ERS SYMBOL MAPPING
@@ -1156,6 +1159,7 @@ class PaperTradingRunner:
 
         # Signal cooldown tracking (prevents flip-flopping)
         self.last_signal_time: Dict[str, datetime] = {}  # symbol -> last signal time
+        self.last_any_signal_time: Optional[datetime] = None  # Race condition prevention (global cooldown)
 
         # Signal handlers
         signal.signal(signal.SIGINT, self._signal_handler)
@@ -1616,8 +1620,19 @@ class PaperTradingRunner:
                 # Apply confluence score to signal confidence
                 sig.confidence = min(0.95, sig.confidence * confluence_score)
 
-                # Check signal cooldown (prevent flip-flopping)
                 now = datetime.now()
+
+                # RACE CONDITION CHECK: Global cooldown across ALL symbols
+                # Prevents taking multiple signals in rapid succession
+                if self.last_any_signal_time:
+                    race_remaining = (now - self.last_any_signal_time).total_seconds()
+                    if race_remaining < RACE_CONDITION_SECONDS:
+                        self.logger.debug(
+                            f"[RACE] {symbol}: {RACE_CONDITION_SECONDS - race_remaining:.0f}s until next signal allowed"
+                        )
+                        continue
+
+                # PER-SYMBOL COOLDOWN: Prevent flip-flopping on same symbol
                 last_signal = self.last_signal_time.get(symbol)
                 if last_signal:
                     cooldown_remaining = (now - last_signal).total_seconds()
@@ -1627,8 +1642,9 @@ class PaperTradingRunner:
                         )
                         continue
 
-                # Update cooldown timer
+                # Update cooldown timers
                 self.last_signal_time[symbol] = now
+                self.last_any_signal_time = now  # Update global cooldown
 
                 # Count actionable signals
                 self.total_signals += 1
