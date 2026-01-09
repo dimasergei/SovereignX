@@ -103,6 +103,85 @@ def is_good_trading_session() -> tuple[bool, str]:
     else:
         return False, "Unknown session"
 
+# ============================================================================
+# H4 TREND FILTER - Only trade WITH the trend (not against it)
+# ============================================================================
+def get_h4_trend(connector, symbol: str) -> tuple[str, float]:
+    """
+    Determine the H4 trend direction using simple EMA crossover.
+
+    Returns:
+        (trend_direction, trend_strength)
+        trend_direction: 'bullish', 'bearish', or 'neutral'
+        trend_strength: 0.0 to 1.0 (how strong the trend is)
+    """
+    try:
+        # Get H4 data
+        df = connector.get_rates(symbol, 'H4', 100)
+        if df is None or len(df) < 50:
+            return 'neutral', 0.0
+
+        close = df['close'].values
+
+        # Calculate EMAs
+        ema_20 = _ema(close, 20)
+        ema_50 = _ema(close, 50)
+
+        # Current values
+        ema_20_now = ema_20[-1]
+        ema_50_now = ema_50[-1]
+        price_now = close[-1]
+
+        # Trend determination
+        if price_now > ema_20_now > ema_50_now:
+            # Bullish: Price > EMA20 > EMA50
+            strength = min((ema_20_now - ema_50_now) / ema_50_now * 100, 1.0)
+            return 'bullish', abs(strength)
+        elif price_now < ema_20_now < ema_50_now:
+            # Bearish: Price < EMA20 < EMA50
+            strength = min((ema_50_now - ema_20_now) / ema_50_now * 100, 1.0)
+            return 'bearish', abs(strength)
+        else:
+            return 'neutral', 0.0
+
+    except Exception as e:
+        return 'neutral', 0.0
+
+def _ema(data, period):
+    """Calculate EMA."""
+    import numpy as np
+    ema = np.zeros_like(data, dtype=float)
+    ema[0] = data[0]
+    multiplier = 2 / (period + 1)
+    for i in range(1, len(data)):
+        ema[i] = (data[i] * multiplier) + (ema[i-1] * (1 - multiplier))
+    return ema
+
+def is_trade_with_trend(connector, symbol: str, signal_direction: str) -> tuple[bool, str]:
+    """
+    Check if the signal direction matches the H4 trend.
+
+    Only allow:
+    - LONG signals in BULLISH trend
+    - SHORT signals in BEARISH trend
+
+    Returns:
+        (is_allowed, reason)
+    """
+    trend, strength = get_h4_trend(connector, symbol)
+
+    if trend == 'neutral':
+        return False, f"No clear H4 trend (neutral)"
+
+    signal_lower = signal_direction.lower()
+
+    if signal_lower in ('long', 'buy') and trend == 'bullish':
+        return True, f"LONG with H4 bullish trend (strength: {strength:.2f})"
+    elif signal_lower in ('short', 'sell') and trend == 'bearish':
+        return True, f"SHORT with H4 bearish trend (strength: {strength:.2f})"
+    else:
+        return False, f"Signal {signal_direction.upper()} against H4 {trend} trend - BLOCKED"
+
 # Import live executor
 from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
 
@@ -611,6 +690,17 @@ class LiveTradingRunner(PaperTradingRunner):
                     f"[SIGNAL] {symbol}: {sig.action.upper()} "
                     f"conf={sig.confidence:.2f}"
                 )
+
+                # ============================================================
+                # 4.5 H4 TREND FILTER - Only trade WITH the trend
+                # ============================================================
+                with_trend, trend_reason = is_trade_with_trend(first_connector, symbol, sig.action)
+                if not with_trend:
+                    self.logger.info(f"[TREND] {symbol}: {trend_reason}")
+                    self.filtered_signals += 1
+                    continue
+
+                self.logger.info(f"[TREND] {symbol}: ✓ {trend_reason}")
 
                 # ============================================================
                 # 5. EXECUTE ON EACH ACCOUNT
