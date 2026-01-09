@@ -13,8 +13,8 @@ MT5_SERVER = "Forex.comCA-Demo 531"
 MT5_PATH = r"C:\Program Files\FOREX.com CA MT5 Terminal\terminal64.exe"
 
 ACCOUNT_NAME = "DEMO_1"
-ACCOUNT_SIZE = 10000  # Demo account balance (adjust to match your demo balance)
-INITIAL_BALANCE = 10000
+ACCOUNT_SIZE = 50000  # Demo account balance (CAD)
+INITIAL_BALANCE = 50000
 FIRM = "DEMO"
 ACCOUNT_TYPE = "DEMO"  # No prop firm rules - pure demo
 

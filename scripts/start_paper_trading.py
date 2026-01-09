@@ -171,7 +171,7 @@ MT5_PATH = r"C:\Program Files\FOREX.com CA MT5 Terminal\terminal64.exe"
 ACCOUNTS = [
     {
         "name": "DEMO_1",
-        "initial_balance": 10000.0,
+        "initial_balance": 50000.0,  # CAD
         "account_type": "DEMO",
         "config": demo_account,
     },
