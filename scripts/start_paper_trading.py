@@ -316,7 +316,8 @@ MARKET_HOURS = {
 
 def get_market_type(symbol: str) -> str:
     """Determine market type from symbol."""
-    symbol_upper = symbol.upper().replace('.X', '')
+    # Strip broker suffixes (.x for GFT, . for Forex.com)
+    symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
 
     # Crypto
     if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
@@ -368,8 +369,17 @@ def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, st
         else:
             current_time = current_time.astimezone(est)
     except ImportError:
-        # No pytz, assume market is open (MT5 will handle it)
-        return True, "pytz not available, assuming open"
+        # No pytz - use basic UTC offset for EST (UTC-5, ignoring DST)
+        # WARNING: This won't handle DST correctly
+        logging.warning("pytz not installed - market hours check may be inaccurate. Install with: pip install pytz")
+        import time
+        # Get current UTC time and subtract 5 hours for EST (approximate)
+        utc_now = datetime.utcnow()
+        # Simple EST approximation (doesn't handle DST)
+        current_time = utc_now.replace(hour=(utc_now.hour - 5) % 24)
+        if utc_now.hour < 5:
+            # Adjust day if we crossed midnight
+            current_time = current_time.replace(day=utc_now.day - 1 if utc_now.day > 1 else utc_now.day)
 
     market_type = get_market_type(symbol)
     hours = MARKET_HOURS.get(market_type, MARKET_HOURS["forex"])
@@ -1224,6 +1234,15 @@ class PaperTradingRunner:
         self.logger.info(f"[CONFIG] Scan interval: {SCAN_INTERVAL_SECONDS}s")
         self.logger.info(f"[CONFIG] Status log interval: {STATUS_LOG_INTERVAL_SECONDS}s")
         self.logger.info(f"[CONFIG] Telegram status interval: {TELEGRAM_STATUS_INTERVAL_SECONDS}s")
+
+        # Log current EST time for market hours debugging
+        try:
+            import pytz
+            est = pytz.timezone('US/Eastern')
+            est_now = datetime.now(est)
+            self.logger.info(f"[TIME] Current EST: {est_now.strftime('%Y-%m-%d %H:%M:%S %Z')} (weekday={est_now.weekday()})")
+        except ImportError:
+            self.logger.warning("[TIME] pytz not installed - market hours may be inaccurate!")
 
         # Log market status for each symbol
         open_symbols = [s for s in SYMBOLS if self._is_market_open(s)]
