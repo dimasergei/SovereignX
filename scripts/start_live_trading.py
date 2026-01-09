@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """
-Sovereign V5 LIVE Trading Runner.
+Sovereign V5 LIVE Trading Runner - SIMPLE TREND FOLLOWING
 
-IDENTICAL to paper trading but executes REAL trades through MT5.
+NO ML MODELS - Pure price action with EMA trend + pullback entries.
 
-WARNING: This uses REAL MONEY. Ensure you understand the risks.
+Strategy:
+1. H4 trend: EMA20 > EMA50 = bullish, EMA20 < EMA50 = bearish
+2. M15 entry: Pullback to EMA20 + bounce
+3. RSI filter: Not overbought/oversold
+4. R:R = 2:1 (TP=2 ATR, SL=1 ATR)
 
 Usage:
-    python scripts/start_live_trading.py
+    python scripts/start_live_trading.py --live --account=ALL
 
 Press Ctrl+C to stop gracefully.
 """
@@ -24,29 +28,109 @@ if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
 
-# Import the paper trading module and override the executor
-from scripts.start_paper_trading import (
-    PaperTradingRunner,
-    MT5_AVAILABLE,
-    MT5Connector,
-    MT5Credentials,
-    SYMBOLS,  # GFT symbols with .x suffix
-    THE5ERS_SYMBOLS,  # THE5ERS symbols without .x suffix
-    is_market_open,  # Market hours check
-    SIGNAL_COOLDOWN_SECONDS,  # Signal cooldown (60s)
-    STOP_LOSS_ATR_MULT,  # 1.5 ATR for SL
-    TAKE_PROFIT_ATR_MULT,  # 0.5 ATR for TP
-    MIN_SIGNAL_CONFIDENCE,  # 0.35 minimum confidence
-    TelegramNotifier,  # Same Telegram class as paper trading
-    get_price_decimals,  # For position display
-)
-
 # Standard library imports
 import logging
 import signal
 import time
 import json
+import numpy as np
 from datetime import datetime, timedelta
+
+# ============================================================================
+# DIRECT IMPORTS - NO PAPER TRADING (avoids ML model loading)
+# ============================================================================
+
+# MT5 connector
+try:
+    from core.mt5_connector import MT5Connector, MT5Credentials
+    MT5_AVAILABLE = True
+except ImportError:
+    MT5_AVAILABLE = False
+
+# Position sizer
+from core.position_sizer import PositionSizer
+
+# Telegram notifications
+try:
+    from core.telegram import TelegramNotifier
+except ImportError:
+    # Fallback to paper trading's telegram if core doesn't have it
+    TelegramNotifier = None
+
+# ============================================================================
+# STRATEGY PARAMETERS - Simple Trend Following
+# ============================================================================
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (cut losers fast)
+TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (let winners run)
+SIGNAL_COOLDOWN_SECONDS = 120 # 2 min cooldown between signals per symbol
+
+# ============================================================================
+# TRADING SYMBOLS
+# ============================================================================
+# GFT symbols (with .x suffix)
+SYMBOLS = [
+    'XAUUSD.x', 'XAGUSD.x',  # Metals
+    'EURUSD.x', 'GBPUSD.x', 'USDJPY.x', 'GBPJPY.x', 'AUDUSD.x', 'USDCAD.x', 'USDCHF.x',  # Forex
+    'NAS100.x', 'SPX500.x', 'US30.x', 'UK100.x',  # Indices
+    'XTIUSD.x',  # Oil
+    'AAPL.x', 'NVDA.x', 'TSLA.x', 'MSFT.x', 'AMZN.x', 'META.x', 'JPM.x',  # Stocks
+    'BTCUSD.x', 'ETHUSD.x',  # Crypto
+]
+
+# THE5ERS symbols (no suffix)
+THE5ERS_SYMBOLS = [
+    'XAUUSD', 'XAGUSD',  # Metals
+    'EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'USDCHF',  # Forex
+    'NAS100', 'SPX500', 'US30', 'UK100',  # Indices
+    'XTIUSD',  # Oil
+    'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM',  # Stocks
+    'BTCUSD', 'ETHUSD',  # Crypto
+]
+
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+def get_price_decimals(symbol: str) -> int:
+    """Get decimal places for price display."""
+    symbol_upper = symbol.upper().replace('.X', '')
+    if 'JPY' in symbol_upper:
+        return 3
+    elif 'XAU' in symbol_upper:
+        return 2
+    elif 'XAG' in symbol_upper:
+        return 3
+    elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US30', 'UK100']):
+        return 1
+    elif 'BTC' in symbol_upper:
+        return 1
+    else:
+        return 5
+
+def is_market_open(symbol: str) -> tuple[bool, str]:
+    """Check if market is open for a symbol."""
+    from datetime import timezone
+    utc_now = datetime.now(timezone.utc)
+    weekday = utc_now.weekday()  # 0=Monday, 6=Sunday
+    hour = utc_now.hour
+
+    symbol_upper = symbol.upper().replace('.X', '')
+
+    # Crypto - 24/7
+    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return True, "Crypto markets 24/7"
+
+    # Weekend - all other markets closed
+    if weekday == 5:  # Saturday
+        return False, "Weekend - markets closed"
+    if weekday == 6:  # Sunday
+        if hour < 22:  # Before 10 PM UTC Sunday
+            return False, "Weekend - markets closed"
+
+    # Friday close check (markets close ~10 PM UTC Friday)
+    if weekday == 4 and hour >= 22:
+        return False, "Weekend - markets closing"
+
+    return True, "Market open"
 
 # ============================================================================
 # SESSION FILTER - Only trade during high-volatility hours (EST timezone)
@@ -292,11 +376,11 @@ from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
 from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
 
 
-class LiveTradingRunner(PaperTradingRunner):
+class LiveTradingRunner:
     """
-    Live trading runner - inherits from PaperTradingRunner.
+    Live trading runner - STANDALONE (no ML dependencies).
 
-    Only difference: uses LiveExecutor instead of PaperExecutor.
+    Simple trend-following strategy with 2:1 R:R.
     """
 
     def __init__(self):
@@ -307,12 +391,11 @@ class LiveTradingRunner(PaperTradingRunner):
         print("  Press Ctrl+C to stop")
         print("=" * 60 + "\n")
 
-        # Check for --live command line argument (bypasses broken stdin on Windows)
+        # Check for --live command line argument (safety confirmation)
         if '--live' in sys.argv:
             print("Starting live trading (--live flag detected)...")
         else:
-            # Confirmation prompt - Windows stdin is broken due to TensorFlow imports
-            # Use simple confirmation that doesn't require input()
+            # Confirmation prompt - use --live flag for safety
             print("To start live trading, re-run with --live flag:")
             print("  python scripts/start_live_trading.py --live")
             print("")
@@ -399,8 +482,8 @@ class LiveTradingRunner(PaperTradingRunner):
             print("\nNo accounts are enabled. Enable accounts in config files.")
             sys.exit(0)
 
-        # Auto-select accounts (stdin is broken on Windows due to TensorFlow)
-        # Use --account=NAME to select specific account, otherwise use all enabled
+        # Auto-select accounts based on --account=NAME argument
+        # Use --account=ALL to run all enabled accounts
         accounts_to_run = []
 
         # Check for --account=NAME argument
@@ -501,15 +584,6 @@ class LiveTradingRunner(PaperTradingRunner):
         self.logger.info(f"  Symbols: {', '.join(self.live_symbols)}")
         self.logger.info("=" * 60)
 
-    def _init_signal_generator(self):
-        """Initialize signal generator (same as paper)."""
-        from signals.generator import SignalGenerator
-
-        # CRITICAL: Must match paper trading parameters exactly
-        self.signal_generator = SignalGenerator(
-            min_confidence=MIN_SIGNAL_CONFIDENCE  # 0.35 - same as paper
-        )
-
     def _init_position_sizer(self):
         """Initialize position sizer (same as paper)."""
         from core.position_sizer import PositionSizer
@@ -540,77 +614,21 @@ class LiveTradingRunner(PaperTradingRunner):
         self.news_calendar = get_news_calendar()
 
     def _init_advanced_features(self):
-        """Initialize advanced features (MATCHING PAPER TRADING EXACTLY)."""
-        # Signal filters - MATCH PAPER TRADING (disagreement only)
-        try:
-            from signals.signal_filters import SignalFilterPipeline
-            self.signal_filter = SignalFilterPipeline(
-                enable_disagreement=True,   # Keep: model consensus matters
-                enable_spread=False,        # MATCH PAPER: allow wider spreads
-                enable_time=False,          # Disabled
-                enable_volatility=False,    # MATCH PAPER: trade all regimes
-                enable_kelly=False          # Disabled: full position sizing
-            )
-            self.logger.info("[FILTERS] Signal filters: disagreement only (MATCHING PAPER TRADING)")
-        except ImportError:
-            self.signal_filter = None
-
-        # Correlation manager
-        try:
-            from core.risk.correlation_manager import CorrelationManager
-            self.correlation_manager = CorrelationManager(
-                lookback_periods=60,
-                correlation_limit=0.85,
-                max_concentration=0.75
-            )
-        except ImportError:
-            self.correlation_manager = None
-
-        # Experience Buffer + Continuous Learner (MATCH PAPER TRADING)
-        self.experience_buffer = None
-        self.continuous_learner = None
-        try:
-            from core.experience_buffer import ExperienceBuffer
-            from core.continuous_learner import ContinuousLearner
-
-            self.experience_buffer = ExperienceBuffer(
-                max_size=10000,
-                save_path="storage/live_experiences"  # Separate from paper experiences
-            )
-
-            # MATCH PAPER: Enable continuous learning for online model improvement
-            self.continuous_learner = ContinuousLearner(
-                experience_buffer=self.experience_buffer,
-                models_path="storage/models",
-                min_experiences_for_update=100,
-                update_interval_hours=4.0,
-                enabled=True
-            )
-            self.continuous_learner.start()
-            self.logger.info("[LEARNING] Continuous learner ENABLED (MATCHING PAPER TRADING)")
-        except ImportError as e:
-            self.logger.warning(f"Continuous learning not available: {e}")
-
-        # Crypto Strategy Engine (specialized crypto logic)
-        self.crypto_engine = None
-        try:
-            from crypto import CryptoStrategyEngine
-            self.crypto_engine = CryptoStrategyEngine(account_balance=5000.0)
-            self.logger.info("[CRYPTO] Crypto strategy engine initialized")
-        except ImportError as e:
-            self.logger.debug(f"Crypto engine not available: {e}")
+        """Initialize advanced features - MINIMAL for simple strategy."""
+        # Simple trend-following strategy - no ML components needed
+        self.logger.info("[CONFIG] Simple trend-following strategy (NO ML)")
+        self.logger.info("[CONFIG] H4 trend (EMA20/EMA50) + M15 pullback entry")
+        self.logger.info("[CONFIG] R:R = 2:1 (TP=2 ATR, SL=1 ATR)")
 
     def run(self):
         """
         Main live trading loop.
 
-        Extends parent run() to add position monitoring:
-        - Profit-based trailing stops
-        - Partial take profits
-        - Pyramiding
-        - Scale-in on pullback
-        - Floating loss guardian (GFT)
-        - Fast re-entry
+        Simple trend-following system:
+        - H4 trend direction (EMA20/EMA50 crossover)
+        - M15 pullback entry to EMA20
+        - 2:1 R:R (TP=2 ATR, SL=1 ATR)
+        - Position monitoring with trailing stops
         """
         self.running = True
         self.start_time = datetime.now()
@@ -659,35 +677,11 @@ class LiveTradingRunner(PaperTradingRunner):
                                             pnl=pos.unrealized_pnl,
                                             reason=getattr(pos, 'comment', 'TP/SL/Trail')
                                         )
-
-                                    # Record trade for continuous learning (Option 1: record only)
-                                    if self.experience_buffer:
-                                        try:
-                                            is_winner = pos.unrealized_pnl > 0
-                                            risk = abs(pos.entry_price - pos.stop_loss) * pos.size if pos.stop_loss else 0
-                                            r_multiple = pos.unrealized_pnl / risk if risk > 0 else 0
-
-                                            self.experience_buffer.add_experience({
-                                                'symbol': pos.symbol,
-                                                'direction': pos.direction,
-                                                'entry_price': pos.entry_price,
-                                                'exit_price': pos.current_price,
-                                                'pnl': pos.unrealized_pnl,
-                                                'is_winner': is_winner,
-                                                'r_multiple': r_multiple,
-                                                'holding_time': (datetime.now() - pos.entry_time).total_seconds() if pos.entry_time else 0,
-                                                'exit_reason': getattr(pos, 'comment', 'unknown'),
-                                                'account': name,
-                                                'timestamp': datetime.now().isoformat(),
-                                                'mode': 'live',  # Mark as live trade
-                                            })
-                                        except Exception as exp_err:
-                                            self.logger.debug(f"Failed to record experience: {exp_err}")
                         except Exception as e:
                             self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
 
                     # ================================================================
-                    # SLOW: Signal generation every 10 seconds (heavy - ML models)
+                    # Signal generation every 1 second (simple price action)
                     # ================================================================
                     if (now - last_signal_check).total_seconds() >= SIGNAL_CHECK_INTERVAL:
                         self._run_one_cycle()
@@ -709,11 +703,13 @@ class LiveTradingRunner(PaperTradingRunner):
         """
         Run one trading cycle (signal generation + execution).
 
-        CRITICAL: This must mirror paper trading logic exactly:
+        Simple trend-following strategy:
         - Market hours check
-        - Signal cooldown (60s)
+        - Session filter (avoid low-volatility periods)
+        - Simple price action signal (H4 trend + M15 pullback)
+        - Signal cooldown (120s)
         - News blackout check
-        - ATR-based SL/TP calculation
+        - ATR-based SL/TP (2:1 R:R)
         - Position size normalization
         - Compliance checking
         """
@@ -1102,17 +1098,6 @@ class LiveTradingRunner(PaperTradingRunner):
 
         if self.telegram:
             self.telegram.send("🔴 <b>LIVE TRADING STOPPED</b>")
-
-        # Stop continuous learner (MATCH PAPER TRADING)
-        if self.continuous_learner:
-            self.logger.info("[LEARNING] Stopping continuous learner...")
-            try:
-                self.continuous_learner.stop()
-                if self.experience_buffer:
-                    exp_count = len(self.experience_buffer) if hasattr(self.experience_buffer, '__len__') else 'N/A'
-                    self.logger.info(f"[LEARNING] Experiences recorded: {exp_count}")
-            except Exception as e:
-                self.logger.warning(f"[LEARNING] Shutdown error: {e}")
 
         # Disconnect all MT5 connectors
         for name, connector in self.mt5_connectors.items():
