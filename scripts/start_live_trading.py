@@ -565,13 +565,12 @@ class LiveTradingRunner(PaperTradingRunner):
                     continue
 
                 # ============================================================
-                # 1.5 SESSION FILTER - DISABLED TO MATCH PAPER TRADING
+                # 1.5 SESSION FILTER - Avoid high-spread/low-volatility periods
                 # ============================================================
-                # MATCH PAPER: Paper trading trades all sessions, so we do too
-                # good_session, session_reason = is_good_trading_session()
-                # if not good_session:
-                #     self.logger.debug(f"[SESSION] {symbol}: {session_reason}")
-                #     continue
+                good_session, session_reason = is_good_trading_session()
+                if not good_session:
+                    self.logger.debug(f"[SESSION] {symbol}: {session_reason}")
+                    continue
 
                 # ============================================================
                 # 2. GET DATA FOR SIGNAL GENERATION
