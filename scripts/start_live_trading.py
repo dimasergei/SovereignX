@@ -909,9 +909,11 @@ class LiveTradingRunner:
 
         last_signal_check = datetime.now()
         last_telegram_check = datetime.now()
+        last_status_update = datetime.now()
         SIGNAL_CHECK_INTERVAL = 1  # MATCH PAPER: Generate signals every 1 second for scalping
         TELEGRAM_CHECK_INTERVAL = 1  # Check telegram every 1 second
         POSITION_CHECK_INTERVAL = 0.25  # Check positions every 250ms (fast - just price checks)
+        STATUS_UPDATE_INTERVAL = 1800  # Send status update every 30 minutes
 
         try:
             while self.running:
@@ -925,6 +927,43 @@ class LiveTradingRunner:
                     if self.telegram and self.telegram_commands_enabled and (now - last_telegram_check).total_seconds() >= TELEGRAM_CHECK_INTERVAL:
                         self.telegram.check_commands()
                         last_telegram_check = now
+
+                    # ================================================================
+                    # PERIODIC STATUS UPDATE (every 30 minutes)
+                    # ================================================================
+                    if self.telegram and (now - last_status_update).total_seconds() >= STATUS_UPDATE_INTERVAL:
+                        runtime = str(now - self.start_time).split('.')[0]
+                        total_equity = 0
+                        total_pnl = 0
+                        total_positions = 0
+
+                        msg = f"📊 <b>STATUS UPDATE</b>\n\n"
+                        msg += f"⏱ <b>Runtime:</b> {runtime}\n\n"
+
+                        for name, executor in self.executors.items():
+                            state = executor.get_account_state()
+                            pnl = state.realized_pnl + state.unrealized_pnl
+                            total_equity += state.equity
+                            total_pnl += pnl
+                            total_positions += state.open_positions
+
+                            emoji = "🟢" if pnl >= 0 else "🔴"
+                            dd_warn = " ⚠️" if state.current_dd_pct > 3 else ""
+
+                            msg += (
+                                f"{emoji} <b>{name}</b>\n"
+                                f"   ${state.equity:,.0f} | P&L: ${pnl:+,.0f} | DD: {state.current_dd_pct:.1f}%{dd_warn}\n"
+                                f"   Positions: {state.open_positions}\n\n"
+                            )
+
+                        total_emoji = "🟢" if total_pnl >= 0 else "🔴"
+                        msg += f"━━━━━━━━━━━━━━━━━━━━\n"
+                        msg += f"{total_emoji} <b>TOTAL:</b> ${total_equity:,.0f} | P&L: ${total_pnl:+,.2f}\n"
+                        msg += f"📈 Positions: {total_positions} | Signals: {self.total_signals} | Trades: {self.total_trades}"
+
+                        self.telegram.send(msg)
+                        last_status_update = now
+                        self.logger.info("[TELEGRAM] Sent 30-minute status update")
 
                     # ================================================================
                     # FAST: Position monitoring every 250ms (trailing, TP/SL checks)
