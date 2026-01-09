@@ -411,18 +411,24 @@ class LiveTradingRunner(PaperTradingRunner):
                 break
 
         if account_arg:
-            # Find matching account
-            for acc in enabled_accounts:
-                if account_arg in acc[0].upper():
-                    accounts_to_run = [acc]
-                    print(f"\nSelected account: {acc[0]} (via --account flag)")
-                    break
-            if not accounts_to_run:
-                print(f"\nAccount '{account_arg}' not found or not enabled.")
-                print("Available enabled accounts:")
-                for name, _, _ in enabled_accounts:
-                    print(f"  --account={name}")
-                sys.exit(1)
+            # Special case: ALL = run all enabled accounts
+            if account_arg == 'ALL':
+                accounts_to_run = enabled_accounts
+                print(f"\nRunning ALL enabled accounts: {', '.join([a[0] for a in enabled_accounts])}")
+            else:
+                # Find matching account
+                for acc in enabled_accounts:
+                    if account_arg in acc[0].upper():
+                        accounts_to_run = [acc]
+                        print(f"\nSelected account: {acc[0]} (via --account flag)")
+                        break
+                if not accounts_to_run:
+                    print(f"\nAccount '{account_arg}' not found or not enabled.")
+                    print("Available enabled accounts:")
+                    for name, _, _ in enabled_accounts:
+                        print(f"  --account={name}")
+                    print(f"  --account=ALL (run all enabled)")
+                    sys.exit(1)
         elif len(enabled_accounts) == 1:
             # Auto-select the only enabled account
             accounts_to_run = enabled_accounts
