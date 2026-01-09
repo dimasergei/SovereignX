@@ -163,7 +163,7 @@ TELEGRAM_CHAT_IDS = [7898079111]
 USE_MT5_DATA = True  # Set to False to use synthetic data
 MT5_LOGIN = 22127300
 MT5_PASSWORD = "04092124Dd$"
-MT5_SERVER = "Forex.comCA-Demo 531"
+MT5_SERVER = "FOREX.comCA-Demo 531"
 MT5_PATH = r"C:\Program Files\FOREX.com CA MT5 Terminal\terminal64.exe"
 
 # Account configurations - DEMO ONLY for paper trading
