@@ -2137,8 +2137,19 @@ class PaperTradingRunner:
         - Oil: 100 barrels per lot
         - Stocks: 1 share per lot
         - Indices: 1 contract per lot
+
+        MAX LOT SIZES (prevent margin overuse on $50k account):
+        - Forex: 1.0 lot max (leverage-safe)
+        - Gold/Silver: 0.5 lot max
+        - Indices: 1.0 lot max
         """
-        symbol_upper = symbol.upper().replace('.X', '')
+        symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
+
+        # Maximum lot sizes to prevent margin overuse
+        MAX_FOREX_LOTS = 1.0
+        MAX_METALS_LOTS = 0.5
+        MAX_INDEX_LOTS = 1.0
+        MAX_STOCK_LOTS = 50  # 50 shares max
 
         # US Stocks (1 share per lot) - check FIRST to avoid false forex matches
         stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
@@ -2146,21 +2157,25 @@ class PaperTradingRunner:
         if any(stock in symbol_upper for stock in stock_symbols):
             # For stocks, 1 lot = 1 share, contract_size = 1
             lots = raw_size / price
+            lots = min(lots, MAX_STOCK_LOTS)  # Cap at max
             return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
 
         # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
         if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
             lots = raw_size / (price * 100)
+            lots = min(lots, MAX_METALS_LOTS)  # Cap at max
             return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Gold (100 oz per lot)
         if 'XAU' in symbol_upper:
             lots = raw_size / (price * 100)
+            lots = min(lots, MAX_METALS_LOTS)  # Cap at max
             return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Silver (5000 oz per lot)
         if 'XAG' in symbol_upper:
             lots = raw_size / (price * 5000)
+            lots = min(lots, MAX_METALS_LOTS)  # Cap at max
             return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Forex pairs (100,000 unit lots)
@@ -2168,6 +2183,7 @@ class PaperTradingRunner:
            'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
            'CHF' in symbol_upper:
             lots = raw_size / (price * 100000)
+            lots = min(lots, MAX_FOREX_LOTS)  # Cap at max
             return max(0.01, round(lots, 2))  # Min 0.01 lots
 
         # Indices (1 contract per lot typically)
@@ -2175,6 +2191,7 @@ class PaperTradingRunner:
            'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
            'DOW' in symbol_upper:
             lots = raw_size / price
+            lots = min(lots, MAX_INDEX_LOTS)  # Cap at max
             return max(0.1, round(lots, 1))  # Min 0.1 lots
 
         # Crypto (1 unit per lot)
@@ -2182,8 +2199,10 @@ class PaperTradingRunner:
             lots = raw_size / price
             return max(0.001, round(lots, 3))  # Min 0.001 lots
 
-        # Default: assume 1:1 (lot = unit)
-        return max(0.01, round(raw_size / price, 2))
+        # Default: assume 1:1 (lot = unit), cap at 1.0
+        lots = raw_size / price
+        lots = min(lots, MAX_FOREX_LOTS)
+        return max(0.01, round(lots, 2))
 
     def _maybe_log_status(self):
         """Log status if interval has passed."""
