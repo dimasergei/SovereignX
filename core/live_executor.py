@@ -522,6 +522,32 @@ class LiveExecutor:
 
         return closed
 
+    def _get_min_stop_distance(self, symbol: str, current_price: float) -> float:
+        """
+        Get minimum stop distance for a symbol (broker requirement).
+
+        Forex.com typically requires 5-10 pips minimum.
+        Returns the minimum distance in price units.
+        """
+        symbol_upper = symbol.upper()
+
+        # JPY pairs: 1 pip = 0.01
+        if 'JPY' in symbol_upper:
+            return 0.10  # 10 pips for JPY pairs
+
+        # Other forex: 1 pip = 0.0001
+        if any(fx in symbol_upper for fx in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'USD']):
+            return 0.0010  # 10 pips for forex
+
+        # Metals
+        if 'XAU' in symbol_upper:
+            return 1.0  # $1 for gold
+        if 'XAG' in symbol_upper:
+            return 0.05  # $0.05 for silver
+
+        # Default: 0.1% of price
+        return current_price * 0.001
+
     def _check_profit_trailing_stop(self, pos: LivePosition, state: LivePositionState):
         """
         Update stop loss based on profit thresholds.
@@ -536,6 +562,7 @@ class LiveExecutor:
 
         contract_size = get_contract_size(pos.symbol)
         dec = get_price_decimals(pos.symbol)
+        min_stop_dist = self._get_min_stop_distance(pos.symbol, pos.current_price)
 
         # Find highest threshold crossed
         new_level = 0
@@ -559,6 +586,14 @@ class LiveExecutor:
 
             if state.direction == 'long':
                 new_sl = pos.entry_price + price_diff
+                # Check minimum stop distance from current price
+                if pos.current_price - new_sl < min_stop_dist:
+                    logger.debug(
+                        f"[{self.account_name}] PROFIT TRAIL: {pos.symbol} skipped - "
+                        f"SL {new_sl:.{dec}f} too close to price {pos.current_price:.{dec}f} "
+                        f"(min dist: {min_stop_dist})"
+                    )
+                    return
                 if new_sl > pos.stop_loss:
                     # Modify SL in MT5
                     result = self.mt5.modify_position(pos.ticket, sl=new_sl)
@@ -569,6 +604,14 @@ class LiveExecutor:
                         )
             else:
                 new_sl = pos.entry_price - price_diff
+                # Check minimum stop distance from current price
+                if new_sl - pos.current_price < min_stop_dist:
+                    logger.debug(
+                        f"[{self.account_name}] PROFIT TRAIL: {pos.symbol} skipped - "
+                        f"SL {new_sl:.{dec}f} too close to price {pos.current_price:.{dec}f} "
+                        f"(min dist: {min_stop_dist})"
+                    )
+                    return
                 if new_sl < pos.stop_loss:
                     result = self.mt5.modify_position(pos.ticket, sl=new_sl)
                     if result['success']:
