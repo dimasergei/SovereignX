@@ -498,12 +498,12 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - MATCHED TO LIVE TRADING (1:1)
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (calibrator may override)
-TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (calibrator may override)
+# Risk Management - 1:1.5 R:R ratio
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL
+TAKE_PROFIT_ATR_MULT = 1.5    # 1.5 ATR for TP (1:1.5 R:R)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
-# R:R = 2:1 in your favor. Only need 33% win rate to profit.
+# R:R = 1.5:1 in your favor. Need 40% win rate to profit.
 
 # Paths
 LOGS_DIR = "logs"
