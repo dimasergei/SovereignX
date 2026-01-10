@@ -157,16 +157,15 @@ class PositionStatus(Enum):
 
 
 # Profit-based trailing stop thresholds (in dollars)
-# SCALED FOR MICRO LOTS: With 0.01 lot positions, P&L is tiny
-# A 0.01 lot silver trade at TP might only make $15-35
-# Trail to breakeven at $3 profit, then lock in progressively
-PROFIT_TRAIL_THRESHOLDS = [3, 5, 8, 12, 18, 25, 40, 60, 100]
+# SCALED FOR STANDARD LOTS: With 0.1-1.0 lot positions, P&L swings are larger
+# Lock in profit aggressively to protect gains
+PROFIT_TRAIL_THRESHOLDS = [25, 50, 100, 150, 200, 300, 400, 500, 750, 1000]
 
 # Pyramiding thresholds (add to winners)
-# SCALED FOR MICRO LOTS: With tiny positions, pyramid at lower dollar thresholds
+# SCALED FOR STANDARD LOTS: Only pyramid on significant profit
 PYRAMID_THRESHOLDS = [
-    {"profit": 8, "add_pct": 0.50},   # At +$8: add 50% more
-    {"profit": 15, "add_pct": 0.25},  # At +$15: add 25% more
+    {"profit": 100, "add_pct": 0.25},  # At +$100: add 25% more
+    {"profit": 250, "add_pct": 0.25},  # At +$250: add 25% more
 ]
 MAX_PYRAMIDS = 2  # Max pyramid additions per trade
 
