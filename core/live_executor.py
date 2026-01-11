@@ -187,6 +187,9 @@ class LiveExecutor:
         # Fast re-entry tracking {symbol: {close_time, direction, close_price, signal_info}}
         self.re_entry_candidates: Dict[str, Dict] = {}
 
+        # Cooldown tracking for log spam prevention
+        self._pyramid_block_warned: Dict[str, datetime] = {}  # symbol -> last warn time
+
         # Initialize compliance limits
         self._init_compliance()
 
@@ -712,10 +715,15 @@ class LiveExecutor:
                     new_total_risk = state.trade_idea_risk_pct + add_risk
 
                     if new_total_risk > MAX_TRADE_IDEA_RISK_PCT:
-                        logger.warning(
-                            f"[{self.account_name}] PYRAMID BLOCKED: {pos.symbol} "
-                            f"would exceed 2% trade idea cap ({new_total_risk:.2f}%)"
-                        )
+                        # Only log warning once per minute per symbol to avoid spam
+                        now = datetime.now()
+                        last_warn = self._pyramid_block_warned.get(pos.symbol)
+                        if not last_warn or (now - last_warn).total_seconds() > 60:
+                            logger.warning(
+                                f"[{self.account_name}] PYRAMID BLOCKED: {pos.symbol} "
+                                f"would exceed 2% trade idea cap ({new_total_risk:.2f}%)"
+                            )
+                            self._pyramid_block_warned[pos.symbol] = now
                         return None
 
                     state.trade_idea_risk_pct = new_total_risk
