@@ -507,7 +507,7 @@ class TelegramNotifier:
 # STRATEGY PARAMETERS - TUNED FOR MAXIMUM PERFORMANCE
 # ============================================================================
 STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL
-TAKE_PROFIT_ATR_MULT = 1.5    # 1.5 ATR for TP (1:1.5 R:R)
+TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown (was 2 min - more aggressive)
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressive)
 
