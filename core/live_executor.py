@@ -503,13 +503,14 @@ class LiveExecutor:
             )
 
             # Check partial take profit (50% at TP)
-            if can_close_for_profit and not state.first_tp_taken:
-                partial_result = self._check_partial_tp(pos, state)
-                if partial_result:
-                    logger.info(
-                        f"[{self.account_name}] PARTIAL TP: {pos.symbol} "
-                        f"closed 50% @ {pos.current_price} P&L=${partial_result['pnl']:.2f}"
-                    )
+            # DISABLED: Causes R:R imbalance (avg win < avg loss)
+            # if can_close_for_profit and not state.first_tp_taken:
+            #     partial_result = self._check_partial_tp(pos, state)
+            #     if partial_result:
+            #         logger.info(
+            #             f"[{self.account_name}] PARTIAL TP: {pos.symbol} "
+            #             f"closed 50% @ {pos.current_price} P&L=${partial_result['pnl']:.2f}"
+            #         )
 
             # Check pyramiding (add to winners)
             if can_close_for_profit:
