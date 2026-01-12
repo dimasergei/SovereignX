@@ -262,7 +262,7 @@ THE5ERS_SYMBOLS = [get_the5ers_symbol(s) for s in SYMBOLS] + CRYPTO_SYMBOLS
 MARKET_HOURS = {
     # Forex: 24/5 (Sunday 5pm EST - Friday 5pm EST)
     "forex": {
-        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "open_days": [0, 1, 2, 3, 4, 6],  # Mon-Fri + Sunday evening
         "sunday_open": 17,  # 5pm EST
         "friday_close": 17,  # 5pm EST
         "24h": True,
@@ -277,11 +277,12 @@ MARKET_HOURS = {
     },
     # US Indices: ~23 hrs/day with 1hr break (varies by broker)
     "indices": {
-        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "open_days": [0, 1, 2, 3, 4, 6],  # Mon-Fri + Sunday evening
         "sunday_open": 18,  # 6pm EST Sunday
         "friday_close": 17,  # 5pm EST Friday
         "break_start": 17,  # 5pm EST daily
         "break_end": 18,    # 6pm EST daily
+        "24h": True,
     },
     # UK100: London hours 3am-11:30am EST + US overlap
     "uk100": {
