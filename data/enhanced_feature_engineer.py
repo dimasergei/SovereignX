@@ -93,7 +93,7 @@ class EnhancedFeatureEngineer:
         exclude_cols = ['open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread', 'real_volume']
         self._feature_names = [c for c in df.columns if c not in exclude_cols]
 
-        logger.info(f"Generated {len(self._feature_names)} features, {len(df)} rows")
+        logger.debug(f"Generated {len(self._feature_names)} features, {len(df)} rows")
 
         return df
 
