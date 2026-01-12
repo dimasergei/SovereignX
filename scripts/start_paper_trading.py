@@ -195,7 +195,7 @@ FOREX_SYMBOLS = [
     "USDCAD.",   # Oil correlated
     "USDCHF.",   # Safe haven
     "EURJPY.",   # Good trending
-    "EURGBP.",   # Tight range
+    # "EURGBP.",   # DISABLED - 30% win rate, -$577 net loss in paper testing
     "NZDUSD.",   # Commodity currency
 ]
 

@@ -388,7 +388,7 @@ class LiveExecutor:
             # Try to get actual close info from MT5 deal history
             close_price = 0.0
             close_pnl = 0.0
-            close_reason = "TP/SL"
+            close_reason = "CLOSED"
 
             try:
                 # Get deals for this position from MT5
@@ -403,16 +403,29 @@ class LiveExecutor:
                         if deal.entry == 1:  # Close deal
                             close_price = deal.price
                             close_pnl = deal.profit
-                            # Determine reason
-                            if abs(close_price - state.original_take_profit) < abs(close_price - state.original_stop_loss):
-                                close_reason = "TP HIT ✅"
-                            else:
-                                close_reason = "SL HIT ❌"
                             break
             except Exception as e:
                 logger.debug(f"Could not get deal history for {ticket}: {e}")
                 # Estimate based on state
                 close_pnl = state.highest_profit if state.highest_profit > 0 else 0
+
+            # Determine close reason based on P&L (most reliable method)
+            if close_pnl > 0:
+                close_reason = "TP HIT ✅"
+            elif close_pnl < 0:
+                close_reason = "SL HIT ❌"
+            else:
+                close_reason = "BREAKEVEN"
+
+            # UPDATE WIN/LOSS COUNTERS (was missing - caused 0% win rate bug)
+            if close_pnl > 0:
+                self.winning_trades += 1
+                self.total_wins += close_pnl
+            elif close_pnl < 0:
+                self.losing_trades += 1
+                self.total_losses += abs(close_pnl)
+            self.total_trades += 1
+            self.daily_pnl += close_pnl
 
             # Create a closed position record
             closed_pos = LivePosition(
