@@ -1476,33 +1476,36 @@ class PaperTradingRunner:
                 closed = executor.update_positions(prices)
 
                 for pos in closed:
+                    # LivePosition uses comment for close reason and unrealized_pnl for realized P&L
+                    close_reason = getattr(pos, 'comment', 'CLOSED')
+                    realized_pnl = getattr(pos, 'unrealized_pnl', 0.0)
                     self.logger.info(
                         f"[{name}] Position closed: {pos.symbol} "
-                        f"{pos.status.value} P&L=${pos.realized_pnl:+.2f}"
+                        f"{close_reason} P&L=${realized_pnl:+.2f}"
                     )
                     # Send Telegram notification
                     self.telegram.send_trade_closed(
-                        name, pos.symbol, pos.realized_pnl, pos.status.value
+                        name, pos.symbol, realized_pnl, close_reason
                     )
 
                     # Record trade outcome for continuous learning
                     if CONTINUOUS_LEARNING_AVAILABLE and self.experience_buffer:
                         try:
-                            is_winner = pos.realized_pnl > 0
+                            is_winner = realized_pnl > 0
                             # Calculate R-multiple (profit in terms of risk)
                             risk = abs(pos.entry_price - pos.stop_loss) * pos.size if pos.stop_loss else 0
-                            r_multiple = pos.realized_pnl / risk if risk > 0 else 0
+                            r_multiple = realized_pnl / risk if risk > 0 else 0
 
                             self.experience_buffer.add_experience({
                                 'symbol': pos.symbol,
                                 'direction': pos.direction.value if hasattr(pos.direction, 'value') else str(pos.direction),
                                 'entry_price': pos.entry_price,
-                                'exit_price': pos.exit_price,
-                                'pnl': pos.realized_pnl,
+                                'exit_price': getattr(pos, 'current_price', pos.entry_price),
+                                'pnl': realized_pnl,
                                 'is_winner': is_winner,
                                 'r_multiple': r_multiple,
-                                'holding_time': (pos.exit_time - pos.entry_time).total_seconds() if pos.exit_time and pos.entry_time else 0,
-                                'exit_reason': pos.status.value,
+                                'holding_time': 0,  # LivePosition doesn't track exit_time
+                                'exit_reason': close_reason,
                                 'account': name,
                                 'timestamp': datetime.now().isoformat(),
                             })
@@ -1510,7 +1513,7 @@ class PaperTradingRunner:
                             # Also record for Kelly criterion calculation
                             if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
                                 self.signal_filter_pipeline.record_trade_result(
-                                    pnl=abs(pos.realized_pnl),
+                                    pnl=abs(realized_pnl),
                                     is_winner=is_winner
                                 )
                         except Exception as e:
