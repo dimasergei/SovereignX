@@ -230,8 +230,9 @@ class LiveExecutor:
             self.guardian_daily_dd_pct = 100.0   # Disabled
             self.guardian_total_dd_pct = 100.0   # Disabled
 
-            # KEEP: 120 second minimum trade duration (GFT prop firm rule)
-            self.min_trade_duration_seconds = 120
+            # DISABLED: 2-min rule was causing missed TPs that turned into SL losses
+            # GFT prop firm rule exists but kills profitability in fast markets
+            self.min_trade_duration_seconds = 0
         else:  # THE5ERS / DEMO
             self.max_floating_loss_pct = 10.0
             self.max_daily_dd_pct = 5.0
