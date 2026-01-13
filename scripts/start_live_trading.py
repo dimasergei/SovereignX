@@ -506,8 +506,8 @@ class TelegramNotifier:
 # ============================================================================
 # STRATEGY PARAMETERS - TUNED FOR MAXIMUM PERFORMANCE
 # ============================================================================
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL
-TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R)
+STOP_LOSS_ATR_MULT = 3.0      # 3.0 ATR for SL (wider stops for proper position sizing)
+TAKE_PROFIT_ATR_MULT = 3.0    # 3.0 ATR for TP (1:1 R:R maintained)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown (was 2 min - more aggressive)
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressive)
 
@@ -2041,11 +2041,12 @@ class LiveTradingRunner:
         Returns:
             Lot size (properly calculated, capped)
         """
-        # Maximum lot sizes to prevent margin overuse
-        MAX_FOREX_LOTS = 1.0
-        MAX_METALS_LOTS = 0.5
-        MAX_INDEX_LOTS = 1.0
-        MAX_STOCK_LOTS = 50
+        # Maximum lot sizes for $100k The5ers accounts
+        # With 3x ATR stops, 4 lots = ~$500-800 risk (0.5-0.8%)
+        MAX_FOREX_LOTS = 4.0   # Higher for $100k accounts
+        MAX_METALS_LOTS = 1.0
+        MAX_INDEX_LOTS = 4.0
+        MAX_STOCK_LOTS = 100
 
         symbol_upper = symbol.upper().replace('.X', '')
 
@@ -2127,17 +2128,22 @@ class LiveTradingRunner:
         stop_pips = stop_distance / pip_size
 
         # Pip value depends on quote currency
-        # For XXX/USD pairs (EURUSD, GBPUSD): pip value = $10 per standard lot
-        # For USD/XXX pairs (USDCAD, USDJPY): pip value = $10 / exchange_rate per standard lot
+        # JPY pairs: pip_value = 1000 / rate (e.g., USDJPY at 158 = $6.33/pip/lot)
+        # USD quote pairs: pip_value = $10 per lot
+        # USD base pairs: pip_value = 10 / rate
 
-        if symbol_upper.startswith('USD'):
-            # USD is base currency (USDCAD, USDCHF, USDJPY)
-            pip_value_per_lot = 10.0 / price
-        elif symbol_upper.endswith('USD') or 'USD' in symbol_upper[-5:]:
-            # USD is quote currency (EURUSD, GBPUSD, AUDUSD)
+        if is_jpy:
+            # JPY pairs (USDJPY, EURJPY, GBPJPY, etc.)
+            # pip_value = 100,000 * 0.01 / rate = 1000 / rate
+            pip_value_per_lot = 1000.0 / price
+        elif symbol_upper.startswith(('EUR', 'GBP', 'AUD', 'NZD')) and 'USD' in symbol_upper:
+            # USD quote pairs (EURUSD, GBPUSD, AUDUSD, NZDUSD)
             pip_value_per_lot = 10.0
+        elif symbol_upper.startswith('USD'):
+            # USD base pairs (USDCAD, USDCHF)
+            pip_value_per_lot = 10.0 / price
         else:
-            # Cross pairs (EURGBP, GBPJPY, etc.) - approximate
+            # Cross pairs (EURGBP, etc.) - approximate
             pip_value_per_lot = 10.0
 
         # lots = risk / (stop_pips * pip_value_per_lot)
