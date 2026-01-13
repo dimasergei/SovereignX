@@ -1144,17 +1144,17 @@ class PaperTradingRunner:
             self.data_fetcher = PaperDataFetcher()
 
         # Initialize SignalGenerator - MATCHED TO LIVE TRADING (1:1)
-        # ML DISABLED - was passing bad signals with false 0.95 confidence
-        # Using pure rule-based Multi-Alpha Engine with trend/momentum filters
+        # ML ENABLED - trained on 9 forex pairs with 69 features, 76% accuracy
+        # Uses 4-model ensemble: HireVAE, TransformerMamba, DecisionTransformer, MetaLearner
         try:
             self.signal_generator = SignalGenerator(
-                use_ml=False,                   # ML DISABLED - not filtering properly
-                ml_mode='filter',               # (ignored when use_ml=False)
+                use_ml=True,                    # ML ENABLED - trained on 9 forex pairs
+                ml_mode='filter',               # ML filters rule-based signals
                 min_confidence=0.50,            # Moderate - rely on momentum confirmation
-                ml_confidence_threshold=0.50,   # (ignored when use_ml=False)
+                ml_confidence_threshold=0.50,   # ML confidence threshold
                 use_enhanced_features=True      # Wavelet decomposition enabled
             )
-            self.logger.info("[RULES] Signal Generator initialized (SCALP MODE - momentum confirmed)")
+            self.logger.info("[ML] Signal Generator initialized with 4-model ensemble (filter mode)")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
             self.signal_generator = SignalGenerator(min_confidence=0.50)
