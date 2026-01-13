@@ -77,16 +77,19 @@ def fetch_mt5_data(symbols: List[str], bars: int) -> Optional[Dict[str, pd.DataF
     data = {}
 
     for symbol in symbols:
-        # Add .x suffix for GFT broker
-        mt5_symbol = f"{symbol}.x"
+        # Try different suffixes: .x (GFT), . (FOREX.com), none
+        mt5_symbol = None
+        for suffix in ['.x', '.', '']:
+            try_symbol = f"{symbol}{suffix}" if suffix else symbol
+            if mt5.symbol_select(try_symbol, True):
+                mt5_symbol = try_symbol
+                break
+            else:
+                logger.debug(f"  {try_symbol}: Failed to select")
 
-        # Ensure symbol is selected
-        if not mt5.symbol_select(mt5_symbol, True):
-            logger.warning(f"  {mt5_symbol}: Failed to select, trying without suffix")
-            mt5_symbol = symbol
-            if not mt5.symbol_select(mt5_symbol, True):
-                logger.warning(f"  {symbol}: Symbol not available, skipping")
-                continue
+        if mt5_symbol is None:
+            logger.warning(f"  {symbol}: Symbol not available (tried .x, ., no suffix)")
+            continue
 
         # Fetch OHLCV data
         rates = mt5.copy_rates_from_pos(mt5_symbol, tf, 0, bars)
