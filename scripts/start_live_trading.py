@@ -506,8 +506,8 @@ class TelegramNotifier:
 # ============================================================================
 # STRATEGY PARAMETERS - TUNED FOR MAXIMUM PERFORMANCE
 # ============================================================================
-STOP_LOSS_ATR_MULT = 3.0      # 3.0 ATR for SL (wider stops for proper position sizing)
-TAKE_PROFIT_ATR_MULT = 3.0    # 3.0 ATR for TP (1:1 R:R maintained)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tight stops, 1:100 leverage handles lot size)
+TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R maintained)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown (was 2 min - more aggressive)
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressive)
 
@@ -2041,12 +2041,12 @@ class LiveTradingRunner:
         Returns:
             Lot size (properly calculated, capped)
         """
-        # Maximum lot sizes for $100k The5ers accounts
-        # With 3x ATR stops, 4 lots = ~$500-800 risk (0.5-0.8%)
-        MAX_FOREX_LOTS = 4.0   # Higher for $100k accounts
-        MAX_METALS_LOTS = 1.0
-        MAX_INDEX_LOTS = 4.0
-        MAX_STOCK_LOTS = 100
+        # Maximum lot sizes for $100k The5ers accounts with 1:100 leverage
+        # With 1x ATR stops (~7 pips), 12 lots = ~$1000 risk (1%)
+        MAX_FOREX_LOTS = 12.0  # Proper 1% risk on $100k with tight stops
+        MAX_METALS_LOTS = 2.0
+        MAX_INDEX_LOTS = 10.0
+        MAX_STOCK_LOTS = 200
 
         symbol_upper = symbol.upper().replace('.X', '')
 
