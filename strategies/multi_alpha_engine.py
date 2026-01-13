@@ -108,17 +108,17 @@ class MultiAlphaEngine:
             signals.append(trend_signal)
             self.signal_counts[StrategyType.TREND] += 1
 
-        # DISABLED: Mean reversion catches falling knives - losing money
-        # mr_signal = self._mean_reversion_strategy(df, symbol=symbol)
-        # if mr_signal:
-        #     signals.append(mr_signal)
-        #     self.signal_counts[StrategyType.MEAN_REVERSION] += 1
+        # Mean reversion RE-ENABLED with strict momentum confirmation
+        mr_signal = self._mean_reversion_strategy(df, symbol=symbol)
+        if mr_signal:
+            signals.append(mr_signal)
+            self.signal_counts[StrategyType.MEAN_REVERSION] += 1
 
-        # DISABLED: Breakout also catching bad moves - trend only for now
-        # breakout_signal = self._breakout_strategy(df, symbol=symbol)
-        # if breakout_signal:
-        #     signals.append(breakout_signal)
-        #     self.signal_counts[StrategyType.BREAKOUT] += 1
+        # Breakout RE-ENABLED for scalping
+        breakout_signal = self._breakout_strategy(df, symbol=symbol)
+        if breakout_signal:
+            signals.append(breakout_signal)
+            self.signal_counts[StrategyType.BREAKOUT] += 1
 
         if related_data:
             leadlag_signal = self._lead_lag_strategy(df, symbol, related_data)
@@ -282,17 +282,21 @@ class MultiAlphaEngine:
             return None  # No MR signal for crypto if conditions not met
 
         # NON-CRYPTO: Standard oversold threshold
+        # SCALPING LOGIC: Only enter AFTER momentum has turned
+        # This prevents catching falling knives - we wait for the bounce to START
+        momentum_turned_up = close[-1] > close[-2] and close[-2] > close[-3]  # 2 bars of bounce
+        momentum_turned_down = close[-1] < close[-2] and close[-2] < close[-3]  # 2 bars of drop
+
         if zscore_10 < -1.5 and rsi < 35:
-            # CRITICAL FIX: Block mean reversion LONGS in falling markets!
-            # In a downtrend OR fast-falling market, "oversold" = falling knife
-            if trend_down or falling_fast:
-                return None  # Counter-trend trade blocked
+            # SCALP LONG: Oversold AND momentum already turned up
+            if not momentum_turned_up:
+                return None  # Wait for the bounce to start
 
-            confidence = min(0.72, 0.45 + abs(zscore_10) * 0.1)
+            # Extra safety: don't enter if still in strong downtrend
+            if falling_fast:
+                return None
 
-            # Boost confidence in uptrend (buying dips in bull market)
-            if trend_up:
-                confidence = min(0.82, confidence + 0.12)
+            confidence = min(0.78, 0.55 + abs(zscore_10) * 0.1)
 
             return AlphaSignal(
                 strategy=StrategyType.MEAN_REVERSION,
@@ -301,17 +305,20 @@ class MultiAlphaEngine:
                 expected_move=abs(zscore_10) * std10 / close[-1] * 100 * 0.5,
                 holding_period=5,
                 stop_distance=1.0,
-                entry_reason="mean_reversion_oversold"
+                entry_reason="scalp_bounce_long"
             )
 
         # SHORT: Overbought fade (already blocked for crypto above)
         if zscore_10 > 1.5 and rsi > 65:
-            # NON-CRYPTO: Only short in confirmed downtrend AND not rising fast
-            # In an uptrend OR fast-rising market, "overbought" = momentum, don't fade it
-            if not trend_down or rising_fast:
+            # SCALP SHORT: Overbought AND momentum already turned down
+            if not momentum_turned_down:
+                return None  # Wait for the drop to start
+
+            # Extra safety: don't enter if still rising fast
+            if rising_fast:
                 return None
 
-            confidence = min(0.68, 0.42 + abs(zscore_10) * 0.08)
+            confidence = min(0.75, 0.52 + abs(zscore_10) * 0.08)
 
             return AlphaSignal(
                 strategy=StrategyType.MEAN_REVERSION,
@@ -320,7 +327,7 @@ class MultiAlphaEngine:
                 expected_move=abs(zscore_10) * std10 / close[-1] * 100 * 0.5,
                 holding_period=5,
                 stop_distance=1.0,
-                entry_reason="mean_reversion_overbought"
+                entry_reason="scalp_fade_short"
             )
 
         return None
