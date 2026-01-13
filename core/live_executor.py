@@ -306,6 +306,21 @@ class LiveExecutor:
         ticket = result['ticket']
         actual_price = result['price']
 
+        # CRITICAL FIX: Adjust SL/TP to maintain intended R:R based on actual fill price
+        # Without this, slippage creates asymmetric R:R (SL further, TP closer)
+        intended_sl_distance = abs(entry_price - stop_loss)
+        intended_tp_distance = abs(entry_price - take_profit)
+
+        if direction.lower() in ('buy', 'long'):
+            stop_loss = actual_price - intended_sl_distance
+            take_profit = actual_price + intended_tp_distance
+        else:
+            stop_loss = actual_price + intended_sl_distance
+            take_profit = actual_price - intended_tp_distance
+
+        # Modify the position's SL/TP in MT5 to match adjusted values
+        self.mt5.modify_position(ticket, sl=stop_loss, tp=take_profit)
+
         # Calculate initial trade idea risk %
         contract_size = get_contract_size(symbol)
         stop_dist = abs(actual_price - stop_loss)
