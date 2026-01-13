@@ -91,6 +91,14 @@ except ImportError as e:
     CONTINUOUS_LEARNING_AVAILABLE = False
     logging.warning(f"Continuous learning not available: {e}")
 
+# Model Calibrator (tracks ML model performance, calibrates confidence)
+try:
+    from core.model_calibrator import ModelCalibrator
+    MODEL_CALIBRATOR_AVAILABLE = True
+except ImportError as e:
+    MODEL_CALIBRATOR_AVAILABLE = False
+    logging.warning(f"Model calibrator not available: {e}")
+
 # Order Flow Analyzer (microstructure signals)
 try:
     from signals.microstructure.order_flow import OrderFlowAnalyzer, LiquidityState
@@ -743,6 +751,8 @@ class TelegramNotifier:
             self._cmd_positions(chat_id)
         elif command == "/trades":
             self._cmd_trades(chat_id)
+        elif command == "/calibration" or command == "/cal":
+            self._cmd_calibration(chat_id)
         elif command == "/help":
             self._cmd_help(chat_id)
         elif command == "/ping":
@@ -769,6 +779,7 @@ class TelegramNotifier:
             "/status - Account summary & P&L\n"
             "/positions - Open positions\n"
             "/trades - Recent trade history\n"
+            "/cal - ML model calibration stats\n"
             "/ping - Check if bot is running\n"
             "/help - Show this help"
         )
@@ -973,6 +984,66 @@ class TelegramNotifier:
                     f"{emoji} <b>{name}</b> | {trade.symbol}\n"
                     f"   {trade.direction.upper()} | P&L: ${trade.realized_pnl:+,.2f}\n\n"
                 )
+
+        self._send_to(chat_id, msg)
+
+    def _cmd_calibration(self, chat_id: int):
+        """Send ML model calibration statistics."""
+        if not self.runner:
+            self._send_to(chat_id, "❌ Runner not initialized")
+            return
+
+        msg = "🎯 <b>ML CALIBRATION STATS</b>\n\n"
+
+        if not MODEL_CALIBRATOR_AVAILABLE or not self.runner.model_calibrator:
+            msg += "Calibrator not available."
+            self._send_to(chat_id, msg)
+            return
+
+        try:
+            summary = self.runner.model_calibrator.get_summary()
+
+            msg += f"📊 <b>Overall Performance</b>\n"
+            msg += f"   Trades: {summary.get('total_records', 0)}\n"
+
+            win_rate = summary.get('overall_win_rate')
+            if win_rate is not None:
+                msg += f"   Win Rate: {win_rate:.1%}\n"
+            else:
+                msg += f"   Win Rate: N/A (need more trades)\n"
+
+            avg_conf = summary.get('avg_confidence')
+            if avg_conf is not None:
+                msg += f"   Avg Confidence: {avg_conf:.1%}\n"
+
+            threshold = summary.get('calibrated_threshold', 0.5)
+            msg += f"   Calibrated Threshold: {threshold:.2f}\n\n"
+
+            # Per-model stats
+            model_stats = summary.get('model_stats', {})
+            if model_stats:
+                msg += "📈 <b>Per-Model Stats</b>\n"
+                for model_name, stats in model_stats.items():
+                    samples = stats.get('samples', 0)
+                    if samples > 0:
+                        model_wr = stats.get('win_rate', 0)
+                        model_conf = stats.get('avg_confidence', 0)
+                        cal_err = stats.get('calibration_error', 0)
+                        emoji = "✅" if model_wr > 0.5 else "⚠️"
+                        msg += f"   {emoji} <b>{model_name}</b>: {model_wr:.1%} WR ({samples} trades)\n"
+                        msg += f"      Conf: {model_conf:.1%} | Cal Error: {cal_err:.1%}\n"
+                    else:
+                        msg += f"   ⏳ <b>{model_name}</b>: No data yet\n"
+
+            # Adjusted weights
+            weights = summary.get('adjusted_weights', {})
+            if any(w != 0.25 for w in weights.values()):
+                msg += "\n⚖️ <b>Adjusted Weights</b>\n"
+                for model_name, weight in sorted(weights.items(), key=lambda x: -x[1]):
+                    msg += f"   {model_name}: {weight:.1%}\n"
+
+        except Exception as e:
+            msg += f"Error getting stats: {e}"
 
         self._send_to(chat_id, msg)
 
@@ -1185,6 +1256,15 @@ class PaperTradingRunner:
             )
             self.continuous_learner.start()
             self.logger.info("[LEARNING] Continuous learner started (matches live)")
+
+        # Model Calibrator - tracks ML performance and calibrates confidence
+        self.model_calibrator = None
+        if MODEL_CALIBRATOR_AVAILABLE:
+            self.model_calibrator = ModelCalibrator(
+                min_samples=20,      # Need 20 trades before calibration kicks in
+                window_size=100,     # Rolling window for recent performance
+            )
+            self.logger.info("[CALIBRATOR] Model calibrator initialized")
 
         # Track filtered/blocked signals for analysis
         self.filtered_signals = 0
@@ -1517,6 +1597,16 @@ class PaperTradingRunner:
                                     pnl=abs(realized_pnl),
                                     is_winner=is_winner
                                 )
+
+                            # Record for ML model calibration
+                            if MODEL_CALIBRATOR_AVAILABLE and self.model_calibrator:
+                                result = self.model_calibrator.record_outcome(
+                                    won=is_winner,
+                                    pnl=realized_pnl,
+                                    symbol=pos.symbol
+                                )
+                                if result.get('total_records', 0) % 10 == 0:
+                                    self.logger.info(f"[CALIBRATOR] {result.get('total_records')} trades recorded")
                         except Exception as e:
                             self.logger.debug(f"Failed to record experience: {e}")
 
@@ -2095,6 +2185,29 @@ class PaperTradingRunner:
 
                 if position_size <= 0:
                     continue
+
+                # Record ML prediction for calibration (before trade opens)
+                if MODEL_CALIBRATOR_AVAILABLE and self.model_calibrator:
+                    try:
+                        # Get ML predictions from signal if available
+                        model_preds = getattr(sig, 'ml_predictions', {})
+                        model_confs = getattr(sig, 'ml_confidences', {})
+                        ml_direction = getattr(sig, 'ml_direction', sig.direction)
+                        ml_confidence = getattr(sig, 'ml_confidence', sig.confidence)
+                        regime = getattr(sig, 'ml_regime', getattr(sig, 'regime', 'unknown'))
+                        if hasattr(regime, 'value'):
+                            regime = regime.value
+
+                        self.model_calibrator.record_prediction(
+                            symbol=sig.symbol,
+                            model_predictions=model_preds if model_preds else {'rule_based': sig.direction},
+                            model_confidences=model_confs if model_confs else {'rule_based': sig.confidence},
+                            ensemble_direction=ml_direction,
+                            ensemble_confidence=ml_confidence,
+                            regime=str(regime)
+                        )
+                    except Exception as e:
+                        self.logger.debug(f"Failed to record prediction: {e}")
 
                 # Execute trade
                 success, msg, position = executor.open_position(
