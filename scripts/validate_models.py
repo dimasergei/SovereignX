@@ -131,14 +131,15 @@ def fetch_test_data():
 
         print(f"  ✅ Connected to MT5")
 
-        # Fetch 1000 bars of H1 data for testing
-        symbols = ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD']
+        # Fetch 1000 bars of M15 data for testing (matching training timeframe)
+        # Use the 9 forex pairs from training
+        symbols = ['EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'NZDUSD']
         data = {}
 
         for symbol in symbols:
             # Try with and without suffix
             for sym in [f"{symbol}.", f"{symbol}.x", symbol]:
-                rates = mt5.copy_rates_from_pos(sym, mt5.TIMEFRAME_H1, 0, 1000)
+                rates = mt5.copy_rates_from_pos(sym, mt5.TIMEFRAME_M15, 0, 1000)
                 if rates is not None and len(rates) > 0:
                     df = pd.DataFrame(rates)
                     df['time'] = pd.to_datetime(df['time'], unit='s')
