@@ -501,7 +501,7 @@ TIMEFRAME = "M15"
 CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
 BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet decomposition (69 features)
 CRYPTO_BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet (same as forex)
-SCAN_INTERVAL_SECONDS = 1  # Scan every 1 second for scalping
+SCAN_INTERVAL_SECONDS = 15  # Scan every 15 seconds (M15 bars only change every 15 min)
 STATUS_LOG_INTERVAL_SECONDS = 300  # Log status every 5 minutes
 TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
@@ -1150,14 +1150,14 @@ class PaperTradingRunner:
             self.signal_generator = SignalGenerator(
                 use_ml=True,                    # ML ENABLED - trained on 9 forex pairs
                 ml_mode='filter',               # ML filters rule-based signals
-                min_confidence=0.50,            # Moderate - rely on momentum confirmation
-                ml_confidence_threshold=0.50,   # ML confidence threshold
+                min_confidence=0.35,            # Lower for M15 scalping - more signals
+                ml_confidence_threshold=0.45,   # ML confidence threshold
                 use_enhanced_features=True      # Wavelet decomposition enabled
             )
             self.logger.info("[ML] Signal Generator initialized with 4-model ensemble (filter mode)")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
-            self.signal_generator = SignalGenerator(min_confidence=0.50)
+            self.signal_generator = SignalGenerator(min_confidence=0.35)
 
         self.position_sizer = PositionSizer()
         self.news_calendar = get_news_calendar()
