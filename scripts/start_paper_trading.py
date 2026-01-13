@@ -507,12 +507,12 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - 1:1 R:R ratio
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tighter stops, faster resolution)
-TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R maintained)
+# Risk Management - 1.5:1 R:R ratio with wider stops
+STOP_LOSS_ATR_MULT = 1.5      # 1.5 ATR for SL (wider stops, avoid noise stopouts)
+TAKE_PROFIT_ATR_MULT = 2.25   # 2.25 ATR for TP (1.5:1 R:R - need 40% win rate)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
-# R:R = 1:1. Need 50% win rate to profit.
+# R:R = 1.5:1. Need only 40% win rate to break even.
 
 # Paths
 LOGS_DIR = "logs"
@@ -1150,14 +1150,14 @@ class PaperTradingRunner:
             self.signal_generator = SignalGenerator(
                 use_ml=True,                    # ML ENABLED - trained on 9 forex pairs
                 ml_mode='filter',               # ML filters rule-based signals
-                min_confidence=0.35,            # Lower for M15 scalping - more signals
-                ml_confidence_threshold=0.45,   # ML confidence threshold
+                min_confidence=0.50,            # Higher confidence - fewer but better signals
+                ml_confidence_threshold=0.55,   # ML must be confident to pass
                 use_enhanced_features=True      # Wavelet decomposition enabled
             )
             self.logger.info("[ML] Signal Generator initialized with 4-model ensemble (filter mode)")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
-            self.signal_generator = SignalGenerator(min_confidence=0.35)
+            self.signal_generator = SignalGenerator(min_confidence=0.50)
 
         self.position_sizer = PositionSizer()
         self.news_calendar = get_news_calendar()
@@ -1996,6 +1996,23 @@ class PaperTradingRunner:
         if current_price <= 0:
             return
 
+        # 0. Session Filter - Block Dead Zone (12 PM - 5 PM EST)
+        # Low liquidity, wide spreads, choppy price action = stopouts
+        from datetime import datetime
+        import pytz
+        try:
+            est_tz = pytz.timezone('America/New_York')
+            now_est = datetime.now(est_tz)
+            hour_est = now_est.hour
+            # Dead Zone: 12 PM - 5 PM EST (hours 12-16 inclusive)
+            if 12 <= hour_est <= 16:
+                self.filtered_signals += 1
+                self.filter_reasons['dead_zone'] = self.filter_reasons.get('dead_zone', 0) + 1
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead Zone ({hour_est}:00 EST)")
+                return
+        except Exception:
+            pass  # Continue if timezone check fails
+
         # 1. Order Flow Analysis - Check for adverse selection / liquidity issues
         if ORDER_FLOW_AVAILABLE and sig.symbol in self.order_flow_analyzers:
             try:
@@ -2139,7 +2156,7 @@ class PaperTradingRunner:
                     except Exception as e:
                         self.logger.debug(f"Correlation check error: {e}")
 
-                # Calculate stop loss and take profit FIRST (needed for position sizing)
+                # Calculate SL/TP using config multipliers (1:1 R:R for scalping)
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
                 if sig.action == "long":
                     stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
