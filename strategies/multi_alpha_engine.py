@@ -261,6 +261,7 @@ class MultiAlphaEngine:
         # If price dropped >0.3% in last 5 bars, it's falling - don't catch it
         momentum_5 = (close[-1] - close[-5]) / close[-5] * 100 if len(close) >= 5 else 0
         falling_fast = momentum_5 < -0.3  # Dropped more than 0.3% in 5 bars
+        rising_fast = momentum_5 > 0.3    # Rising more than 0.3% in 5 bars
 
         # Z-scores
         ma10 = np.mean(close[-10:])
@@ -319,8 +320,9 @@ class MultiAlphaEngine:
 
         # SHORT: Overbought fade (already blocked for crypto above)
         if zscore_10 > 1.5 and rsi > 65:
-            # NON-CRYPTO: Only short in confirmed downtrend
-            if not trend_down:
+            # NON-CRYPTO: Only short in confirmed downtrend AND not rising fast
+            # In an uptrend OR fast-rising market, "overbought" = momentum, don't fade it
+            if not trend_down or rising_fast:
                 return None
 
             confidence = min(0.68, 0.42 + abs(zscore_10) * 0.08)
