@@ -257,6 +257,11 @@ class MultiAlphaEngine:
         trend_up = close[-1] > ema50 and ema50_slope > -0.5
         trend_down = close[-1] < ema50 and ema50_slope < 0.5
 
+        # FAST MOMENTUM CHECK - catch falling knives even above EMA50
+        # If price dropped >0.3% in last 5 bars, it's falling - don't catch it
+        momentum_5 = (close[-1] - close[-5]) / close[-5] * 100 if len(close) >= 5 else 0
+        falling_fast = momentum_5 < -0.3  # Dropped more than 0.3% in 5 bars
+
         # Z-scores
         ma10 = np.mean(close[-10:])
         std10 = np.std(close[-10:])
@@ -291,9 +296,9 @@ class MultiAlphaEngine:
 
         # NON-CRYPTO: Standard oversold threshold
         if zscore_10 < -1.5 and rsi < 35:
-            # CRITICAL FIX: Block mean reversion LONGS in a downtrend!
-            # In a downtrend, "oversold" means "falling knife" - don't catch it
-            if trend_down:
+            # CRITICAL FIX: Block mean reversion LONGS in falling markets!
+            # In a downtrend OR fast-falling market, "oversold" = falling knife
+            if trend_down or falling_fast:
                 return None  # Counter-trend trade blocked
 
             confidence = min(0.72, 0.45 + abs(zscore_10) * 0.1)
