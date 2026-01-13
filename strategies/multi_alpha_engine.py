@@ -184,8 +184,9 @@ class MultiAlphaEngine:
                     )
 
             # Pullback entry in uptrend: Price pulled back to EMA20 but macro still bullish
-            if close[-1] < ema20 and close[-1] > ema50 and roc_5 > -2:
-                if close[-1] > close[-2]:  # Bouncing off support
+            # CRITICAL: Don't enter pullback if momentum is still falling fast
+            if close[-1] < ema20 and close[-1] > ema50 and roc_5 > -0.3:  # Tighter: was -2
+                if close[-1] > close[-2] and close[-2] > close[-3]:  # Need 2 bars of bounce, not just 1
                     confidence = 0.65
                     return AlphaSignal(
                         strategy=StrategyType.TREND,
