@@ -46,9 +46,9 @@ from data.enhanced_feature_engineer import EnhancedFeatureEngineer
 
 # Configuration - All 9 forex pairs for live trading
 SYMBOLS = ['EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'NZDUSD']
-TIMEFRAME = 'H1'
+TIMEFRAME = 'M15'  # 15-min for scalping - 4x more data than H1
 YEARS_OF_DATA = 2
-BARS_NEEDED = 24 * 365 * YEARS_OF_DATA  # ~17,520 bars for 2 years of H1
+BARS_NEEDED = 4 * 24 * 365 * YEARS_OF_DATA  # ~70,080 bars for 2 years of M15
 
 # Label generation threshold (same as train_gpu.py)
 LABEL_THRESHOLD = 0.001  # 0.1% move threshold
@@ -72,7 +72,16 @@ def fetch_mt5_data(symbols: List[str], bars: int) -> Optional[Dict[str, pd.DataF
     logger.info(f"Connected to MT5: {mt5.terminal_info().name}")
 
     # Timeframe mapping
-    tf = mt5.TIMEFRAME_H1
+    tf_map = {
+        'M1': mt5.TIMEFRAME_M1,
+        'M5': mt5.TIMEFRAME_M5,
+        'M15': mt5.TIMEFRAME_M15,
+        'M30': mt5.TIMEFRAME_M30,
+        'H1': mt5.TIMEFRAME_H1,
+        'H4': mt5.TIMEFRAME_H4,
+        'D1': mt5.TIMEFRAME_D1,
+    }
+    tf = tf_map.get(TIMEFRAME, mt5.TIMEFRAME_M15)
 
     data = {}
 
