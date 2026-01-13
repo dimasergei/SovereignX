@@ -108,15 +108,17 @@ class MultiAlphaEngine:
             signals.append(trend_signal)
             self.signal_counts[StrategyType.TREND] += 1
 
-        mr_signal = self._mean_reversion_strategy(df, symbol=symbol)
-        if mr_signal:
-            signals.append(mr_signal)
-            self.signal_counts[StrategyType.MEAN_REVERSION] += 1
+        # DISABLED: Mean reversion catches falling knives - losing money
+        # mr_signal = self._mean_reversion_strategy(df, symbol=symbol)
+        # if mr_signal:
+        #     signals.append(mr_signal)
+        #     self.signal_counts[StrategyType.MEAN_REVERSION] += 1
 
-        breakout_signal = self._breakout_strategy(df, symbol=symbol)
-        if breakout_signal:
-            signals.append(breakout_signal)
-            self.signal_counts[StrategyType.BREAKOUT] += 1
+        # DISABLED: Breakout also catching bad moves - trend only for now
+        # breakout_signal = self._breakout_strategy(df, symbol=symbol)
+        # if breakout_signal:
+        #     signals.append(breakout_signal)
+        #     self.signal_counts[StrategyType.BREAKOUT] += 1
 
         if related_data:
             leadlag_signal = self._lead_lag_strategy(df, symbol, related_data)
@@ -166,68 +168,51 @@ class MultiAlphaEngine:
         # ATR for stops
         atr = self._atr(high, low, close, 14)
 
-        # LONG: Only in macro bullish environment
-        if macro_bullish:
-            # Standard trend following: price > EMA20 > EMA50 with momentum
-            if close[-1] > ema20 > ema50 and roc_10 > 0.3:
+        # LONG: Only in STRONG macro bullish environment
+        if macro_bullish and ema50_slope > 0.1:  # Added: require meaningful slope
+            # Standard trend following: price > EMA20 > EMA50 with STRONG momentum
+            if close[-1] > ema20 > ema50 and roc_10 > 0.5:  # Raised from 0.3
                 recent_high = max(close[-5:])
-                if close[-1] < recent_high * 1.02:
-                    confidence = min(0.75, 0.5 + roc_10 / 8)
+                if close[-1] < recent_high * 1.01:  # Tighter: was 1.02
+                    confidence = min(0.85, 0.65 + roc_10 / 6)  # Higher base confidence
                     return AlphaSignal(
                         strategy=StrategyType.TREND,
                         direction=1.0,
                         confidence=confidence,
-                        expected_move=atr / close[-1] * 100 * 3.0,  # Was 2.5
+                        expected_move=atr / close[-1] * 100 * 3.0,
                         holding_period=10,
                         stop_distance=1.5,
                         entry_reason="trend_momentum_long"
                     )
 
-            # Pullback entry in uptrend: Price pulled back to EMA20 but macro still bullish
-            # CRITICAL: Don't enter pullback if momentum is still falling fast
-            if close[-1] < ema20 and close[-1] > ema50 and roc_5 > -0.3:  # Tighter: was -2
-                if close[-1] > close[-2] and close[-2] > close[-3]:  # Need 2 bars of bounce, not just 1
-                    confidence = 0.65
-                    return AlphaSignal(
-                        strategy=StrategyType.TREND,
-                        direction=1.0,
-                        confidence=confidence,
-                        expected_move=atr / close[-1] * 100 * 2.5,  # Was 2.0
-                        holding_period=8,
-                        stop_distance=1.2,
-                        entry_reason="trend_pullback_long"
-                    )
+            # DISABLED: Pullback entries too risky - only momentum entries
+            # if close[-1] < ema20 and close[-1] > ema50 and roc_5 > -0.3:
+            #     if close[-1] > close[-2] and close[-2] > close[-3]:
+            #         confidence = 0.65
+            #         return AlphaSignal(...)
 
-        # SHORT: Only in macro bearish environment
+        # SHORT: Only in STRONG macro bearish environment
         # CRYPTO: NEVER SHORT - the edge is riding trends, not fading them
-        elif macro_bearish and not is_crypto:
-            if close[-1] < ema20 < ema50 and roc_10 < -0.3:
+        elif macro_bearish and ema50_slope < -0.1 and not is_crypto:  # Added: require meaningful slope
+            if close[-1] < ema20 < ema50 and roc_10 < -0.5:  # Raised from -0.3
                 recent_low = min(close[-5:])
-                if close[-1] > recent_low * 0.98:
-                    confidence = min(0.75, 0.5 + abs(roc_10) / 8)
+                if close[-1] > recent_low * 0.99:  # Tighter: was 0.98
+                    confidence = min(0.85, 0.65 + abs(roc_10) / 6)  # Higher base confidence
                     return AlphaSignal(
                         strategy=StrategyType.TREND,
                         direction=-1.0,
                         confidence=confidence,
-                        expected_move=atr / close[-1] * 100 * 3.0,  # Was 2.5
+                        expected_move=atr / close[-1] * 100 * 3.0,
                         holding_period=10,
                         stop_distance=1.5,
                         entry_reason="trend_momentum_short"
                     )
 
-            # Rally entry in downtrend: Price rallied to EMA20 but macro still bearish
-            if close[-1] > ema20 and close[-1] < ema50 and roc_5 < 2:
-                if close[-1] < close[-2]:  # Rejecting resistance
-                    confidence = 0.65
-                    return AlphaSignal(
-                        strategy=StrategyType.TREND,
-                        direction=-1.0,
-                        confidence=confidence,
-                        expected_move=atr / close[-1] * 100 * 2.5,  # Was 2.0
-                        holding_period=8,
-                        stop_distance=1.2,
-                        entry_reason="trend_rally_short"
-                    )
+            # DISABLED: Rally entries too risky - only momentum entries
+            # if close[-1] > ema20 and close[-1] < ema50 and roc_5 < 2:
+            #     if close[-1] < close[-2]:
+            #         confidence = 0.65
+            #         return AlphaSignal(...)
 
         # NEUTRAL environment - no trend signal
         # Don't trade trend strategy in choppy/transitioning markets

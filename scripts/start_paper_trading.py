@@ -1079,14 +1079,14 @@ class PaperTradingRunner:
             self.signal_generator = SignalGenerator(
                 use_ml=False,                   # ML DISABLED - not filtering properly
                 ml_mode='filter',               # (ignored when use_ml=False)
-                min_confidence=0.45,            # Rule-based confidence threshold
-                ml_confidence_threshold=0.45,   # (ignored when use_ml=False)
+                min_confidence=0.70,            # RAISED: Only high conviction trades
+                ml_confidence_threshold=0.70,   # (ignored when use_ml=False)
                 use_enhanced_features=True      # Wavelet decomposition enabled
             )
-            self.logger.info("[RULES] Signal Generator initialized (Multi-Alpha, NO ML filter)")
+            self.logger.info("[RULES] Signal Generator initialized (TREND-ONLY, conf >= 0.70)")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
-            self.signal_generator = SignalGenerator(min_confidence=0.45)
+            self.signal_generator = SignalGenerator(min_confidence=0.70)
 
         self.position_sizer = PositionSizer()
         self.news_calendar = get_news_calendar()
