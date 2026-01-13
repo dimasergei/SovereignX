@@ -1,0 +1,1534 @@
+2026-01-13 03:55:47 | INFO     | PaperTrading | ============================================================
+2026-01-13 03:55:47 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-13 03:55:47 | INFO     | PaperTrading | ============================================================
+2026-01-13 03:55:47 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-13 03:55:47 | INFO     | core.mt5_connector | MT5Connector initialized for login 22127300
+2026-01-13 03:55:47 | INFO     | core.mt5_connector | Connecting to MT5: FOREX.comCA-Demo 531
+2026-01-13 03:55:47 | INFO     | core.mt5_connector | Connected to MT5: Account #22127300, Balance: $50555.24, Server: FOREX.comCA-Demo 531
+2026-01-13 03:55:47 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-13 03:55:47 | INFO     | data.enhanced_feature_engineer | EnhancedFeatureEngineer initialized: wavelet=db4, levels=5
+2026-01-13 03:55:47 | INFO     | signals.generator | Enhanced feature engineering enabled (wavelet decomposition)
+2026-01-13 03:55:47 | INFO     | signals.ml_signal_adapter | Loading ML models from C:\Users\Administrator\sovereign-v5\models...
+2026-01-13 03:55:47 | INFO     | signals.ml_signal_adapter | Device: cpu
+2026-01-13 03:55:47 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE from C:\Users\Administrator\sovereign-v5\models\hirevae.pt
+2026-01-13 03:55:47 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE normalization
+2026-01-13 03:55:47 | INFO     | signals.ml_signal_adapter |   Loaded TransformerMamba from C:\Users\Administrator\sovereign-v5\models\mamba.pt
+2026-01-13 03:55:47 | INFO     | signals.ml_signal_adapter |   Loaded DecisionTransformer from C:\Users\Administrator\sovereign-v5\models\dt.pt
+2026-01-13 03:55:48 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner from C:\Users\Administrator\sovereign-v5\models\meta.pt
+2026-01-13 03:55:48 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner normalization
+2026-01-13 03:55:48 | INFO     | signals.ml_signal_adapter | ML models loaded: 4/4 available
+2026-01-13 03:55:48 | INFO     | signals.generator | ML adapter initialized (mode=filter)
+2026-01-13 03:55:48 | INFO     | PaperTrading | [ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)
+2026-01-13 03:55:48 | INFO     | PaperTrading | [FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)
+2026-01-13 03:55:48 | INFO     | PaperTrading | [CORRELATION] Correlation manager initialized (matches live)
+2026-01-13 03:55:48 | INFO     | PaperTrading | [ORDER_FLOW] Order flow analyzers initialized (matches live)
+2026-01-13 03:55:48 | INFO     | PaperTrading | [CROSS_ASSET] Cross-asset feature engineer initialized
+2026-01-13 03:55:48 | INFO     | PaperTrading | [ALT_DATA] Forex alternative data (COT, carry) initialized
+2026-01-13 03:55:48 | INFO     | PaperTrading | [CALIBRATOR] Market calibrators initialized for 9 symbols
+2026-01-13 03:55:48 | INFO     | PaperTrading | [REGIME] Volatility regime filter initialized
+2026-01-13 03:55:48 | INFO     | core.experience_buffer | No existing experience buffer found
+2026-01-13 03:55:48 | INFO     | core.experience_buffer | ExperienceBuffer initialized with 0 experiences
+2026-01-13 03:55:48 | INFO     | core.continuous_learner | Continuous learner started
+2026-01-13 03:55:48 | INFO     | PaperTrading | [LEARNING] Continuous learner started (matches live)
+2026-01-13 03:55:48 | INFO     | core.live_executor | [DEMO_1] Loaded initial balance: $50000.00
+2026-01-13 03:55:48 | INFO     | core.live_executor | [DEMO_1] Loaded live state: equity_hwm=$50999.58, trades=54, positions_tracked=1
+2026-01-13 03:55:48 | INFO     | core.live_executor | [DEMO_1] Live executor initialized: $50555.24, type=DEMO
+2026-01-13 03:55:48 | INFO     | PaperTrading |   [LIVE] DEMO_1: $50,000 (DEMO) - REAL MT5 ORDERS
+2026-01-13 03:55:48 | INFO     | PaperTrading |   Symbols: EURUSD., GBPUSD., USDJPY., GBPJPY., AUDUSD., USDCAD., USDCHF., EURJPY., NZDUSD.
+2026-01-13 03:55:48 | INFO     | PaperTrading | ============================================================
+2026-01-13 03:55:48 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-13 03:55:48 | INFO     | PaperTrading | [CONFIG] Scan interval: 1s
+2026-01-13 03:55:48 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-13 03:55:48 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-13 03:55:52 | INFO     | PaperTrading | [TIME] Current EST: 2026-01-12 21:55:52 EST (weekday=0)
+2026-01-13 03:55:52 | INFO     | PaperTrading | [MARKET] Open: EURUSD., GBPUSD., USDJPY., GBPJPY., AUDUSD., USDCAD., USDCHF., EURJPY., NZDUSD.
+2026-01-13 03:55:52 | WARNING  | PaperTrading | [SESSION] ✗ Early Asian (7 PM - 11 PM) - low volatility - new trades blocked
+2026-01-13 03:55:52 | INFO     | core.news_calendar | News calendar refreshed: 2 high-impact events
+2026-01-13 03:55:53 | INFO     | core.live_executor | [DEMO_1] DAILY RESET: previous P&L $0.00
+2026-01-13 03:55:53 | INFO     | core.mt5_connector | Connecting to MT5: FOREX.comCA-Demo 531
+2026-01-13 03:55:53 | INFO     | core.mt5_connector | Connected to MT5: Account #22127300, Balance: $50555.24, Server: FOREX.comCA-Demo 531
+2026-01-13 03:55:53 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 03:57:53 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 03:58:10 | INFO     | core.risk.correlation_manager | Derived correlation limit: 0.99
+2026-01-13 03:59:54 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:00:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:00:48 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:00:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:00:48 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:00:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:00:48 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:00:48 | INFO     | PaperTrading |   Signals: 3 (actionable) | Neutral: 609 | Filtered: 0 | Trades: 0 | Runtime: 0:05:00.844062
+2026-01-13 04:00:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:01:54 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.74 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:03:58 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:05:00 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-13 04:05:00 | INFO     | PaperTrading | 
+
+2026-01-13 04:05:00 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:00 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-13 04:05:00 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Start Time:     2026-01-13 03:55:48
+2026-01-13 04:05:00 | INFO     | PaperTrading |   End Time:       2026-01-13 04:05:00
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Runtime:        0:09:12.682494
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total Signals:  5 (actionable)
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Neutral Signals: 1106
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Filtered:       0
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-13 04:05:00 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:00 | INFO     | PaperTrading | 
+  [DEMO_1] (DEMO)
+2026-01-13 04:05:00 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Initial Balance:  $ 50,000.00
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Current Balance:  $ 50,555.24
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Current Equity:   $ 50,555.24
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Realized P&L:     $   +555.24
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total P&L:        $   +555.24 (+1.11%)
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Max Drawdown:           1.13%
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total Trades:             54
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-13 04:05:00 | INFO     | PaperTrading | 
+============================================================
+2026-01-13 04:05:00 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-13 04:05:00 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total Initial:    $ 50,000.00
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total Equity:     $ 50,555.24
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Total P&L:        $   +555.24 (+1.11%)
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Realized P&L:     $   +555.24
+2026-01-13 04:05:00 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-13 04:05:00 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:00 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260113.json
+2026-01-13 04:05:01 | INFO     | PaperTrading | [LEARNING] Stopping continuous learner...
+2026-01-13 04:05:06 | INFO     | core.continuous_learner | Continuous learner stopped
+2026-01-13 04:05:06 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-13 04:05:06 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-13 04:05:06 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-13 04:05:06 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-13 04:05:21 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:21 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-13 04:05:21 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:21 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-13 04:05:21 | INFO     | core.mt5_connector | MT5Connector initialized for login 22127300
+2026-01-13 04:05:21 | INFO     | core.mt5_connector | Connecting to MT5: FOREX.comCA-Demo 531
+2026-01-13 04:05:21 | INFO     | core.mt5_connector | Connected to MT5: Account #22127300, Balance: $50555.24, Server: FOREX.comCA-Demo 531
+2026-01-13 04:05:21 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-13 04:05:21 | INFO     | data.enhanced_feature_engineer | EnhancedFeatureEngineer initialized: wavelet=db4, levels=5
+2026-01-13 04:05:21 | INFO     | signals.generator | Enhanced feature engineering enabled (wavelet decomposition)
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter | Loading ML models from C:\Users\Administrator\sovereign-v5\models...
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter | Device: cpu
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE from C:\Users\Administrator\sovereign-v5\models\hirevae.pt
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE normalization
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter |   Loaded TransformerMamba from C:\Users\Administrator\sovereign-v5\models\mamba.pt
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter |   Loaded DecisionTransformer from C:\Users\Administrator\sovereign-v5\models\dt.pt
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner from C:\Users\Administrator\sovereign-v5\models\meta.pt
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner normalization
+2026-01-13 04:05:21 | INFO     | signals.ml_signal_adapter | ML models loaded: 4/4 available
+2026-01-13 04:05:21 | INFO     | signals.generator | ML adapter initialized (mode=filter)
+2026-01-13 04:05:21 | INFO     | PaperTrading | [ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)
+2026-01-13 04:05:21 | INFO     | PaperTrading | [FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)
+2026-01-13 04:05:21 | INFO     | PaperTrading | [CORRELATION] Correlation manager initialized (matches live)
+2026-01-13 04:05:21 | INFO     | PaperTrading | [ORDER_FLOW] Order flow analyzers initialized (matches live)
+2026-01-13 04:05:21 | INFO     | PaperTrading | [CROSS_ASSET] Cross-asset feature engineer initialized
+2026-01-13 04:05:21 | INFO     | PaperTrading | [ALT_DATA] Forex alternative data (COT, carry) initialized
+2026-01-13 04:05:21 | INFO     | PaperTrading | [CALIBRATOR] Market calibrators initialized for 9 symbols
+2026-01-13 04:05:21 | INFO     | PaperTrading | [REGIME] Volatility regime filter initialized
+2026-01-13 04:05:21 | INFO     | core.experience_buffer | No existing experience buffer found
+2026-01-13 04:05:21 | INFO     | core.experience_buffer | ExperienceBuffer initialized with 0 experiences
+2026-01-13 04:05:21 | INFO     | core.continuous_learner | Continuous learner started
+2026-01-13 04:05:21 | INFO     | PaperTrading | [LEARNING] Continuous learner started (matches live)
+2026-01-13 04:05:21 | INFO     | core.live_executor | [DEMO_1] Loaded initial balance: $50000.00
+2026-01-13 04:05:21 | INFO     | core.live_executor | [DEMO_1] Loaded live state: equity_hwm=$50999.58, trades=54, positions_tracked=1
+2026-01-13 04:05:21 | INFO     | core.live_executor | [DEMO_1] Live executor initialized: $50555.24, type=DEMO
+2026-01-13 04:05:21 | INFO     | PaperTrading |   [LIVE] DEMO_1: $50,000 (DEMO) - REAL MT5 ORDERS
+2026-01-13 04:05:21 | INFO     | PaperTrading |   Symbols: EURUSD., GBPUSD., USDJPY., GBPJPY., AUDUSD., USDCAD., USDCHF., EURJPY., NZDUSD.
+2026-01-13 04:05:21 | INFO     | PaperTrading | ============================================================
+2026-01-13 04:05:21 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-13 04:05:21 | INFO     | PaperTrading | [CONFIG] Scan interval: 1s
+2026-01-13 04:05:21 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-13 04:05:21 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-13 04:05:21 | INFO     | PaperTrading | [TIME] Current EST: 2026-01-12 22:05:21 EST (weekday=0)
+2026-01-13 04:05:21 | INFO     | PaperTrading | [MARKET] Open: EURUSD., GBPUSD., USDJPY., GBPJPY., AUDUSD., USDCAD., USDCHF., EURJPY., NZDUSD.
+2026-01-13 04:05:21 | WARNING  | PaperTrading | [SESSION] ✗ Early Asian (7 PM - 11 PM) - low volatility - new trades blocked
+2026-01-13 04:05:22 | INFO     | core.live_executor | [DEMO_1] DAILY RESET: previous P&L $0.00
+2026-01-13 04:05:22 | INFO     | core.mt5_connector | Connecting to MT5: FOREX.comCA-Demo 531
+2026-01-13 04:05:22 | INFO     | core.mt5_connector | Connected to MT5: Account #22127300, Balance: $50555.24, Server: FOREX.comCA-Demo 531
+2026-01-13 04:05:22 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:07:25 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:07:42 | INFO     | core.risk.correlation_manager | Derived correlation limit: 0.51
+2026-01-13 04:09:29 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:10:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:10:23 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:10:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:10:23 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:10:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:10:23 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:10:23 | INFO     | PaperTrading |   Signals: 3 (actionable) | Neutral: 502 | Filtered: 0 | Trades: 0 | Runtime: 0:05:01.502680
+2026-01-13 04:10:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:11:33 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:13:34 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:15:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:15:25 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:15:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:15:25 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:15:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:15:25 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:15:25 | INFO     | PaperTrading |   Signals: 5 (actionable) | Neutral: 887 | Filtered: 0 | Trades: 0 | Runtime: 0:10:04.230033
+2026-01-13 04:15:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:15:35 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.74 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:17:37 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 04:19:41 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.86 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 04:20:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:20:26 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:20:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:20:26 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:20:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:20:26 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:20:26 | INFO     | PaperTrading |   Signals: 8 (actionable) | Neutral: 1552 | Filtered: 0 | Trades: 0 | Runtime: 0:15:04.794588
+2026-01-13 04:20:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:21:43 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.51 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 04:23:45 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.49 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 04:25:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:25:26 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:25:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:25:26 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:25:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:25:26 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:25:26 | INFO     | PaperTrading |   Signals: 10 (actionable) | Neutral: 1974 | Filtered: 0 | Trades: 0 | Runtime: 0:20:05.173835
+2026-01-13 04:25:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:25:46 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.48 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 04:27:49 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:29:50 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.62 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 04:30:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:30:28 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:30:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:30:28 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:30:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:30:28 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:30:28 | INFO     | PaperTrading |   Signals: 13 (actionable) | Neutral: 2570 | Filtered: 0 | Trades: 0 | Runtime: 0:25:06.904943
+2026-01-13 04:30:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:31:51 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 04:34:34 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 04:35:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:35:29 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:35:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:35:29 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:35:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:35:29 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:35:29 | INFO     | PaperTrading |   Signals: 15 (actionable) | Neutral: 3370 | Filtered: 0 | Trades: 0 | Runtime: 0:30:08.273239
+2026-01-13 04:35:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:40:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:40:31 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:40:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:40:31 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:40:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:40:31 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:40:31 | INFO     | PaperTrading |   Signals: 15 (actionable) | Neutral: 4189 | Filtered: 0 | Trades: 0 | Runtime: 0:35:09.599164
+2026-01-13 04:40:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:45:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:45:34 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:45:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:45:34 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:45:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:45:34 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:45:34 | INFO     | PaperTrading |   Signals: 15 (actionable) | Neutral: 5017 | Filtered: 0 | Trades: 0 | Runtime: 0:40:13.285416
+2026-01-13 04:45:34 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:50:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:50:38 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:50:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:50:38 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:50:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:50:38 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:50:38 | INFO     | PaperTrading |   Signals: 15 (actionable) | Neutral: 5845 | Filtered: 0 | Trades: 0 | Runtime: 0:45:17.224216
+2026-01-13 04:50:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:50:52 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.72 reason=mean_reversion_oversold
+2026-01-13 04:55:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:55:43 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 04:55:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:55:43 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 04:55:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 04:55:43 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 04:55:43 | INFO     | PaperTrading |   Signals: 16 (actionable) | Neutral: 6671 | Filtered: 0 | Trades: 0 | Runtime: 0:50:21.435551
+2026-01-13 04:55:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:00:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:00:46 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:00:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:00:46 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 05:00:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:00:46 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 05:00:46 | INFO     | PaperTrading |   Signals: 16 (actionable) | Neutral: 7499 | Filtered: 0 | Trades: 0 | Runtime: 0:55:25.268719
+2026-01-13 05:00:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:05:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:05:50 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:05:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:05:50 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 05:05:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:05:50 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 05:05:50 | INFO     | PaperTrading |   Signals: 16 (actionable) | Neutral: 8327 | Filtered: 0 | Trades: 0 | Runtime: 1:00:28.952490
+2026-01-13 05:05:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:05:58 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-13 05:05:59 | INFO     | PaperTrading | 
+
+2026-01-13 05:05:59 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:05:59 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-13 05:05:59 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Start Time:     2026-01-13 04:05:21
+2026-01-13 05:05:59 | INFO     | PaperTrading |   End Time:       2026-01-13 05:05:59
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Runtime:        1:00:37.822547
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total Signals:  16 (actionable)
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Neutral Signals: 8345
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Filtered:       0
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total Trades:   0
+2026-01-13 05:05:59 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:05:59 | INFO     | PaperTrading | 
+  [DEMO_1] (DEMO)
+2026-01-13 05:05:59 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Initial Balance:  $ 50,000.00
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Current Balance:  $ 50,555.24
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Current Equity:   $ 50,555.24
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Realized P&L:     $   +555.24
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total P&L:        $   +555.24 (+1.11%)
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Max Drawdown:           1.13%
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total Trades:             54
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Win Rate:                0.0%
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Profit Factor:           inf
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Open Positions:            0
+2026-01-13 05:05:59 | INFO     | PaperTrading | 
+============================================================
+2026-01-13 05:05:59 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-13 05:05:59 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total Initial:    $ 50,000.00
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total Equity:     $ 50,555.24
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Total P&L:        $   +555.24 (+1.11%)
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Realized P&L:     $   +555.24
+2026-01-13 05:05:59 | INFO     | PaperTrading |   Unrealized P&L:   $     +0.00
+2026-01-13 05:05:59 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:05:59 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260113.json
+2026-01-13 05:05:59 | INFO     | PaperTrading | [LEARNING] Stopping continuous learner...
+2026-01-13 05:06:04 | INFO     | core.continuous_learner | Continuous learner stopped
+2026-01-13 05:06:04 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-13 05:06:04 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-13 05:06:04 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-13 05:06:04 | INFO     | PaperTrading | 
+[END] Paper trading session complete
+2026-01-13 05:06:29 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:06:29 | INFO     | PaperTrading |   SOVEREIGN V5 - PAPER TRADING MODE
+2026-01-13 05:06:29 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:06:29 | INFO     | PaperTrading | [MT5] Connecting to MetaTrader 5 for real market data...
+2026-01-13 05:06:29 | INFO     | core.mt5_connector | MT5Connector initialized for login 22127300
+2026-01-13 05:06:29 | INFO     | core.mt5_connector | Connecting to MT5: FOREX.comCA-Demo 531
+2026-01-13 05:06:29 | INFO     | core.mt5_connector | Connected to MT5: Account #22127300, Balance: $50555.24, Server: FOREX.comCA-Demo 531
+2026-01-13 05:06:29 | INFO     | PaperTrading | [MT5] Connected successfully - using REAL market data
+2026-01-13 05:06:29 | INFO     | data.enhanced_feature_engineer | EnhancedFeatureEngineer initialized: wavelet=db4, levels=5
+2026-01-13 05:06:29 | INFO     | signals.generator | Enhanced feature engineering enabled (wavelet decomposition)
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter | Loading ML models from C:\Users\Administrator\sovereign-v5\models...
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter | Device: cpu
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE from C:\Users\Administrator\sovereign-v5\models\hirevae.pt
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter |   Loaded HireVAE normalization
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter |   Loaded TransformerMamba from C:\Users\Administrator\sovereign-v5\models\mamba.pt
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter |   Loaded DecisionTransformer from C:\Users\Administrator\sovereign-v5\models\dt.pt
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner from C:\Users\Administrator\sovereign-v5\models\meta.pt
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter |   Loaded MetaLearner normalization
+2026-01-13 05:06:29 | INFO     | signals.ml_signal_adapter | ML models loaded: 4/4 available
+2026-01-13 05:06:29 | INFO     | signals.generator | ML adapter initialized (mode=filter)
+2026-01-13 05:06:29 | INFO     | PaperTrading | [ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)
+2026-01-13 05:06:29 | INFO     | PaperTrading | [FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)
+2026-01-13 05:06:29 | INFO     | PaperTrading | [CORRELATION] Correlation manager initialized (matches live)
+2026-01-13 05:06:29 | INFO     | PaperTrading | [ORDER_FLOW] Order flow analyzers initialized (matches live)
+2026-01-13 05:06:29 | INFO     | PaperTrading | [CROSS_ASSET] Cross-asset feature engineer initialized
+2026-01-13 05:06:29 | INFO     | PaperTrading | [ALT_DATA] Forex alternative data (COT, carry) initialized
+2026-01-13 05:06:29 | INFO     | PaperTrading | [CALIBRATOR] Market calibrators initialized for 9 symbols
+2026-01-13 05:06:29 | INFO     | PaperTrading | [REGIME] Volatility regime filter initialized
+2026-01-13 05:06:29 | INFO     | core.experience_buffer | No existing experience buffer found
+2026-01-13 05:06:29 | INFO     | core.experience_buffer | ExperienceBuffer initialized with 0 experiences
+2026-01-13 05:06:29 | INFO     | core.continuous_learner | Continuous learner started
+2026-01-13 05:06:29 | INFO     | PaperTrading | [LEARNING] Continuous learner started (matches live)
+2026-01-13 05:06:29 | INFO     | core.live_executor | [DEMO_1] Loaded initial balance: $50000.00
+2026-01-13 05:06:29 | INFO     | core.live_executor | [DEMO_1] Loaded live state: equity_hwm=$50999.58, trades=54, positions_tracked=1
+2026-01-13 05:06:29 | INFO     | core.live_executor | [DEMO_1] Live executor initialized: $50555.24, type=DEMO
+2026-01-13 05:06:29 | INFO     | PaperTrading |   [LIVE] DEMO_1: $50,000 (DEMO) - REAL MT5 ORDERS
+2026-01-13 05:06:29 | INFO     | PaperTrading |   Symbols: EURUSD., GBPUSD., USDJPY., GBPJPY., AUDUSD., USDCAD., USDCHF., EURJPY., NZDUSD.
+2026-01-13 05:06:29 | INFO     | PaperTrading | ============================================================
+2026-01-13 05:06:29 | INFO     | PaperTrading | [START] Paper trading started
+2026-01-13 05:06:29 | INFO     | PaperTrading | [CONFIG] Scan interval: 1s
+2026-01-13 05:06:29 | INFO     | PaperTrading | [CONFIG] Status log interval: 300s
+2026-01-13 05:06:29 | INFO     | PaperTrading | [CONFIG] Telegram status interval: 1800s
+2026-01-13 05:06:29 | INFO     | PaperTrading | [TIME] Current EST: 2026-01-12 23:06:29 EST (weekday=0)
+2026-01-13 05:06:29 | INFO     | PaperTrading | [MARKET] Open: EURUSD., GBPUSD., USDJPY., GBPJPY., AUDUSD., USDCAD., USDCHF., EURJPY., NZDUSD.
+2026-01-13 05:06:29 | INFO     | PaperTrading | [SESSION] ✓ Asian Session - Medium volatility (JPY)
+2026-01-13 05:06:29 | INFO     | core.news_calendar | News calendar refreshed: 2 high-impact events
+2026-01-13 05:06:29 | INFO     | core.live_executor | [DEMO_1] DAILY RESET: previous P&L $0.00
+2026-01-13 05:06:29 | INFO     | core.mt5_connector | Connecting to MT5: FOREX.comCA-Demo 531
+2026-01-13 05:06:29 | INFO     | core.mt5_connector | Connected to MT5: Account #22127300, Balance: $50555.24, Server: FOREX.comCA-Demo 531
+2026-01-13 05:08:37 | INFO     | core.risk.correlation_manager | Derived correlation limit: 0.52
+2026-01-13 05:11:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:11:33 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:11:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:11:33 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,555.24 | P&L: $ +555.24 | DD:  0.87% | Pos: 0
+2026-01-13 05:11:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:11:33 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,555.24 | P&L: $ +555.24
+2026-01-13 05:11:33 | INFO     | PaperTrading |   Signals: 0 (actionable) | Neutral: 837 | Filtered: 0 | Trades: 0 | Runtime: 0:05:03.710589
+2026-01-13 05:11:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:15:04 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.74 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 05:15:04 | INFO     | core.mt5_connector | Sending order: LONG 0.03 USDJPY. @ 158.85500
+2026-01-13 05:15:04 | INFO     | core.mt5_connector | Order executed: ticket=11907729, price=158.855, volume=0.03
+2026-01-13 05:15:04 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDJPY. size=0.0300 @ 158.855 SL=158.743 TP=158.941 risk=0.67%
+2026-01-13 05:15:04 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDJPY. size=0.0300 @ 158.842 SL=158.743 TP=158.941
+2026-01-13 05:15:07 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. LONG P&L=$-121.33 (SL HIT ❌)
+2026-01-13 05:15:07 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. SL HIT ❌ P&L=$-121.33
+2026-01-13 05:16:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:16:35 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:16:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:16:35 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,554.19 | P&L: $ +554.19 | DD:  0.87% | Pos: 1
+2026-01-13 05:16:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:16:35 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,554.19 | P&L: $ +554.19
+2026-01-13 05:16:35 | INFO     | PaperTrading |   Signals: 1 (actionable) | Neutral: 1618 | Filtered: 0 | Trades: 1 | Runtime: 0:10:05.616427
+2026-01-13 05:16:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:17:56 | INFO     | PaperTrading | [SIGNAL] EURJPY.: LONG conf=0.74 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 05:17:56 | INFO     | core.mt5_connector | Sending order: LONG 0.02 EURJPY. @ 185.21900
+2026-01-13 05:17:56 | INFO     | core.mt5_connector | Order executed: ticket=11907732, price=185.219, volume=0.02
+2026-01-13 05:17:56 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG EURJPY. size=0.0200 @ 185.219 SL=185.087 TP=185.293 risk=0.52%
+2026-01-13 05:17:56 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG EURJPY. size=0.0200 @ 185.190 SL=185.087 TP=185.293
+2026-01-13 05:19:58 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.74 reason=trend_momentum_long [alt_data:1.00]
+2026-01-13 05:21:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:21:37 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:21:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:21:37 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,549.60 | P&L: $ +549.60 | DD:  0.88% | Pos: 0
+2026-01-13 05:21:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:21:37 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,549.60 | P&L: $ +549.60
+2026-01-13 05:21:37 | INFO     | PaperTrading |   Signals: 3 (actionable) | Neutral: 2258 | Filtered: 0 | Trades: 2 | Runtime: 0:15:07.563760
+2026-01-13 05:21:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:22:00 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.51 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:22:01 | INFO     | core.mt5_connector | Sending order: SHORT 1.0 EURUSD. @ 1.16630
+2026-01-13 05:22:01 | INFO     | core.mt5_connector | Order executed: ticket=11907770, price=1.1663, volume=1.0
+2026-01-13 05:22:01 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: SHORT EURUSD. size=1.0000 @ 1.16630 SL=1.16666 TP=1.16594 risk=0.07%
+2026-01-13 05:22:01 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: SHORT EURUSD. size=1.0000 @ 1.16630 SL=1.16666 TP=1.16594
+2026-01-13 05:22:05 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDJPY. LONG P&L=$-3.11 (SL HIT ❌)
+2026-01-13 05:22:05 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURJPY. LONG P&L=$-2.53 (SL HIT ❌)
+2026-01-13 05:22:05 | INFO     | PaperTrading | [DEMO_1] Position closed: USDJPY. SL HIT ❌ P&L=$-3.11
+2026-01-13 05:22:06 | INFO     | PaperTrading | [DEMO_1] Position closed: EURJPY. SL HIT ❌ P&L=$-2.53
+2026-01-13 05:24:03 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.52 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:26:03 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.53 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:26:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:26:37 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:26:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:26:37 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,509.38 | P&L: $ +509.38 | DD:  0.96% | Pos: 1
+2026-01-13 05:26:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:26:37 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,509.38 | P&L: $ +509.38
+2026-01-13 05:26:37 | INFO     | PaperTrading |   Signals: 6 (actionable) | Neutral: 2761 | Filtered: 0 | Trades: 3 | Runtime: 0:20:08.190527
+2026-01-13 05:26:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:28:05 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.52 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:30:05 | INFO     | PaperTrading | [SIGNAL] USDCAD.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 05:30:05 | INFO     | core.mt5_connector | Sending order: LONG 1.0 USDCAD. @ 1.38701
+2026-01-13 05:30:05 | INFO     | core.mt5_connector | Order executed: ticket=11907792, price=1.38701, volume=1.0
+2026-01-13 05:30:05 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDCAD. size=1.0000 @ 1.38701 SL=1.38651 TP=1.38719 risk=0.10%
+2026-01-13 05:30:05 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDCAD. size=1.0000 @ 1.38685 SL=1.38651 TP=1.38719
+2026-01-13 05:31:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:31:42 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:31:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:31:42 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,493.77 | P&L: $ +493.77 | DD:  0.99% | Pos: 2
+2026-01-13 05:31:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:31:42 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,493.77 | P&L: $ +493.77
+2026-01-13 05:31:42 | INFO     | PaperTrading |   Signals: 8 (actionable) | Neutral: 3253 | Filtered: 0 | Trades: 4 | Runtime: 0:25:12.813870
+2026-01-13 05:31:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:32:07 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.48 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:34:09 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.49 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:36:10 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.51 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 05:36:45 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:36:45 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:36:45 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:36:45 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,517.25 | P&L: $ +517.25 | DD:  0.95% | Pos: 2
+2026-01-13 05:36:45 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:36:45 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,517.25 | P&L: $ +517.25
+2026-01-13 05:36:45 | INFO     | PaperTrading |   Signals: 11 (actionable) | Neutral: 3736 | Filtered: 0 | Trades: 4 | Runtime: 0:30:15.920926
+2026-01-13 05:36:45 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:38:12 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.51 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 05:40:13 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.51 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 05:41:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:41:48 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:41:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:41:48 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,561.15 | P&L: $ +561.15 | DD:  0.86% | Pos: 2
+2026-01-13 05:41:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:41:48 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,561.15 | P&L: $ +561.15
+2026-01-13 05:41:48 | INFO     | PaperTrading |   Signals: 13 (actionable) | Neutral: 4285 | Filtered: 0 | Trades: 4 | Runtime: 0:35:19.341257
+2026-01-13 05:41:48 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:42:17 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 05:44:18 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 05:46:19 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 05:46:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:46:52 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:46:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:46:52 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,562.15 | P&L: $ +562.15 | DD:  0.86% | Pos: 2
+2026-01-13 05:46:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:46:52 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,562.15 | P&L: $ +562.15
+2026-01-13 05:46:52 | INFO     | PaperTrading |   Signals: 16 (actionable) | Neutral: 4903 | Filtered: 0 | Trades: 4 | Runtime: 0:40:22.686056
+2026-01-13 05:46:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:51:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:51:53 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:51:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:51:53 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,526.96 | P&L: $ +526.96 | DD:  0.93% | Pos: 2
+2026-01-13 05:51:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:51:53 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,526.96 | P&L: $ +526.96
+2026-01-13 05:51:53 | INFO     | PaperTrading |   Signals: 16 (actionable) | Neutral: 5682 | Filtered: 0 | Trades: 4 | Runtime: 0:45:24.019593
+2026-01-13 05:51:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:56:18 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.49 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 05:56:20 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. SHORT P&L=$-51.58 (SL HIT ❌)
+2026-01-13 05:56:20 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. SL HIT ❌ P&L=$-51.58
+2026-01-13 05:56:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:56:54 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 05:56:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:56:54 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,488.02 | P&L: $ +488.02 | DD:  1.00% | Pos: 1
+2026-01-13 05:56:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 05:56:54 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,488.02 | P&L: $ +488.02
+2026-01-13 05:56:54 | INFO     | PaperTrading |   Signals: 17 (actionable) | Neutral: 6499 | Filtered: 0 | Trades: 4 | Runtime: 0:50:24.646361
+2026-01-13 05:56:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:00:06 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 06:00:06 | INFO     | core.mt5_connector | Sending order: SHORT 1.0 AUDUSD. @ 0.67103
+2026-01-13 06:00:06 | INFO     | core.mt5_connector | Order executed: ticket=11907975, price=0.67103, volume=1.0
+2026-01-13 06:00:06 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: SHORT AUDUSD. size=1.0000 @ 0.67103 SL=0.67131 TP=0.67075 risk=0.06%
+2026-01-13 06:00:06 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: SHORT AUDUSD. size=1.0000 @ 0.67103 SL=0.67131 TP=0.67075
+2026-01-13 06:01:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:01:58 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:01:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:01:58 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,479.92 | P&L: $ +479.92 | DD:  1.02% | Pos: 2
+2026-01-13 06:01:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:01:58 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,479.92 | P&L: $ +479.92
+2026-01-13 06:01:58 | INFO     | PaperTrading |   Signals: 18 (actionable) | Neutral: 7239 | Filtered: 0 | Trades: 5 | Runtime: 0:55:28.764614
+2026-01-13 06:01:58 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:02:07 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 06:02:07 | INFO     | core.mt5_connector | Sending order: SHORT 1.0 EURUSD. @ 1.16640
+2026-01-13 06:02:07 | INFO     | core.mt5_connector | Order executed: ticket=11907981, price=1.1664, volume=1.0
+2026-01-13 06:02:07 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: SHORT EURUSD. size=1.0000 @ 1.16640 SL=1.16674 TP=1.16606 risk=0.07%
+2026-01-13 06:02:07 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: SHORT EURUSD. size=1.0000 @ 1.16640 SL=1.16674 TP=1.16606
+2026-01-13 06:07:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:07:01 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:07:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:07:01 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,538.99 | P&L: $ +538.99 | DD:  0.90% | Pos: 3
+2026-01-13 06:07:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:07:01 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,538.99 | P&L: $ +538.99
+2026-01-13 06:07:01 | INFO     | PaperTrading |   Signals: 19 (actionable) | Neutral: 7868 | Filtered: 142 | Trades: 6 | Runtime: 1:00:32.119432
+2026-01-13 06:07:01 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:142
+2026-01-13 06:07:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:12:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:12:04 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:12:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:12:04 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,522.05 | P&L: $ +522.05 | DD:  0.94% | Pos: 3
+2026-01-13 06:12:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:12:04 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,522.05 | P&L: $ +522.05
+2026-01-13 06:12:04 | INFO     | PaperTrading |   Signals: 19 (actionable) | Neutral: 8565 | Filtered: 237 | Trades: 6 | Runtime: 1:05:35.348872
+2026-01-13 06:12:04 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:237
+2026-01-13 06:12:04 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:17:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:17:05 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:17:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:17:05 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,514.50 | P&L: $ +514.50 | DD:  0.95% | Pos: 3
+2026-01-13 06:17:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:17:05 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,514.50 | P&L: $ +514.50
+2026-01-13 06:17:05 | INFO     | PaperTrading |   Signals: 19 (actionable) | Neutral: 9209 | Filtered: 367 | Trades: 6 | Runtime: 1:10:35.598338
+2026-01-13 06:17:05 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:367
+2026-01-13 06:17:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:22:06 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:22:06 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:22:06 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:22:06 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,464.05 | P&L: $ +464.05 | DD:  1.05% | Pos: 3
+2026-01-13 06:22:06 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:22:06 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,464.05 | P&L: $ +464.05
+2026-01-13 06:22:06 | INFO     | PaperTrading |   Signals: 19 (actionable) | Neutral: 9900 | Filtered: 468 | Trades: 6 | Runtime: 1:15:37.415790
+2026-01-13 06:22:06 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:468
+2026-01-13 06:22:06 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:24:44 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. SHORT P&L=$-47.39 (SL HIT ❌)
+2026-01-13 06:24:44 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. SL HIT ❌ P&L=$-47.39
+2026-01-13 06:24:45 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 06:24:45 | INFO     | core.mt5_connector | Sending order: LONG 1.0 USDCHF. @ 0.79700
+2026-01-13 06:24:45 | INFO     | core.mt5_connector | Order executed: ticket=11908155, price=0.797, volume=1.0
+2026-01-13 06:24:45 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDCHF. size=1.0000 @ 0.79700 SL=0.79656 TP=0.79712 risk=0.09%
+2026-01-13 06:24:45 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDCHF. size=1.0000 @ 0.79684 SL=0.79656 TP=0.79712
+2026-01-13 06:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:27:10 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:27:10 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,388.63 | P&L: $ +388.63 | DD:  1.20% | Pos: 3
+2026-01-13 06:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:27:10 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,388.63 | P&L: $ +388.63
+2026-01-13 06:27:10 | INFO     | PaperTrading |   Signals: 20 (actionable) | Neutral: 10591 | Filtered: 568 | Trades: 7 | Runtime: 1:20:41.146307
+2026-01-13 06:27:10 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:568
+2026-01-13 06:27:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:32:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:32:13 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:32:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:32:13 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,410.62 | P&L: $ +410.62 | DD:  1.15% | Pos: 3
+2026-01-13 06:32:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:32:13 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,410.62 | P&L: $ +410.62
+2026-01-13 06:32:13 | INFO     | PaperTrading |   Signals: 20 (actionable) | Neutral: 11232 | Filtered: 701 | Trades: 7 | Runtime: 1:25:44.258705
+2026-01-13 06:32:13 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:701
+2026-01-13 06:32:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:35:42 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-13 06:37:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:37:13 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:37:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:37:13 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,443.93 | P&L: $ +443.93 | DD:  1.09% | Pos: 3
+2026-01-13 06:37:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:37:13 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,443.93 | P&L: $ +443.93
+2026-01-13 06:37:13 | INFO     | PaperTrading |   Signals: 20 (actionable) | Neutral: 11940 | Filtered: 785 | Trades: 7 | Runtime: 1:30:44.278458
+2026-01-13 06:37:13 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:785
+2026-01-13 06:37:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:42:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:42:14 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:42:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:42:14 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,457.59 | P&L: $ +457.59 | DD:  1.06% | Pos: 3
+2026-01-13 06:42:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:42:14 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,457.59 | P&L: $ +457.59
+2026-01-13 06:42:14 | INFO     | PaperTrading |   Signals: 20 (actionable) | Neutral: 12644 | Filtered: 873 | Trades: 7 | Runtime: 1:35:45.394045
+2026-01-13 06:42:14 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:873
+2026-01-13 06:42:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:42:58 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDCHF. LONG P&L=$20.78 (TP HIT ✅)
+2026-01-13 06:42:58 | INFO     | PaperTrading | [DEMO_1] Position closed: USDCHF. TP HIT ✅ P&L=$+20.78
+2026-01-13 06:42:58 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 06:42:58 | INFO     | core.mt5_connector | Sending order: SHORT 1.0 EURUSD. @ 1.16634
+2026-01-13 06:42:58 | INFO     | core.mt5_connector | Order executed: ticket=11908365, price=1.16634, volume=1.0
+2026-01-13 06:42:58 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: SHORT EURUSD. size=1.0000 @ 1.16634 SL=1.16670 TP=1.16598 risk=0.07%
+2026-01-13 06:42:58 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: SHORT EURUSD. size=1.0000 @ 1.16634 SL=1.16670 TP=1.16598
+2026-01-13 06:47:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:47:15 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:47:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:47:15 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,459.25 | P&L: $ +459.25 | DD:  1.06% | Pos: 3
+2026-01-13 06:47:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:47:15 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,459.25 | P&L: $ +459.25
+2026-01-13 06:47:15 | INFO     | PaperTrading |   Signals: 21 (actionable) | Neutral: 13395 | Filtered: 922 | Trades: 8 | Runtime: 1:40:45.913417
+2026-01-13 06:47:15 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:922
+2026-01-13 06:47:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:52:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:52:18 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:52:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:52:18 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,485.51 | P&L: $ +485.51 | DD:  1.01% | Pos: 3
+2026-01-13 06:52:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:52:18 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,485.51 | P&L: $ +485.51
+2026-01-13 06:52:18 | INFO     | PaperTrading |   Signals: 21 (actionable) | Neutral: 14157 | Filtered: 970 | Trades: 8 | Runtime: 1:45:49.302098
+2026-01-13 06:52:18 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:970
+2026-01-13 06:52:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:57:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:57:19 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 06:57:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:57:19 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,481.74 | P&L: $ +481.74 | DD:  1.02% | Pos: 3
+2026-01-13 06:57:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 06:57:19 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,481.74 | P&L: $ +481.74
+2026-01-13 06:57:19 | INFO     | PaperTrading |   Signals: 21 (actionable) | Neutral: 14785 | Filtered: 1116 | Trades: 8 | Runtime: 1:50:50.333215
+2026-01-13 06:57:19 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1116
+2026-01-13 06:57:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:00:33 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDCAD. LONG P&L=$18.00 (TP HIT ✅)
+2026-01-13 07:00:33 | INFO     | PaperTrading | [DEMO_1] Position closed: USDCAD. TP HIT ✅ P&L=$+18.00
+2026-01-13 07:00:34 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 07:02:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:02:22 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:02:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:02:22 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,506.06 | P&L: $ +506.06 | DD:  0.97% | Pos: 2
+2026-01-13 07:02:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:02:22 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,506.06 | P&L: $ +506.06
+2026-01-13 07:02:22 | INFO     | PaperTrading |   Signals: 22 (actionable) | Neutral: 15463 | Filtered: 1183 | Trades: 8 | Runtime: 1:55:52.941219
+2026-01-13 07:02:22 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1183
+2026-01-13 07:02:22 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:02:36 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 07:04:37 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 07:06:20 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. SHORT P&L=$49.68 (TP HIT ✅)
+2026-01-13 07:06:20 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. TP HIT ✅ P&L=$+49.68
+2026-01-13 07:06:37 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 07:06:37 | INFO     | core.mt5_connector | Sending order: LONG 1.0 USDCHF. @ 0.79757
+2026-01-13 07:06:37 | INFO     | core.mt5_connector | Order executed: ticket=11908480, price=0.79757, volume=1.0
+2026-01-13 07:06:37 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDCHF. size=1.0000 @ 0.79757 SL=0.79707 TP=0.79765 risk=0.10%
+2026-01-13 07:06:37 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDCHF. size=1.0000 @ 0.79736 SL=0.79707 TP=0.79765
+2026-01-13 07:07:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:07:26 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:07:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:07:26 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,528.60 | P&L: $ +528.60 | DD:  0.92% | Pos: 2
+2026-01-13 07:07:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:07:26 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,528.60 | P&L: $ +528.60
+2026-01-13 07:07:26 | INFO     | PaperTrading |   Signals: 25 (actionable) | Neutral: 16097 | Filtered: 1183 | Trades: 9 | Runtime: 2:00:56.599078
+2026-01-13 07:07:26 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1183
+2026-01-13 07:07:26 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:08:19 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: AUDUSD. SHORT P&L=$38.65 (TP HIT ✅)
+2026-01-13 07:08:19 | INFO     | PaperTrading | [DEMO_1] Position closed: AUDUSD. TP HIT ✅ P&L=$+38.65
+2026-01-13 07:08:42 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:08:42 | INFO     | core.mt5_connector | Sending order: LONG 1.0 EURUSD. @ 1.16582
+2026-01-13 07:08:42 | INFO     | core.mt5_connector | Order executed: ticket=11908529, price=1.16582, volume=1.0
+2026-01-13 07:08:42 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG EURUSD. size=1.0000 @ 1.16582 SL=1.16529 TP=1.16605 risk=0.11%
+2026-01-13 07:08:42 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG EURUSD. size=1.0000 @ 1.16567 SL=1.16529 TP=1.16605
+2026-01-13 07:10:45 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.90 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:12:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:12:28 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:12:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:12:28 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,544.75 | P&L: $ +544.75 | DD:  0.89% | Pos: 2
+2026-01-13 07:12:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:12:28 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,544.75 | P&L: $ +544.75
+2026-01-13 07:12:28 | INFO     | PaperTrading |   Signals: 27 (actionable) | Neutral: 16658 | Filtered: 1183 | Trades: 10 | Runtime: 2:05:58.722876
+2026-01-13 07:12:28 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1183
+2026-01-13 07:12:28 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:12:47 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.90 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:14:48 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.90 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:16:48 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:16:48 | INFO     | core.mt5_connector | Sending order: LONG 1.0 GBPUSD. @ 1.34697
+2026-01-13 07:16:48 | INFO     | core.mt5_connector | Order executed: ticket=11908575, price=1.34697, volume=1.0
+2026-01-13 07:16:48 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPUSD. size=1.0000 @ 1.34697 SL=1.34634 TP=1.34723 risk=0.12%
+2026-01-13 07:16:48 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPUSD. size=1.0000 @ 1.34679 SL=1.34634 TP=1.34723
+2026-01-13 07:17:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:17:30 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:17:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:17:30 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,520.45 | P&L: $ +520.45 | DD:  0.94% | Pos: 3
+2026-01-13 07:17:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:17:30 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,520.45 | P&L: $ +520.45
+2026-01-13 07:17:30 | INFO     | PaperTrading |   Signals: 30 (actionable) | Neutral: 17270 | Filtered: 1195 | Trades: 11 | Runtime: 2:11:01.176472
+2026-01-13 07:17:30 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1195
+2026-01-13 07:17:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:22:32 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:22:32 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:22:32 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:22:32 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,486.49 | P&L: $ +486.49 | DD:  1.01% | Pos: 3
+2026-01-13 07:22:32 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:22:32 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,486.49 | P&L: $ +486.49
+2026-01-13 07:22:32 | INFO     | PaperTrading |   Signals: 30 (actionable) | Neutral: 17907 | Filtered: 1332 | Trades: 11 | Runtime: 2:16:03.349646
+2026-01-13 07:22:32 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1332
+2026-01-13 07:22:32 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:24:28 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: GBPUSD. LONG P&L=$-89.23 (SL HIT ❌)
+2026-01-13 07:24:28 | INFO     | PaperTrading | [DEMO_1] Position closed: GBPUSD. SL HIT ❌ P&L=$-89.23
+2026-01-13 07:24:28 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:25:04 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDCHF. LONG P&L=$13.85 (TP HIT ✅)
+2026-01-13 07:25:04 | INFO     | PaperTrading | [DEMO_1] Position closed: USDCHF. TP HIT ✅ P&L=$+13.85
+2026-01-13 07:26:30 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.90 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:27:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:27:37 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:27:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:27:37 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,464.90 | P&L: $ +464.90 | DD:  1.05% | Pos: 1
+2026-01-13 07:27:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:27:37 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,464.90 | P&L: $ +464.90
+2026-01-13 07:27:37 | INFO     | PaperTrading |   Signals: 32 (actionable) | Neutral: 18481 | Filtered: 1408 | Trades: 11 | Runtime: 2:21:07.809030
+2026-01-13 07:27:37 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1408
+2026-01-13 07:27:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:28:32 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.89 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:30:35 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.84 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:32:40 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.84 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:32:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:32:40 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:32:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:32:40 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,456.57 | P&L: $ +456.57 | DD:  1.06% | Pos: 1
+2026-01-13 07:32:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:32:40 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,456.57 | P&L: $ +456.57
+2026-01-13 07:32:40 | INFO     | PaperTrading |   Signals: 35 (actionable) | Neutral: 19025 | Filtered: 1408 | Trades: 11 | Runtime: 2:26:10.961053
+2026-01-13 07:32:40 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1408
+2026-01-13 07:32:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:34:40 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:34:41 | INFO     | core.mt5_connector | Sending order: LONG 1.0 GBPUSD. @ 1.34686
+2026-01-13 07:34:41 | INFO     | core.mt5_connector | Order executed: ticket=11908717, price=1.34686, volume=1.0
+2026-01-13 07:34:41 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPUSD. size=1.0000 @ 1.34686 SL=1.34620 TP=1.34718 risk=0.13%
+2026-01-13 07:34:41 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPUSD. size=1.0000 @ 1.34669 SL=1.34620 TP=1.34718
+2026-01-13 07:36:43 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.85 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:37:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:37:42 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:37:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:37:42 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,380.25 | P&L: $ +380.25 | DD:  1.21% | Pos: 2
+2026-01-13 07:37:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:37:42 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,380.25 | P&L: $ +380.25
+2026-01-13 07:37:42 | INFO     | PaperTrading |   Signals: 37 (actionable) | Neutral: 19452 | Filtered: 1408 | Trades: 12 | Runtime: 2:31:13.087988
+2026-01-13 07:37:42 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1408
+2026-01-13 07:37:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:38:44 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.86 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:40:44 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.87 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:42:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:42:43 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:42:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:42:43 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,434.37 | P&L: $ +434.37 | DD:  1.11% | Pos: 2
+2026-01-13 07:42:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:42:43 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,434.37 | P&L: $ +434.37
+2026-01-13 07:42:43 | INFO     | PaperTrading |   Signals: 39 (actionable) | Neutral: 19843 | Filtered: 1408 | Trades: 12 | Runtime: 2:36:14.140220
+2026-01-13 07:42:43 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1408
+2026-01-13 07:42:43 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:42:46 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.70 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:44:48 | INFO     | PaperTrading | [SIGNAL] EURUSD.: LONG conf=0.70 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:46:50 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.85 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:47:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:47:47 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:47:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:47:47 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,391.35 | P&L: $ +391.35 | DD:  1.19% | Pos: 2
+2026-01-13 07:47:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:47:47 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,391.35 | P&L: $ +391.35
+2026-01-13 07:47:47 | INFO     | PaperTrading |   Signals: 42 (actionable) | Neutral: 20305 | Filtered: 1408 | Trades: 12 | Runtime: 2:41:18.402256
+2026-01-13 07:47:47 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1408
+2026-01-13 07:47:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:48:50 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 07:48:50 | INFO     | core.mt5_connector | Sending order: LONG 1.0 NZDUSD. @ 0.57749
+2026-01-13 07:48:50 | INFO     | core.mt5_connector | Order executed: ticket=11908846, price=0.57749, volume=1.0
+2026-01-13 07:48:50 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG NZDUSD. size=1.0000 @ 0.57749 SL=0.57698 TP=0.57754 risk=0.10%
+2026-01-13 07:48:50 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG NZDUSD. size=1.0000 @ 0.57726 SL=0.57698 TP=0.57754
+2026-01-13 07:52:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:52:52 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:52:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:52:52 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,413.55 | P&L: $ +413.55 | DD:  1.15% | Pos: 3
+2026-01-13 07:52:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:52:52 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,413.55 | P&L: $ +413.55
+2026-01-13 07:52:52 | INFO     | PaperTrading |   Signals: 43 (actionable) | Neutral: 20974 | Filtered: 1500 | Trades: 13 | Runtime: 2:46:22.720898
+2026-01-13 07:52:52 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1500
+2026-01-13 07:52:52 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:57:30 | INFO     | PaperTrading | [SIGNAL] EURJPY.: LONG conf=0.91 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:57:30 | INFO     | core.mt5_connector | Sending order: LONG 0.04 EURJPY. @ 185.10800
+2026-01-13 07:57:30 | INFO     | core.mt5_connector | Order executed: ticket=11908986, price=185.108, volume=0.04
+2026-01-13 07:57:30 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG EURJPY. size=0.0400 @ 185.108 SL=184.969 TP=185.187 risk=1.10%
+2026-01-13 07:57:30 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG EURJPY. size=0.0400 @ 185.078 SL=184.969 TP=185.187
+2026-01-13 07:57:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:57:54 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 07:57:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:57:54 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,494.24 | P&L: $ +494.24 | DD:  0.99% | Pos: 4
+2026-01-13 07:57:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:57:54 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,494.24 | P&L: $ +494.24
+2026-01-13 07:57:54 | INFO     | PaperTrading |   Signals: 44 (actionable) | Neutral: 21545 | Filtered: 1687 | Trades: 14 | Runtime: 2:51:24.631538
+2026-01-13 07:57:54 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1687
+2026-01-13 07:57:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 07:59:32 | INFO     | PaperTrading | [SIGNAL] EURJPY.: LONG conf=0.92 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 07:59:44 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: GBPUSD. LONG P&L=$45.56 (TP HIT ✅)
+2026-01-13 07:59:44 | INFO     | PaperTrading | [DEMO_1] Position closed: GBPUSD. TP HIT ✅ P&L=$+45.56
+2026-01-13 08:01:56 | INFO     | PaperTrading | [SIGNAL] EURJPY.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:02:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:02:55 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:02:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:02:55 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,542.96 | P&L: $ +542.96 | DD:  0.90% | Pos: 3
+2026-01-13 08:02:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:02:55 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,542.96 | P&L: $ +542.96
+2026-01-13 08:02:55 | INFO     | PaperTrading |   Signals: 46 (actionable) | Neutral: 22177 | Filtered: 1760 | Trades: 14 | Runtime: 2:56:25.755680
+2026-01-13 08:02:55 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:02:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:03:29 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. LONG P&L=$31.75 (TP HIT ✅)
+2026-01-13 08:03:29 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. TP HIT ✅ P&L=$+31.75
+2026-01-13 08:03:57 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:06:00 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:07:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:07:55 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:07:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:07:55 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,549.80 | P&L: $ +549.80 | DD:  0.88% | Pos: 2
+2026-01-13 08:07:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:07:55 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,549.80 | P&L: $ +549.80
+2026-01-13 08:07:55 | INFO     | PaperTrading |   Signals: 48 (actionable) | Neutral: 22888 | Filtered: 1760 | Trades: 14 | Runtime: 3:01:26.524980
+2026-01-13 08:07:55 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:07:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:10:47 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:12:47 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.84 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:12:57 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:12:57 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:12:57 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:12:57 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,530.82 | P&L: $ +530.82 | DD:  0.92% | Pos: 2
+2026-01-13 08:12:57 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:12:57 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,530.82 | P&L: $ +530.82
+2026-01-13 08:12:57 | INFO     | PaperTrading |   Signals: 50 (actionable) | Neutral: 23686 | Filtered: 1760 | Trades: 14 | Runtime: 3:06:27.674367
+2026-01-13 08:12:57 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:12:57 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:14:07 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: NZDUSD. LONG P&L=$-71.14 (SL HIT ❌)
+2026-01-13 08:14:07 | INFO     | PaperTrading | [DEMO_1] Position closed: NZDUSD. SL HIT ❌ P&L=$-71.14
+2026-01-13 08:14:47 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:16:47 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.87 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:18:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:18:01 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:18:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:18:01 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:18:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:18:01 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:18:01 | INFO     | PaperTrading |   Signals: 52 (actionable) | Neutral: 24335 | Filtered: 1760 | Trades: 14 | Runtime: 3:11:31.594122
+2026-01-13 08:18:01 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:18:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:18:48 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.86 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:20:49 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.87 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:22:53 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:23:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:23:03 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:23:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:23:03 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:23:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:23:03 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:23:03 | INFO     | PaperTrading |   Signals: 55 (actionable) | Neutral: 24909 | Filtered: 1760 | Trades: 14 | Runtime: 3:16:34.043316
+2026-01-13 08:23:03 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:23:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:24:55 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.71 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:26:56 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.69 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 08:28:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:28:05 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:28:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:28:05 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:28:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:28:05 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:28:05 | INFO     | PaperTrading |   Signals: 57 (actionable) | Neutral: 25613 | Filtered: 1760 | Trades: 14 | Runtime: 3:21:35.699775
+2026-01-13 08:28:05 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:28:05 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:29:02 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:31:02 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:33:02 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:33:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:33:07 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:33:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:33:07 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:33:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:33:07 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:33:07 | INFO     | PaperTrading |   Signals: 60 (actionable) | Neutral: 26280 | Filtered: 1760 | Trades: 14 | Runtime: 3:26:37.904616
+2026-01-13 08:33:07 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:33:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:35:02 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:37:03 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 08:38:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:38:10 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:38:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:38:10 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:38:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:38:10 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:38:10 | INFO     | PaperTrading |   Signals: 62 (actionable) | Neutral: 26893 | Filtered: 1760 | Trades: 14 | Runtime: 3:31:41.058397
+2026-01-13 08:38:10 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:38:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:39:05 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:41:05 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:43:06 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:43:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:43:13 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:43:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:43:13 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:43:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:43:13 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:43:13 | INFO     | PaperTrading |   Signals: 65 (actionable) | Neutral: 27582 | Filtered: 1760 | Trades: 14 | Runtime: 3:36:43.594578
+2026-01-13 08:43:13 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:43:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:45:09 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:47:09 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:48:16 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:48:16 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:48:16 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:48:16 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:48:16 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:48:16 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:48:16 | INFO     | PaperTrading |   Signals: 67 (actionable) | Neutral: 28266 | Filtered: 1760 | Trades: 14 | Runtime: 3:41:47.195650
+2026-01-13 08:48:16 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:48:16 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:49:12 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 08:53:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:53:18 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:53:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:53:18 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:53:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:53:18 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:53:18 | INFO     | PaperTrading |   Signals: 68 (actionable) | Neutral: 29041 | Filtered: 1760 | Trades: 14 | Runtime: 3:46:49.412430
+2026-01-13 08:53:18 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:53:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:58:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:58:19 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 08:58:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:58:19 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,511.28 | P&L: $ +511.28 | DD:  0.96% | Pos: 0
+2026-01-13 08:58:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:58:19 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,511.28 | P&L: $ +511.28
+2026-01-13 08:58:19 | INFO     | PaperTrading |   Signals: 68 (actionable) | Neutral: 29860 | Filtered: 1760 | Trades: 14 | Runtime: 3:51:50.009783
+2026-01-13 08:58:19 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 08:58:19 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 08:58:37 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.46 reason=mean_reversion_overbought [alt_contrary:1.00]
+2026-01-13 09:00:39 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:00:39 | INFO     | core.mt5_connector | Sending order: SHORT 1.0 EURUSD. @ 1.16620
+2026-01-13 09:00:39 | INFO     | core.mt5_connector | Order executed: ticket=11910125, price=1.1662, volume=1.0
+2026-01-13 09:00:39 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: SHORT EURUSD. size=1.0000 @ 1.16620 SL=1.16663 TP=1.16577 risk=0.09%
+2026-01-13 09:00:39 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: SHORT EURUSD. size=1.0000 @ 1.16620 SL=1.16663 TP=1.16577
+2026-01-13 09:00:42 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURJPY. LONG P&L=$2.75 (TP HIT ✅)
+2026-01-13 09:00:42 | INFO     | PaperTrading | [DEMO_1] Position closed: EURJPY. TP HIT ✅ P&L=$+2.75
+2026-01-13 09:02:42 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:03:20 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:03:20 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:03:20 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:03:20 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,486.30 | P&L: $ +486.30 | DD:  1.01% | Pos: 1
+2026-01-13 09:03:20 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:03:20 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,486.30 | P&L: $ +486.30
+2026-01-13 09:03:20 | INFO     | PaperTrading |   Signals: 71 (actionable) | Neutral: 30529 | Filtered: 1760 | Trades: 15 | Runtime: 3:56:50.854368
+2026-01-13 09:03:20 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 09:03:20 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:04:44 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:06:47 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:08:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:08:23 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:08:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:08:23 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,479.36 | P&L: $ +479.36 | DD:  1.02% | Pos: 1
+2026-01-13 09:08:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:08:23 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,479.36 | P&L: $ +479.36
+2026-01-13 09:08:23 | INFO     | PaperTrading |   Signals: 73 (actionable) | Neutral: 31073 | Filtered: 1760 | Trades: 15 | Runtime: 4:01:54.315937
+2026-01-13 09:08:23 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 09:08:23 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:08:48 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:08:48 | INFO     | core.mt5_connector | Sending order: LONG 1.0 GBPUSD. @ 1.34708
+2026-01-13 09:08:48 | INFO     | core.mt5_connector | Order executed: ticket=11910234, price=1.34708, volume=1.0
+2026-01-13 09:08:48 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPUSD. size=1.0000 @ 1.34708 SL=1.34635 TP=1.34745 risk=0.14%
+2026-01-13 09:08:48 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPUSD. size=1.0000 @ 1.34690 SL=1.34635 TP=1.34745
+2026-01-13 09:09:02 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. SHORT P&L=$-59.98 (SL HIT ❌)
+2026-01-13 09:09:02 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. SL HIT ❌ P&L=$-59.98
+2026-01-13 09:10:50 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:12:50 | INFO     | PaperTrading | [SIGNAL] USDCHF.: LONG conf=0.80 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 09:12:50 | INFO     | core.mt5_connector | Sending order: LONG 1.0 USDCHF. @ 0.79692
+2026-01-13 09:12:50 | INFO     | core.mt5_connector | Order executed: ticket=11910271, price=0.79692, volume=1.0
+2026-01-13 09:12:50 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDCHF. size=1.0000 @ 0.79692 SL=0.79640 TP=0.79710 risk=0.10%
+2026-01-13 09:12:50 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDCHF. size=1.0000 @ 0.79675 SL=0.79640 TP=0.79710
+2026-01-13 09:13:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:13:27 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:13:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:13:27 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,475.63 | P&L: $ +475.63 | DD:  1.03% | Pos: 2
+2026-01-13 09:13:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:13:27 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,475.63 | P&L: $ +475.63
+2026-01-13 09:13:27 | INFO     | PaperTrading |   Signals: 76 (actionable) | Neutral: 31649 | Filtered: 1760 | Trades: 17 | Runtime: 4:06:57.963109
+2026-01-13 09:13:27 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 09:13:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:14:54 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:15:53 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDCHF. LONG P&L=$31.19 (TP HIT ✅)
+2026-01-13 09:15:53 | INFO     | PaperTrading | [DEMO_1] Position closed: USDCHF. TP HIT ✅ P&L=$+31.19
+2026-01-13 09:16:57 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:18:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:18:27 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:18:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:18:27 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,436.68 | P&L: $ +436.68 | DD:  1.10% | Pos: 1
+2026-01-13 09:18:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:18:27 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,436.68 | P&L: $ +436.68
+2026-01-13 09:18:27 | INFO     | PaperTrading |   Signals: 78 (actionable) | Neutral: 32276 | Filtered: 1760 | Trades: 17 | Runtime: 4:11:58.376324
+2026-01-13 09:18:27 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 09:18:27 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:19:02 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:19:02 | INFO     | core.mt5_connector | Sending order: SHORT 1.0 EURUSD. @ 1.16618
+2026-01-13 09:19:02 | INFO     | core.mt5_connector | Order executed: ticket=11910327, price=1.16618, volume=1.0
+2026-01-13 09:19:02 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: SHORT EURUSD. size=1.0000 @ 1.16618 SL=1.16664 TP=1.16572 risk=0.09%
+2026-01-13 09:19:02 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: SHORT EURUSD. size=1.0000 @ 1.16618 SL=1.16664 TP=1.16572
+2026-01-13 09:21:06 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:23:07 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:23:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:23:29 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:23:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:23:29 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,390.85 | P&L: $ +390.85 | DD:  1.19% | Pos: 2
+2026-01-13 09:23:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:23:29 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,390.85 | P&L: $ +390.85
+2026-01-13 09:23:29 | INFO     | PaperTrading |   Signals: 81 (actionable) | Neutral: 32963 | Filtered: 1760 | Trades: 18 | Runtime: 4:16:59.778168
+2026-01-13 09:23:29 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 09:23:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:25:08 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:27:11 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:28:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:28:30 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:28:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:28:30 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,381.12 | P&L: $ +381.12 | DD:  1.21% | Pos: 2
+2026-01-13 09:28:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:28:30 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,381.12 | P&L: $ +381.12
+2026-01-13 09:28:30 | INFO     | PaperTrading |   Signals: 83 (actionable) | Neutral: 33556 | Filtered: 1760 | Trades: 18 | Runtime: 4:22:01.455205
+2026-01-13 09:28:30 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1760
+2026-01-13 09:28:30 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:29:11 | INFO     | PaperTrading | [SIGNAL] EURUSD.: SHORT conf=0.55 reason=trend_rally_short [alt_contrary:1.00]
+2026-01-13 09:31:13 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.85 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 09:31:13 | INFO     | core.mt5_connector | Sending order: LONG 1.0 AUDUSD. @ 0.67033
+2026-01-13 09:31:13 | INFO     | core.mt5_connector | Order executed: ticket=11910432, price=0.67033, volume=1.0
+2026-01-13 09:31:13 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG AUDUSD. size=1.0000 @ 0.67033 SL=0.66986 TP=0.67054 risk=0.09%
+2026-01-13 09:31:13 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG AUDUSD. size=1.0000 @ 0.67020 SL=0.66986 TP=0.67054
+2026-01-13 09:33:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:33:33 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:33:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:33:33 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,371.38 | P&L: $ +371.38 | DD:  1.23% | Pos: 3
+2026-01-13 09:33:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:33:33 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,371.38 | P&L: $ +371.38
+2026-01-13 09:33:33 | INFO     | PaperTrading |   Signals: 85 (actionable) | Neutral: 34171 | Filtered: 1839 | Trades: 19 | Runtime: 4:27:03.697705
+2026-01-13 09:33:33 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1839
+2026-01-13 09:33:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:33:59 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: GBPUSD. LONG P&L=$-101.89 (SL HIT ❌)
+2026-01-13 09:33:59 | INFO     | PaperTrading | [DEMO_1] Position closed: GBPUSD. SL HIT ❌ P&L=$-101.89
+2026-01-13 09:33:59 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.90 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 09:36:04 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.93 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 09:38:07 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.94 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 09:38:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:38:37 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:38:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:38:37 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,312.56 | P&L: $ +312.56 | DD:  1.35% | Pos: 2
+2026-01-13 09:38:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:38:37 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,312.56 | P&L: $ +312.56
+2026-01-13 09:38:37 | INFO     | PaperTrading |   Signals: 88 (actionable) | Neutral: 34735 | Filtered: 1851 | Trades: 19 | Runtime: 4:32:07.710337
+2026-01-13 09:38:37 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1851
+2026-01-13 09:38:37 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:40:09 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:40:09 | INFO     | core.mt5_connector | Sending order: LONG 1.0 GBPUSD. @ 1.34697
+2026-01-13 09:40:09 | INFO     | core.mt5_connector | Order executed: ticket=11910580, price=1.34697, volume=1.0
+2026-01-13 09:40:09 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPUSD. size=1.0000 @ 1.34697 SL=1.34619 TP=1.34739 risk=0.15%
+2026-01-13 09:40:09 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPUSD. size=1.0000 @ 1.34679 SL=1.34619 TP=1.34739
+2026-01-13 09:41:01 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: AUDUSD. LONG P&L=$-69.78 (SL HIT ❌)
+2026-01-13 09:41:01 | INFO     | PaperTrading | [DEMO_1] Position closed: AUDUSD. SL HIT ❌ P&L=$-69.78
+2026-01-13 09:42:09 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:43:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:43:38 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:43:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:43:38 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,255.28 | P&L: $ +255.28 | DD:  1.46% | Pos: 2
+2026-01-13 09:43:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:43:38 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,255.28 | P&L: $ +255.28
+2026-01-13 09:43:38 | INFO     | PaperTrading |   Signals: 90 (actionable) | Neutral: 35250 | Filtered: 1890 | Trades: 20 | Runtime: 4:37:09.048193
+2026-01-13 09:43:38 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1890
+2026-01-13 09:43:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:44:11 | INFO     | PaperTrading | [SIGNAL] AUDUSD.: LONG conf=0.77 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 09:44:11 | INFO     | core.mt5_connector | Sending order: LONG 1.0 AUDUSD. @ 0.67013
+2026-01-13 09:44:11 | INFO     | core.mt5_connector | Order executed: ticket=11910608, price=0.67013, volume=1.0
+2026-01-13 09:44:11 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG AUDUSD. size=1.0000 @ 0.67013 SL=0.66965 TP=0.67039 risk=0.09%
+2026-01-13 09:44:11 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG AUDUSD. size=1.0000 @ 0.67002 SL=0.66965 TP=0.67039
+2026-01-13 09:48:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:48:40 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:48:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:48:40 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,270.56 | P&L: $ +270.56 | DD:  1.43% | Pos: 3
+2026-01-13 09:48:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:48:40 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,270.56 | P&L: $ +270.56
+2026-01-13 09:48:40 | INFO     | PaperTrading |   Signals: 91 (actionable) | Neutral: 35903 | Filtered: 1994 | Trades: 21 | Runtime: 4:42:11.065806
+2026-01-13 09:48:40 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:1994
+2026-01-13 09:48:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:51:38 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURUSD. SHORT P&L=$-68.35 (SL HIT ❌)
+2026-01-13 09:51:38 | INFO     | PaperTrading | [DEMO_1] Position closed: EURUSD. SL HIT ❌ P&L=$-68.35
+2026-01-13 09:51:38 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 09:53:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:53:41 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:53:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:53:41 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,275.78 | P&L: $ +275.78 | DD:  1.42% | Pos: 2
+2026-01-13 09:53:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:53:41 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,275.78 | P&L: $ +275.78
+2026-01-13 09:53:41 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 36638 | Filtered: 2045 | Trades: 21 | Runtime: 4:47:11.749590
+2026-01-13 09:53:41 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 09:53:41 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:55:18 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: GBPUSD. LONG P&L=$58.01 (TP HIT ✅)
+2026-01-13 09:55:18 | INFO     | PaperTrading | [DEMO_1] Position closed: GBPUSD. TP HIT ✅ P&L=$+58.01
+2026-01-13 09:58:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:58:44 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 09:58:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:58:44 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,301.87 | P&L: $ +301.87 | DD:  1.37% | Pos: 1
+2026-01-13 09:58:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 09:58:44 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,301.87 | P&L: $ +301.87
+2026-01-13 09:58:44 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 37457 | Filtered: 2045 | Trades: 21 | Runtime: 4:52:15.309587
+2026-01-13 09:58:44 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 09:58:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:03:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:03:46 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:03:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:03:46 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:03:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:03:46 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:03:46 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 38276 | Filtered: 2045 | Trades: 21 | Runtime: 4:57:17.132011
+2026-01-13 10:03:46 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:03:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:08:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:08:50 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:08:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:08:50 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:08:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:08:50 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:08:50 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 39095 | Filtered: 2045 | Trades: 21 | Runtime: 5:02:20.963057
+2026-01-13 10:08:50 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:08:50 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:13:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:13:51 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:13:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:13:51 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:13:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:13:51 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:13:51 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 39914 | Filtered: 2045 | Trades: 21 | Runtime: 5:07:22.260297
+2026-01-13 10:13:51 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:13:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:18:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:18:55 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:18:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:18:55 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:18:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:18:55 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:18:55 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 40733 | Filtered: 2045 | Trades: 21 | Runtime: 5:12:25.959678
+2026-01-13 10:18:55 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:18:55 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:23:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:23:56 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:23:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:23:56 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:23:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:23:56 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:23:56 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 41552 | Filtered: 2045 | Trades: 21 | Runtime: 5:17:27.513617
+2026-01-13 10:23:56 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:23:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:29:00 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:29:00 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:29:00 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:29:00 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:29:00 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:29:00 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:29:00 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 42371 | Filtered: 2045 | Trades: 21 | Runtime: 5:22:31.247534
+2026-01-13 10:29:00 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:29:00 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:34:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:34:01 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:34:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:34:01 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.38 | P&L: $ +336.38 | DD:  1.30% | Pos: 0
+2026-01-13 10:34:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:34:01 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.38 | P&L: $ +336.38
+2026-01-13 10:34:01 | INFO     | PaperTrading |   Signals: 92 (actionable) | Neutral: 43190 | Filtered: 2045 | Trades: 21 | Runtime: 5:27:32.276456
+2026-01-13 10:34:01 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:34:01 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:35:45 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 10:35:45 | INFO     | core.mt5_connector | Sending order: LONG 0.04 USDJPY. @ 158.83300
+2026-01-13 10:35:45 | INFO     | core.mt5_connector | Order executed: ticket=11911077, price=158.833, volume=0.04
+2026-01-13 10:35:45 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDJPY. size=0.0400 @ 158.833 SL=158.703 TP=158.925 risk=1.03%
+2026-01-13 10:35:45 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDJPY. size=0.0400 @ 158.814 SL=158.703 TP=158.925
+2026-01-13 10:35:48 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: AUDUSD. LONG P&L=$35.90 (TP HIT ✅)
+2026-01-13 10:35:48 | INFO     | PaperTrading | [DEMO_1] Position closed: AUDUSD. TP HIT ✅ P&L=$+35.90
+2026-01-13 10:38:23 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.84 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 10:39:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:39:03 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:39:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:39:03 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.35 | P&L: $ +336.35 | DD:  1.30% | Pos: 1
+2026-01-13 10:39:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:39:03 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.35 | P&L: $ +336.35
+2026-01-13 10:39:03 | INFO     | PaperTrading |   Signals: 94 (actionable) | Neutral: 43985 | Filtered: 2045 | Trades: 22 | Runtime: 5:32:34.239620
+2026-01-13 10:39:03 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:39:03 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:44:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:44:07 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:44:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:44:07 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,336.83 | P&L: $ +336.83 | DD:  1.30% | Pos: 1
+2026-01-13 10:44:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:44:07 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,336.83 | P&L: $ +336.83
+2026-01-13 10:44:07 | INFO     | PaperTrading |   Signals: 94 (actionable) | Neutral: 44804 | Filtered: 2045 | Trades: 22 | Runtime: 5:37:38.133026
+2026-01-13 10:44:07 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:44:07 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:45:01 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 10:49:08 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:49:08 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:49:08 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:49:08 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,337.50 | P&L: $ +337.50 | DD:  1.30% | Pos: 1
+2026-01-13 10:49:08 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:49:08 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,337.50 | P&L: $ +337.50
+2026-01-13 10:49:08 | INFO     | PaperTrading |   Signals: 95 (actionable) | Neutral: 45606 | Filtered: 2045 | Trades: 22 | Runtime: 5:42:38.624818
+2026-01-13 10:49:08 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:49:08 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:49:57 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 10:52:30 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 10:54:09 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:54:09 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:54:09 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:54:09 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,337.18 | P&L: $ +337.18 | DD:  1.30% | Pos: 1
+2026-01-13 10:54:09 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:54:09 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,337.18 | P&L: $ +337.18
+2026-01-13 10:54:09 | INFO     | PaperTrading |   Signals: 97 (actionable) | Neutral: 46401 | Filtered: 2045 | Trades: 22 | Runtime: 5:47:39.674451
+2026-01-13 10:54:09 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:54:09 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:59:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:59:10 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 10:59:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:59:10 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,337.78 | P&L: $ +337.78 | DD:  1.30% | Pos: 1
+2026-01-13 10:59:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 10:59:10 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,337.78 | P&L: $ +337.78
+2026-01-13 10:59:10 | INFO     | PaperTrading |   Signals: 97 (actionable) | Neutral: 47220 | Filtered: 2045 | Trades: 22 | Runtime: 5:52:41.261369
+2026-01-13 10:59:10 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 10:59:10 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:04:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:04:13 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:04:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:04:13 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,339.28 | P&L: $ +339.28 | DD:  1.29% | Pos: 1
+2026-01-13 11:04:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:04:13 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,339.28 | P&L: $ +339.28
+2026-01-13 11:04:13 | INFO     | PaperTrading |   Signals: 97 (actionable) | Neutral: 48039 | Filtered: 2045 | Trades: 22 | Runtime: 5:57:44.108303
+2026-01-13 11:04:13 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:04:13 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:09:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:09:14 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:09:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:09:14 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,339.57 | P&L: $ +339.57 | DD:  1.29% | Pos: 0
+2026-01-13 11:09:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:09:14 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,339.57 | P&L: $ +339.57
+2026-01-13 11:09:14 | INFO     | PaperTrading |   Signals: 97 (actionable) | Neutral: 48858 | Filtered: 2045 | Trades: 22 | Runtime: 6:02:44.613287
+2026-01-13 11:09:14 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:09:14 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:14:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:14:15 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:14:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:14:15 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,339.57 | P&L: $ +339.57 | DD:  1.29% | Pos: 0
+2026-01-13 11:14:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:14:15 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,339.57 | P&L: $ +339.57
+2026-01-13 11:14:15 | INFO     | PaperTrading |   Signals: 97 (actionable) | Neutral: 49677 | Filtered: 2045 | Trades: 22 | Runtime: 6:07:45.592067
+2026-01-13 11:14:15 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:14:15 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:15:05 | INFO     | PaperTrading | [SIGNAL] USDCAD.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 11:15:05 | INFO     | core.mt5_connector | Sending order: LONG 1.0 USDCAD. @ 1.38767
+2026-01-13 11:15:05 | INFO     | core.mt5_connector | Order executed: ticket=11911465, price=1.38767, volume=1.0
+2026-01-13 11:15:05 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDCAD. size=1.0000 @ 1.38767 SL=1.38715 TP=1.38798 risk=0.10%
+2026-01-13 11:15:05 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDCAD. size=1.0000 @ 1.38756 SL=1.38715 TP=1.38798
+2026-01-13 11:15:08 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDJPY. LONG P&L=$3.19 (TP HIT ✅)
+2026-01-13 11:15:08 | INFO     | PaperTrading | [DEMO_1] Position closed: USDJPY. TP HIT ✅ P&L=$+3.19
+2026-01-13 11:19:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:19:18 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:19:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:19:18 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,348.57 | P&L: $ +348.57 | DD:  1.28% | Pos: 1
+2026-01-13 11:19:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:19:18 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,348.57 | P&L: $ +348.57
+2026-01-13 11:19:18 | INFO     | PaperTrading |   Signals: 98 (actionable) | Neutral: 50490 | Filtered: 2045 | Trades: 23 | Runtime: 6:12:48.790569
+2026-01-13 11:19:18 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:19:18 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:24:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:24:21 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:24:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:24:21 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,348.57 | P&L: $ +348.57 | DD:  1.28% | Pos: 1
+2026-01-13 11:24:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:24:21 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,348.57 | P&L: $ +348.57
+2026-01-13 11:24:21 | INFO     | PaperTrading |   Signals: 98 (actionable) | Neutral: 51318 | Filtered: 2045 | Trades: 23 | Runtime: 6:17:52.406211
+2026-01-13 11:24:21 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:24:21 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:29:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:29:25 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:29:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:29:25 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,356.57 | P&L: $ +356.57 | DD:  1.26% | Pos: 1
+2026-01-13 11:29:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:29:25 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,356.57 | P&L: $ +356.57
+2026-01-13 11:29:25 | INFO     | PaperTrading |   Signals: 98 (actionable) | Neutral: 52146 | Filtered: 2045 | Trades: 23 | Runtime: 6:22:56.177116
+2026-01-13 11:29:25 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:29:25 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:30:07 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:30:07 | INFO     | core.mt5_connector | Sending order: LONG 0.04 GBPJPY. @ 214.07800
+2026-01-13 11:30:07 | INFO     | core.mt5_connector | Order executed: ticket=11911540, price=214.078, volume=0.04
+2026-01-13 11:30:07 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPJPY. size=0.0400 @ 214.078 SL=213.926 TP=214.148 risk=1.21%
+2026-01-13 11:30:07 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPJPY. size=0.0400 @ 214.037 SL=213.926 TP=214.148
+2026-01-13 11:33:15 | INFO     | PaperTrading | [SIGNAL] EURJPY.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:33:15 | INFO     | core.mt5_connector | Sending order: LONG 0.04 EURJPY. @ 185.37500
+2026-01-13 11:33:15 | INFO     | core.mt5_connector | Order executed: ticket=11911551, price=185.375, volume=0.04
+2026-01-13 11:33:15 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG EURJPY. size=0.0400 @ 185.375 SL=185.245 TP=185.445 risk=1.03%
+2026-01-13 11:33:15 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG EURJPY. size=0.0400 @ 185.345 SL=185.245 TP=185.445
+2026-01-13 11:34:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:34:29 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:34:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:34:29 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,350.90 | P&L: $ +350.90 | DD:  1.27% | Pos: 3
+2026-01-13 11:34:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:34:29 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,350.90 | P&L: $ +350.90
+2026-01-13 11:34:29 | INFO     | PaperTrading |   Signals: 100 (actionable) | Neutral: 52924 | Filtered: 2045 | Trades: 25 | Runtime: 6:27:59.803855
+2026-01-13 11:34:29 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:34:29 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:35:18 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.86 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:36:22 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDCAD. LONG P&L=$31.00 (TP HIT ✅)
+2026-01-13 11:36:22 | INFO     | PaperTrading | [DEMO_1] Position closed: USDCAD. TP HIT ✅ P&L=$+31.00
+2026-01-13 11:37:21 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:39:21 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.86 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:39:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:39:31 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:39:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:39:31 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,367.49 | P&L: $ +367.49 | DD:  1.24% | Pos: 2
+2026-01-13 11:39:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:39:31 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,367.49 | P&L: $ +367.49
+2026-01-13 11:39:31 | INFO     | PaperTrading |   Signals: 103 (actionable) | Neutral: 53511 | Filtered: 2045 | Trades: 25 | Runtime: 6:33:01.644126
+2026-01-13 11:39:31 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:39:31 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:41:25 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.88 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:41:25 | INFO     | PaperTrading | [DEMO_1] Correlation block: Concentration risk too high (86.01%)
+2026-01-13 11:43:28 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.89 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:43:28 | INFO     | PaperTrading | [DEMO_1] Correlation block: Concentration risk too high (86.01%)
+2026-01-13 11:44:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:44:33 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:44:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:44:33 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,368.65 | P&L: $ +368.65 | DD:  1.24% | Pos: 2
+2026-01-13 11:44:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:44:33 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,368.65 | P&L: $ +368.65
+2026-01-13 11:44:33 | INFO     | PaperTrading |   Signals: 105 (actionable) | Neutral: 54205 | Filtered: 2045 | Trades: 25 | Runtime: 6:38:03.826129
+2026-01-13 11:44:33 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:44:33 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:45:29 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 11:45:29 | INFO     | PaperTrading | [DEMO_1] Correlation block: Concentration risk too high (86.01%)
+2026-01-13 11:47:33 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:49:34 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:49:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:49:35 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:49:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:49:35 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,366.79 | P&L: $ +366.79 | DD:  1.24% | Pos: 2
+2026-01-13 11:49:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:49:35 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,366.79 | P&L: $ +366.79
+2026-01-13 11:49:35 | INFO     | PaperTrading |   Signals: 108 (actionable) | Neutral: 54679 | Filtered: 2045 | Trades: 25 | Runtime: 6:43:05.668698
+2026-01-13 11:49:35 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:49:35 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:51:38 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:53:40 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:54:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:54:38 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:54:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:54:38 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,364.38 | P&L: $ +364.38 | DD:  1.25% | Pos: 2
+2026-01-13 11:54:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:54:38 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,364.38 | P&L: $ +364.38
+2026-01-13 11:54:38 | INFO     | PaperTrading |   Signals: 110 (actionable) | Neutral: 55114 | Filtered: 2045 | Trades: 25 | Runtime: 6:48:09.112450
+2026-01-13 11:54:38 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:54:38 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:55:41 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.95 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:57:41 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.84 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:57:41 | INFO     | PaperTrading | [DEMO_1] Correlation block: Concentration risk too high (86.01%)
+2026-01-13 11:58:31 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: GBPJPY. LONG P&L=$-5.38 (SL HIT ❌)
+2026-01-13 11:58:31 | INFO     | PaperTrading | [DEMO_1] Position closed: GBPJPY. SL HIT ❌ P&L=$-5.38
+2026-01-13 11:59:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:59:40 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 11:59:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:59:40 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,360.62 | P&L: $ +360.62 | DD:  1.25% | Pos: 0
+2026-01-13 11:59:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:59:40 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,360.62 | P&L: $ +360.62
+2026-01-13 11:59:40 | INFO     | PaperTrading |   Signals: 112 (actionable) | Neutral: 55520 | Filtered: 2045 | Trades: 25 | Runtime: 6:53:11.151448
+2026-01-13 11:59:40 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 11:59:40 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 11:59:43 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.87 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 11:59:43 | INFO     | core.mt5_connector | Sending order: LONG 0.05 USDJPY. @ 158.81300
+2026-01-13 11:59:43 | INFO     | core.mt5_connector | Order executed: ticket=11911622, price=158.813, volume=0.05
+2026-01-13 11:59:43 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDJPY. size=0.0500 @ 158.813 SL=158.710 TP=158.892 risk=1.02%
+2026-01-13 11:59:43 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDJPY. size=0.0500 @ 158.801 SL=158.710 TP=158.892
+2026-01-13 11:59:46 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: EURJPY. LONG P&L=$-4.57 (SL HIT ❌)
+2026-01-13 11:59:46 | INFO     | PaperTrading | [DEMO_1] Position closed: EURJPY. SL HIT ❌ P&L=$-4.57
+2026-01-13 12:01:45 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.70 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:01:45 | INFO     | core.mt5_connector | Sending order: LONG 1.0 GBPUSD. @ 1.34708
+2026-01-13 12:01:45 | INFO     | core.mt5_connector | Order executed: ticket=11911628, price=1.34708, volume=1.0
+2026-01-13 12:01:45 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPUSD. size=1.0000 @ 1.34708 SL=1.34626 TP=1.34752 risk=0.16%
+2026-01-13 12:01:45 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPUSD. size=1.0000 @ 1.34689 SL=1.34626 TP=1.34752
+2026-01-13 12:03:46 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.69 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:04:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:04:42 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:04:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:04:42 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,327.18 | P&L: $ +327.18 | DD:  1.32% | Pos: 2
+2026-01-13 12:04:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:04:42 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,327.18 | P&L: $ +327.18
+2026-01-13 12:04:42 | INFO     | PaperTrading |   Signals: 115 (actionable) | Neutral: 55945 | Filtered: 2045 | Trades: 27 | Runtime: 6:58:12.816438
+2026-01-13 12:04:42 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 12:04:42 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:05:50 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.73 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:07:55 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.70 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:09:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:09:44 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:09:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:09:44 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,335.38 | P&L: $ +335.38 | DD:  1.30% | Pos: 2
+2026-01-13 12:09:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:09:44 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,335.38 | P&L: $ +335.38
+2026-01-13 12:09:44 | INFO     | PaperTrading |   Signals: 117 (actionable) | Neutral: 56421 | Filtered: 2045 | Trades: 27 | Runtime: 7:03:15.336059
+2026-01-13 12:09:44 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 12:09:44 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:09:56 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.70 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:11:57 | INFO     | PaperTrading | [SIGNAL] GBPUSD.: LONG conf=0.70 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:12:06 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: USDJPY. LONG P&L=$3.48 (TP HIT ✅)
+2026-01-13 12:12:06 | INFO     | PaperTrading | [DEMO_1] Position closed: USDJPY. TP HIT ✅ P&L=$+3.48
+2026-01-13 12:13:58 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 12:13:58 | INFO     | core.mt5_connector | Sending order: LONG 0.04 USDJPY. @ 158.89900
+2026-01-13 12:13:58 | INFO     | core.mt5_connector | Order executed: ticket=11911656, price=158.899, volume=0.04
+2026-01-13 12:13:58 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG USDJPY. size=0.0400 @ 158.899 SL=158.795 TP=158.979 risk=0.83%
+2026-01-13 12:13:58 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG USDJPY. size=0.0400 @ 158.887 SL=158.795 TP=158.979
+2026-01-13 12:14:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:14:46 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:14:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:14:46 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,352.64 | P&L: $ +352.64 | DD:  1.27% | Pos: 2
+2026-01-13 12:14:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:14:46 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,352.64 | P&L: $ +352.64
+2026-01-13 12:14:46 | INFO     | PaperTrading |   Signals: 120 (actionable) | Neutral: 56963 | Filtered: 2045 | Trades: 28 | Runtime: 7:08:17.151856
+2026-01-13 12:14:46 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 12:14:46 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:16:01 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 12:16:01 | INFO     | core.mt5_connector | Sending order: LONG 0.03 GBPJPY. @ 214.05600
+2026-01-13 12:16:01 | INFO     | core.mt5_connector | Order executed: ticket=11911658, price=214.056, volume=0.03
+2026-01-13 12:16:01 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG GBPJPY. size=0.0300 @ 214.056 SL=213.907 TP=214.135 risk=0.89%
+2026-01-13 12:16:01 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG GBPJPY. size=0.0300 @ 214.021 SL=213.907 TP=214.135
+2026-01-13 12:18:05 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 12:19:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:19:47 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:19:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:19:47 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,327.34 | P&L: $ +327.34 | DD:  1.32% | Pos: 3
+2026-01-13 12:19:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:19:47 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,327.34 | P&L: $ +327.34
+2026-01-13 12:19:47 | INFO     | PaperTrading |   Signals: 122 (actionable) | Neutral: 57660 | Filtered: 2045 | Trades: 29 | Runtime: 7:13:17.995310
+2026-01-13 12:19:47 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2045
+2026-01-13 12:19:47 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:20:44 | INFO     | PaperTrading | [SIGNAL] NZDUSD.: LONG conf=0.83 reason=mean_reversion_oversold [alt_data:1.00]
+2026-01-13 12:20:44 | INFO     | core.mt5_connector | Sending order: LONG 1.0 NZDUSD. @ 0.57624
+2026-01-13 12:20:44 | INFO     | core.mt5_connector | Order executed: ticket=11911704, price=0.57624, volume=1.0
+2026-01-13 12:20:44 | INFO     | core.live_executor | [DEMO_1] LIVE OPEN: LONG NZDUSD. size=1.0000 @ 0.57624 SL=0.57567 TP=0.57637 risk=0.11%
+2026-01-13 12:20:44 | INFO     | PaperTrading | [DEMO_1] TRADE OPENED: LONG NZDUSD. size=1.0000 @ 0.57602 SL=0.57567 TP=0.57637
+2026-01-13 12:20:58 | INFO     | Telegram | Telegram command received: /status from chat_id 7898079111
+2026-01-13 12:24:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:24:51 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:24:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:24:51 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,312.45 | P&L: $ +312.45 | DD:  1.35% | Pos: 4
+2026-01-13 12:24:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:24:51 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,312.45 | P&L: $ +312.45
+2026-01-13 12:24:51 | INFO     | PaperTrading |   Signals: 123 (actionable) | Neutral: 58445 | Filtered: 2085 | Trades: 30 | Runtime: 7:18:22.144363
+2026-01-13 12:24:51 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2085
+2026-01-13 12:24:51 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:29:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:29:53 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:29:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:29:53 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,341.22 | P&L: $ +341.22 | DD:  1.29% | Pos: 4
+2026-01-13 12:29:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:29:53 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,341.22 | P&L: $ +341.22
+2026-01-13 12:29:53 | INFO     | PaperTrading |   Signals: 123 (actionable) | Neutral: 59260 | Filtered: 2098 | Trades: 30 | Runtime: 7:23:23.640449
+2026-01-13 12:29:53 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2098
+2026-01-13 12:29:53 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:34:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:34:54 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:34:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:34:54 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,360.60 | P&L: $ +360.60 | DD:  1.25% | Pos: 4
+2026-01-13 12:34:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:34:54 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,360.60 | P&L: $ +360.60
+2026-01-13 12:34:54 | INFO     | PaperTrading |   Signals: 123 (actionable) | Neutral: 60070 | Filtered: 2116 | Trades: 30 | Runtime: 7:28:24.868865
+2026-01-13 12:34:54 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2116
+2026-01-13 12:34:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:39:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:39:54 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:39:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:39:54 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,389.28 | P&L: $ +389.28 | DD:  1.20% | Pos: 4
+2026-01-13 12:39:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:39:54 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,389.28 | P&L: $ +389.28
+2026-01-13 12:39:54 | INFO     | PaperTrading |   Signals: 123 (actionable) | Neutral: 60893 | Filtered: 2121 | Trades: 30 | Runtime: 7:33:25.090456
+2026-01-13 12:39:54 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2121
+2026-01-13 12:39:54 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:44:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:44:56 | INFO     | PaperTrading |   ACCOUNT STATUS
+2026-01-13 12:44:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:44:56 | INFO     | PaperTrading |   DEMO_1       | Equity: $ 50,391.26 | P&L: $ +391.26 | DD:  1.19% | Pos: 4
+2026-01-13 12:44:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:44:56 | INFO     | PaperTrading |   TOTAL        | Equity: $ 50,391.26 | P&L: $ +391.26
+2026-01-13 12:44:56 | INFO     | PaperTrading |   Signals: 123 (actionable) | Neutral: 61730 | Filtered: 2121 | Trades: 30 | Runtime: 7:38:27.198648
+2026-01-13 12:44:56 | INFO     | PaperTrading |   Filter breakdown: correlation_filter:2121
+2026-01-13 12:44:56 | INFO     | PaperTrading | ------------------------------------------------------------
+2026-01-13 12:45:03 | INFO     | PaperTrading | [SIGNAL] GBPJPY.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 12:46:08 | INFO     | core.live_executor | [DEMO_1] POSITION CLOSED: NZDUSD. LONG P&L=$19.33 (TP HIT ✅)
+2026-01-13 12:46:08 | INFO     | PaperTrading | [DEMO_1] Position closed: NZDUSD. TP HIT ✅ P&L=$+19.33
+2026-01-13 12:47:29 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.75 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 12:49:31 | INFO     | PaperTrading | [SIGNAL] USDJPY.: LONG conf=0.90 reason=trend_pullback_long [alt_data:1.00]
+2026-01-13 12:49:51 | INFO     | PaperTrading | 
+[SHUTDOWN] Received signal, stopping gracefully...
+2026-01-13 12:49:51 | INFO     | PaperTrading | 
+
+2026-01-13 12:49:51 | INFO     | PaperTrading | ============================================================
+2026-01-13 12:49:51 | INFO     | PaperTrading |   FINAL PAPER TRADING REPORT
+2026-01-13 12:49:51 | INFO     | PaperTrading | ============================================================
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Start Time:     2026-01-13 05:06:29
+2026-01-13 12:49:51 | INFO     | PaperTrading |   End Time:       2026-01-13 12:49:51
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Runtime:        7:43:22.495611
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total Signals:  126 (actionable)
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Neutral Signals: 62410
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Filtered:       2125
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total Trades:   30
+2026-01-13 12:49:51 | INFO     | PaperTrading | 
+  FILTER BREAKDOWN:
+2026-01-13 12:49:51 | INFO     | PaperTrading |     correlation_filter: 2125
+2026-01-13 12:49:51 | INFO     | PaperTrading | ============================================================
+2026-01-13 12:49:51 | INFO     | PaperTrading | 
+  [DEMO_1] (DEMO)
+2026-01-13 12:49:51 | INFO     | PaperTrading |   ----------------------------------------
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Initial Balance:  $ 50,000.00
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Current Balance:  $ 50,383.43
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Current Equity:   $ 50,385.59
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Realized P&L:     $   +383.43
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Unrealized P&L:   $     +2.16
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total P&L:        $   +385.59 (+0.77%)
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Max Drawdown:           1.51%
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total Trades:            112
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Win Rate:               53.6%
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Profit Factor:          0.58
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Open Positions:            3
+2026-01-13 12:49:51 | INFO     | PaperTrading | 
+============================================================
+2026-01-13 12:49:51 | INFO     | PaperTrading |   COMBINED SUMMARY
+2026-01-13 12:49:51 | INFO     | PaperTrading | ============================================================
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total Initial:    $ 50,000.00
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total Equity:     $ 50,385.59
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Total P&L:        $   +385.59 (+0.77%)
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Realized P&L:     $   +383.43
+2026-01-13 12:49:51 | INFO     | PaperTrading |   Unrealized P&L:   $     +2.16
+2026-01-13 12:49:51 | INFO     | PaperTrading | ============================================================
+2026-01-13 12:49:51 | INFO     | PaperTrading | [REPORT] Daily report saved: logs\daily_report_20260113.json
+2026-01-13 12:49:52 | INFO     | PaperTrading | [LEARNING] Stopping continuous learner...
+2026-01-13 12:49:57 | INFO     | core.continuous_learner | Continuous learner stopped
+2026-01-13 12:49:57 | INFO     | PaperTrading | [MT5] Disconnecting from MetaTrader 5...
+2026-01-13 12:49:57 | INFO     | core.mt5_connector | Disconnecting from MT5...
+2026-01-13 12:49:57 | INFO     | core.mt5_connector | Disconnected from MT5
+2026-01-13 12:49:57 | INFO     | PaperTrading | 
+[END] Paper trading session complete

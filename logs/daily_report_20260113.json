@@ -1,0 +1,31 @@
+{
+  "date": "2026-01-13T12:49:51.964402",
+  "runtime_hours": 7.722916378888889,
+  "total_signals": 126,
+  "neutral_signals": 62410,
+  "total_trades": 30,
+  "accounts": {
+    "DEMO_1": {
+      "account_type": "DEMO",
+      "initial_balance": 50000.0,
+      "balance": 50383.43,
+      "equity": 50385.59,
+      "realized_pnl": 383.4300000000003,
+      "unrealized_pnl": 2.16,
+      "total_pnl": 385.5900000000003,
+      "pnl_pct": 0.771179999999993,
+      "current_dd_pct": 1.2039118753527094,
+      "max_dd_pct": 1.5057182823858617,
+      "total_trades": 112,
+      "win_rate": 53.57142857142857,
+      "profit_factor": 0.5789791169965242,
+      "open_positions": 3
+    }
+  },
+  "summary": {
+    "total_initial_balance": 50000.0,
+    "total_equity": 50385.59,
+    "total_pnl": 385.5900000000003,
+    "total_pnl_pct": 0.7711800000000006
+  }
+}
