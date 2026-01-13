@@ -2048,11 +2048,20 @@ class PaperTradingRunner:
                     except Exception as e:
                         self.logger.debug(f"Correlation check error: {e}")
 
-                # Calculate stop distance
-                stop_distance = abs(current_price - sig.stop_loss) if sig.stop_loss else current_price * 0.01
+                # Calculate stop loss and take profit FIRST (needed for position sizing)
+                atr = sig.atr if sig.atr > 0 else current_price * 0.01
+                if sig.action == "long":
+                    stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
+                    take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
+                else:
+                    stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
+                    take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
+
+                # Calculate stop distance for compliance check
+                stop_distance = abs(current_price - stop_loss)
                 stop_distance_pct = (stop_distance / current_price) * 100
 
-                # Get compliant position size
+                # Get compliant position size (checks DD limits, prop firm rules)
                 size_result, rejection = self.position_sizer.calculate_with_compliance(
                     account_balance=state.balance,
                     account_equity=state.equity,
@@ -2067,26 +2076,24 @@ class PaperTradingRunner:
                     self.logger.warning(f"[{name}] Position rejected: {rejection}")
                     continue
 
-                if size_result.get('size', 0) <= 0:
+                # Get dollar risk from compliance check
+                dollar_risk = size_result.get('risk_amount', 0)
+                if dollar_risk <= 0:
                     continue
 
                 # Apply filter pipeline position scalar (Kelly, disagreement, volatility)
-                raw_size = size_result['size'] * position_scalar
+                dollar_risk *= position_scalar
 
-                # Normalize position size (round to reasonable lot size)
-                position_size = self._normalize_size(sig.symbol, raw_size, current_price)
+                # Calculate position size in LOTS using correct pip value math
+                position_size = self._calculate_lots_from_risk(
+                    symbol=sig.symbol,
+                    dollar_risk=dollar_risk,
+                    entry_price=current_price,
+                    stop_price=stop_loss
+                )
 
                 if position_size <= 0:
                     continue
-
-                # Calculate stop loss and take profit using wider stops
-                atr = sig.atr if sig.atr > 0 else current_price * 0.01
-                if sig.action == "long":
-                    stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
-                    take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
-                else:
-                    stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
-                    take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
 
                 # Execute trade
                 success, msg, position = executor.open_position(
@@ -2127,86 +2134,125 @@ class PaperTradingRunner:
             except Exception as e:
                 self.logger.error(f"[{name}] Execution error: {e}", exc_info=True)
 
-    def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
+    def _calculate_lots_from_risk(self, symbol: str, dollar_risk: float, entry_price: float, stop_price: float) -> float:
         """
-        Normalize position size to LOTS based on symbol type.
+        Calculate position size in LOTS to achieve target dollar risk.
 
-        Returns size in LOTS (not units). P&L calculation uses:
-            P&L = price_diff * lots * contract_size
+        This is the CORRECT way to size positions:
+        lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
 
-        Contract sizes:
-        - Forex: 100,000 units per lot
-        - Gold (XAU): 100 oz per lot
-        - Silver (XAG): 5,000 oz per lot
-        - Oil: 100 barrels per lot
-        - Stocks: 1 share per lot
-        - Indices: 1 contract per lot
+        Args:
+            symbol: Trading symbol
+            dollar_risk: Target dollar risk (e.g., $500 for 1% of $50k)
+            entry_price: Entry price
+            stop_price: Stop loss price
 
-        MAX LOT SIZES (prevent margin overuse on $50k account):
-        - Forex: 1.0 lot max (leverage-safe)
-        - Gold/Silver: 0.5 lot max
-        - Indices: 1.0 lot max
+        Returns:
+            Position size in lots
         """
         symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
+        stop_distance = abs(entry_price - stop_price)
+
+        if stop_distance <= 0:
+            return 0.01  # Minimum
 
         # Maximum lot sizes to prevent margin overuse
-        MAX_FOREX_LOTS = 1.0
-        MAX_METALS_LOTS = 0.5
-        MAX_INDEX_LOTS = 1.0
-        MAX_STOCK_LOTS = 50  # 50 shares max
+        MAX_FOREX_LOTS = 5.0   # Allow larger sizes for proper risk
+        MAX_METALS_LOTS = 1.0
+        MAX_INDEX_LOTS = 5.0
 
-        # US Stocks (1 share per lot) - check FIRST to avoid false forex matches
-        stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
-                         'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
-        if any(stock in symbol_upper for stock in stock_symbols):
-            # For stocks, 1 lot = 1 share, contract_size = 1
-            lots = raw_size / price
-            lots = min(lots, MAX_STOCK_LOTS)  # Cap at max
-            return max(1.0, round(lots, 0))  # Min 1 share (whole shares)
+        # JPY pairs (pip = 0.01)
+        if symbol_upper.endswith('JPY') or 'JPY' in symbol_upper:
+            pip_size = 0.01
+            pips_to_stop = stop_distance / pip_size
+            # Pip value per lot = 100,000 * 0.01 / rate = 1000 / rate
+            pip_value_per_lot = 1000 / entry_price
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
 
-        # Oil/Energy (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
-        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
-            lots = raw_size / (price * 100)
-            lots = min(lots, MAX_METALS_LOTS)  # Cap at max
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+        # USD quote pairs (EURUSD, GBPUSD, AUDUSD, NZDUSD) - pip value = $10/lot
+        if symbol_upper.startswith(('EUR', 'GBP', 'AUD', 'NZD')) and 'USD' in symbol_upper:
+            pip_size = 0.0001
+            pips_to_stop = stop_distance / pip_size
+            pip_value_per_lot = 10.0  # $10 per pip per standard lot
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
 
-        # Gold (100 oz per lot)
+        # USD base pairs (USDCAD, USDCHF) - pip value varies with quote rate
+        if symbol_upper.startswith('USD') and not symbol_upper.endswith('JPY'):
+            pip_size = 0.0001
+            pips_to_stop = stop_distance / pip_size
+            # Pip value = 100,000 * 0.0001 / rate = 10 / rate
+            pip_value_per_lot = 10.0 / entry_price
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
+
+        # Cross pairs (EURGBP, GBPCHF, etc.) - approximate with $10/pip
+        if any(ccy in symbol_upper for ccy in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF']):
+            pip_size = 0.0001
+            pips_to_stop = stop_distance / pip_size
+            pip_value_per_lot = 10.0  # Approximate
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
+
+        # Gold (XAU) - $1 move per oz, 100 oz per lot
         if 'XAU' in symbol_upper:
-            lots = raw_size / (price * 100)
-            lots = min(lots, MAX_METALS_LOTS)  # Cap at max
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            # For gold, stop_distance is in $ per oz
+            # Risk per lot = stop_distance * 100
+            risk_per_lot = stop_distance * 100
+            lots = dollar_risk / risk_per_lot
+            lots = min(lots, MAX_METALS_LOTS)
+            return max(0.01, round(lots, 2))
 
-        # Silver (5000 oz per lot)
+        # Silver (XAG) - $1 move per oz, 5000 oz per lot
         if 'XAG' in symbol_upper:
-            lots = raw_size / (price * 5000)
-            lots = min(lots, MAX_METALS_LOTS)  # Cap at max
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+            risk_per_lot = stop_distance * 5000
+            lots = dollar_risk / risk_per_lot
+            lots = min(lots, MAX_METALS_LOTS)
+            return max(0.01, round(lots, 2))
 
-        # Forex pairs (100,000 unit lots)
-        if 'EUR' in symbol_upper or 'GBP' in symbol_upper or 'JPY' in symbol_upper or \
-           'AUD' in symbol_upper or 'NZD' in symbol_upper or 'CAD' in symbol_upper or \
-           'CHF' in symbol_upper:
-            lots = raw_size / (price * 100000)
-            lots = min(lots, MAX_FOREX_LOTS)  # Cap at max
-            return max(0.01, round(lots, 2))  # Min 0.01 lots
+        # Oil - $1 move per barrel, 100 barrels per lot
+        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'OIL', 'XTI', 'XBR']):
+            risk_per_lot = stop_distance * 100
+            lots = dollar_risk / risk_per_lot
+            lots = min(lots, MAX_METALS_LOTS)
+            return max(0.01, round(lots, 2))
 
-        # Indices (1 contract per lot typically)
-        if 'NAS' in symbol_upper or 'SPX' in symbol_upper or 'UK' in symbol_upper or \
-           'US500' in symbol_upper or 'US30' in symbol_upper or 'USTEC' in symbol_upper or \
-           'DOW' in symbol_upper:
-            lots = raw_size / price
-            lots = min(lots, MAX_INDEX_LOTS)  # Cap at max
-            return max(0.1, round(lots, 1))  # Min 0.1 lots
+        # Indices - $1 per point per lot (approximate)
+        if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DOW', 'USTEC']):
+            risk_per_lot = stop_distance * 1.0  # $1 per point
+            lots = dollar_risk / risk_per_lot
+            lots = min(lots, MAX_INDEX_LOTS)
+            return max(0.1, round(lots, 1))
 
-        # Crypto (1 unit per lot)
-        if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
-            lots = raw_size / price
-            return max(0.001, round(lots, 3))  # Min 0.001 lots
+        # Default: use forex-like calculation
+        pip_size = 0.0001
+        pips_to_stop = stop_distance / pip_size
+        pip_value_per_lot = 10.0
+        lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+        return max(0.01, min(lots, MAX_FOREX_LOTS))
 
-        # Default: assume 1:1 (lot = unit), cap at 1.0
-        lots = raw_size / price
-        lots = min(lots, MAX_FOREX_LOTS)
-        return max(0.01, round(lots, 2))
+    def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
+        """
+        DEPRECATED: Old position sizing function.
+        Kept for backwards compatibility but should not be used.
+        Use _calculate_lots_from_risk instead.
+        """
+        # This function had incorrect math - keeping minimal version
+        symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
+
+        MAX_FOREX_LOTS = 5.0
+        MAX_METALS_LOTS = 1.0
+
+        # Simple fallback - just cap the raw_size as lots
+        if 'XAU' in symbol_upper or 'XAG' in symbol_upper:
+            return max(0.01, min(round(raw_size, 2), MAX_METALS_LOTS))
+
+        return max(0.01, min(round(raw_size, 2), MAX_FOREX_LOTS))
 
     def _maybe_log_status(self):
         """Log status if interval has passed."""
