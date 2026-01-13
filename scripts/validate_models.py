@@ -100,7 +100,7 @@ def test_model_loading():
             load_models=True
         )
 
-        status = adapter.get_status()
+        status = adapter.get_model_status()
 
         print(f"  Models loaded: {status.get('models_loaded', 0)}/4")
         print(f"  HireVAE:  {'✅ Loaded' if status.get('hirevae_loaded') else '❌ Not loaded'}")
