@@ -50,9 +50,6 @@ TIMEFRAME = 'M15'  # 15-min for scalping - 4x more data than H1
 YEARS_OF_DATA = 2
 BARS_NEEDED = 4 * 24 * 365 * YEARS_OF_DATA  # ~70,080 bars for 2 years of M15
 
-# Label generation threshold (same as train_gpu.py)
-LABEL_THRESHOLD = 0.001  # 0.1% move threshold
-
 
 def fetch_mt5_data(symbols: List[str], bars: int) -> Optional[Dict[str, pd.DataFrame]]:
     """
@@ -132,28 +129,24 @@ def fetch_mt5_data(symbols: List[str], bars: int) -> Optional[Dict[str, pd.DataF
     return data
 
 
-def generate_labels(prices: np.ndarray, threshold: float = LABEL_THRESHOLD) -> np.ndarray:
+def generate_returns(prices: np.ndarray) -> np.ndarray:
     """
-    Generate classification labels from price series.
+    Generate forward returns from price series.
 
-    Labels:
-        0 = Sell (next return < -threshold)
-        1 = Hold (next return within threshold)
-        2 = Buy (next return > threshold)
+    Returns raw percentage returns - train_gpu.py will convert to labels.
+    This allows training to experiment with different thresholds.
+
+    Returns:
+        np.ndarray of forward returns (next bar's close vs current close)
     """
     # Calculate forward returns (next bar's close vs current close)
-    returns = np.zeros(len(prices))
+    returns = np.zeros(len(prices), dtype=np.float32)
     returns[:-1] = (prices[1:] - prices[:-1]) / prices[:-1]
 
-    # Generate labels
-    labels = np.ones(len(prices), dtype=np.int64)  # Default: Hold
-    labels[returns > threshold] = 2   # Buy
-    labels[returns < -threshold] = 0  # Sell
+    # Last bar has no forward return, set to 0
+    returns[-1] = 0.0
 
-    # Last bar has no forward return, set to Hold
-    labels[-1] = 1
-
-    return labels
+    return returns
 
 
 def export_training_data():
@@ -215,26 +208,25 @@ def export_training_data():
             # Extract feature matrix
             features = df_features[feature_names].values
 
-            # Get close prices for label generation
+            # Get close prices for return calculation
             prices = df_features['close'].values
 
-            # Generate labels
-            labels = generate_labels(prices, LABEL_THRESHOLD)
+            # Generate forward returns (train_gpu.py will convert to labels)
+            returns = generate_returns(prices)
 
             # Handle NaN/Inf
             nan_mask = np.isnan(features).any(axis=1) | np.isinf(features).any(axis=1)
             valid_mask = ~nan_mask
 
             features = features[valid_mask]
-            labels = labels[valid_mask]
+            returns = returns[valid_mask]
 
             all_features.append(features.astype(np.float32))
-            all_labels.append(labels)
+            all_labels.append(returns)  # Raw returns, not direction labels
 
             # Stats
-            label_counts = np.bincount(labels, minlength=3)
             logger.info(f"    Samples: {len(features)}")
-            logger.info(f"    Labels: Sell={label_counts[0]}, Hold={label_counts[1]}, Buy={label_counts[2]}")
+            logger.info(f"    Returns: min={returns.min():.6f}, max={returns.max():.6f}, mean={returns.mean():.6f}")
 
         except Exception as e:
             logger.error(f"    Failed to process {symbol}: {e}")
@@ -277,7 +269,7 @@ def export_training_data():
             'timeframe': TIMEFRAME,
             'years_of_data': YEARS_OF_DATA,
             'feature_count': len(feature_names),
-            'label_threshold': LABEL_THRESHOLD,
+            'label_type': 'raw_returns',  # train_gpu.py converts to direction labels
             'feature_engineer': 'EnhancedFeatureEngineer',
             'wavelet': 'db4',
             'wavelet_levels': 5,
@@ -307,12 +299,10 @@ def export_training_data():
     for i, name in enumerate(feature_names):
         logger.info(f"  {i+1:2d}. {name}")
 
-    # Print label distribution
-    train_counts = np.bincount(y_train, minlength=3)
-    test_counts = np.bincount(y_test, minlength=3)
-    logger.info(f"\nLabel distribution:")
-    logger.info(f"  Train - Sell: {train_counts[0]}, Hold: {train_counts[1]}, Buy: {train_counts[2]}")
-    logger.info(f"  Test  - Sell: {test_counts[0]}, Hold: {test_counts[1]}, Buy: {test_counts[2]}")
+    # Print return statistics (labels are raw returns, train_gpu.py will convert)
+    logger.info(f"\nReturn statistics (raw forward returns):")
+    logger.info(f"  Train - min: {y_train.min():.6f}, max: {y_train.max():.6f}, mean: {y_train.mean():.6f}, std: {y_train.std():.6f}")
+    logger.info(f"  Test  - min: {y_test.min():.6f}, max: {y_test.max():.6f}, mean: {y_test.mean():.6f}, std: {y_test.std():.6f}")
 
     logger.info(f"\n" + "=" * 60)
     logger.info("NEXT STEPS:")
