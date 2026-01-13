@@ -2139,9 +2139,13 @@ class PaperTradingRunner:
                     except Exception as e:
                         self.logger.debug(f"Correlation check error: {e}")
 
-                # Calculate stop loss and take profit FIRST (needed for position sizing)
+                # Use signal's pre-calculated SL/TP if available, otherwise use config multipliers
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
-                if sig.action == "long":
+                if sig.stop_loss and sig.take_profit:
+                    # Use strategy-calculated SL/TP (has proper R:R ratio)
+                    stop_loss = sig.stop_loss
+                    take_profit = sig.take_profit
+                elif sig.action == "long":
                     stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
                     take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
                 else:
