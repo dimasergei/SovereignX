@@ -44,8 +44,8 @@ logger = logging.getLogger('ExportData')
 # Import EnhancedFeatureEngineer - SAME as live trading
 from data.enhanced_feature_engineer import EnhancedFeatureEngineer
 
-# Configuration
-SYMBOLS = ['XAUUSD', 'XAGUSD', 'NAS100', 'UK100', 'SPX500', 'EURUSD', 'BTCUSD', 'ETHUSD']
+# Configuration - Forex pairs for live trading
+SYMBOLS = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'GBPJPY', 'XAUUSD', 'XAGUSD']
 TIMEFRAME = 'H1'
 YEARS_OF_DATA = 2
 BARS_NEEDED = 24 * 365 * YEARS_OF_DATA  # ~17,520 bars for 2 years of H1
