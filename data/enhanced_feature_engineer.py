@@ -281,9 +281,14 @@ class EnhancedFeatureEngineer:
         df['returns_skew'] = df['returns'].rolling(50).skew()
         df['returns_kurt'] = df['returns'].rolling(50).kurt()
 
-        # Autocorrelation
-        df['autocorr_1'] = df['returns'].rolling(50).apply(lambda x: x.autocorr(lag=1) if len(x) > 1 else 0, raw=False)
-        df['autocorr_5'] = df['returns'].rolling(50).apply(lambda x: x.autocorr(lag=5) if len(x) > 5 else 0, raw=False)
+        # Autocorrelation - use numpy correlation instead of pandas autocorr
+        def safe_autocorr(x, lag):
+            if len(x) <= lag:
+                return 0.0
+            return np.corrcoef(x[:-lag], x[lag:])[0, 1] if np.std(x) > 0 else 0.0
+
+        df['autocorr_1'] = df['returns'].rolling(50).apply(lambda x: safe_autocorr(x, 1), raw=True)
+        df['autocorr_5'] = df['returns'].rolling(50).apply(lambda x: safe_autocorr(x, 5), raw=True)
 
         return df
 
