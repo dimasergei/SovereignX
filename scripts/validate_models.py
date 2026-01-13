@@ -97,8 +97,7 @@ def test_model_loading():
         from signals.ml_signal_adapter import MLSignalAdapter
 
         adapter = MLSignalAdapter(
-            load_models=True,
-            feature_config={'input_size': 69}
+            load_models=True
         )
 
         status = adapter.get_status()
