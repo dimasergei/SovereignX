@@ -168,10 +168,10 @@ class MultiAlphaEngine:
         # ATR for stops
         atr = self._atr(high, low, close, 14)
 
-        # LONG: Only in STRONG macro bullish environment
-        if macro_bullish and ema50_slope > 0.05:  # Lowered from 0.1 for M15 scalping
+        # LONG: Only in macro bullish environment
+        if macro_bullish and ema50_slope > 0.02:  # Lowered from 0.05 for more signals
             # Standard trend following: price > EMA20 > EMA50 with momentum
-            if close[-1] > ema20 > ema50 and roc_10 > 0.3:  # Lowered from 0.5 for M15
+            if close[-1] > ema20 > ema50 and roc_10 > 0.15:  # Lowered from 0.3 for M15
                 recent_high = max(close[-5:])
                 if close[-1] < recent_high * 1.01:  # Tighter: was 1.02
                     confidence = min(0.85, 0.65 + roc_10 / 6)  # Higher base confidence
@@ -191,10 +191,10 @@ class MultiAlphaEngine:
             #         confidence = 0.65
             #         return AlphaSignal(...)
 
-        # SHORT: Only in STRONG macro bearish environment
+        # SHORT: Only in macro bearish environment
         # CRYPTO: NEVER SHORT - the edge is riding trends, not fading them
-        elif macro_bearish and ema50_slope < -0.05 and not is_crypto:  # Lowered from -0.1 for M15
-            if close[-1] < ema20 < ema50 and roc_10 < -0.3:  # Lowered from -0.5 for M15
+        elif macro_bearish and ema50_slope < -0.02 and not is_crypto:  # Lowered from -0.05
+            if close[-1] < ema20 < ema50 and roc_10 < -0.15:  # Lowered from -0.3 for M15
                 recent_low = min(close[-5:])
                 if close[-1] > recent_low * 0.99:  # Tighter: was 0.98
                     confidence = min(0.85, 0.65 + abs(roc_10) / 6)  # Higher base confidence
@@ -283,12 +283,12 @@ class MultiAlphaEngine:
 
         # NON-CRYPTO: Standard oversold threshold
         # SCALPING LOGIC: Only enter AFTER momentum has turned
-        # This prevents catching falling knives - we wait for the bounce to START
-        momentum_turned_up = close[-1] > close[-2] and close[-2] > close[-3]  # 2 bars of bounce
-        momentum_turned_down = close[-1] < close[-2] and close[-2] < close[-3]  # 2 bars of drop
+        # Relaxed: just 1 bar confirmation instead of 2
+        momentum_turned_up = close[-1] > close[-2]  # 1 bar bounce (was 2)
+        momentum_turned_down = close[-1] < close[-2]  # 1 bar drop (was 2)
 
-        if zscore_10 < -1.2 and rsi < 40:  # Lowered from -1.5 and 35 for more signals
-            # SCALP LONG: Oversold AND momentum already turned up
+        if zscore_10 < -1.0 and rsi < 45:  # Lowered from -1.2 and 40 for more signals
+            # SCALP LONG: Oversold AND momentum turning up
             if not momentum_turned_up:
                 return None  # Wait for the bounce to start
 
@@ -309,8 +309,8 @@ class MultiAlphaEngine:
             )
 
         # SHORT: Overbought fade (already blocked for crypto above)
-        if zscore_10 > 1.2 and rsi > 60:  # Lowered from 1.5 and 65 for more signals
-            # SCALP SHORT: Overbought AND momentum already turned down
+        if zscore_10 > 1.0 and rsi > 55:  # Lowered from 1.2 and 60 for more signals
+            # SCALP SHORT: Overbought AND momentum turning down
             if not momentum_turned_down:
                 return None  # Wait for the drop to start
 
