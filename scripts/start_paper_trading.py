@@ -500,8 +500,8 @@ STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
 # Risk Management - 1:1 R:R ratio
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL
-TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R)
+STOP_LOSS_ATR_MULT = 3.0      # 3.0 ATR for SL (wider stops for proper position sizing)
+TAKE_PROFIT_ATR_MULT = 3.0    # 3.0 ATR for TP (1:1 R:R maintained)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # R:R = 1:1. Need 50% win rate to profit.
@@ -2157,9 +2157,9 @@ class PaperTradingRunner:
             return 0.01  # Minimum
 
         # Maximum lot sizes to prevent margin overuse on $50k account
-        # 5 lots GBPJPY = ~$600k notional = needs $12-20k margin
-        # Cap at 1.0 lots to stay within margin limits
-        MAX_FOREX_LOTS = 1.0   # Safe for $50k account
+        # With 3x ATR stops (~20 pips), 2 lots = ~$250 risk
+        # This balances proper risk sizing with margin limits
+        MAX_FOREX_LOTS = 2.0   # 2 lots max for $50k account
         MAX_METALS_LOTS = 0.5
         MAX_INDEX_LOTS = 2.0
 
