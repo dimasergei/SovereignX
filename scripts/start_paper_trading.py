@@ -1073,16 +1073,17 @@ class PaperTradingRunner:
             self.data_fetcher = PaperDataFetcher()
 
         # Initialize SignalGenerator - MATCHED TO LIVE TRADING (1:1)
-        # Full ML system with filter mode
+        # ML DISABLED - was passing bad signals with false 0.95 confidence
+        # Using pure rule-based Multi-Alpha Engine with trend/momentum filters
         try:
             self.signal_generator = SignalGenerator(
-                use_ml=True,                    # Enable ML signal filtering
-                ml_mode='filter',               # ML filters bad signals
+                use_ml=False,                   # ML DISABLED - not filtering properly
+                ml_mode='filter',               # (ignored when use_ml=False)
                 min_confidence=0.45,            # Rule-based confidence threshold
-                ml_confidence_threshold=0.45,   # ML veto threshold
+                ml_confidence_threshold=0.45,   # (ignored when use_ml=False)
                 use_enhanced_features=True      # Wavelet decomposition enabled
             )
-            self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)")
+            self.logger.info("[RULES] Signal Generator initialized (Multi-Alpha, NO ML filter)")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
             self.signal_generator = SignalGenerator(min_confidence=0.45)

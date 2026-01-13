@@ -1117,13 +1117,13 @@ class LiveTradingRunner:
         if SIGNAL_GENERATOR_AVAILABLE:
             try:
                 self.signal_generator = SignalGenerator(
-                    use_ml=True,            # Enable ML signal filtering
-                    ml_mode='filter',       # ML filters bad signals
-                    min_confidence=0.45,    # Balanced: not too aggressive, not too conservative
-                    ml_confidence_threshold=0.45,  # ML veto threshold
+                    use_ml=False,           # ML DISABLED - was passing bad signals
+                    ml_mode='filter',       # (ignored when use_ml=False)
+                    min_confidence=0.45,    # Rule-based confidence threshold
+                    ml_confidence_threshold=0.45,  # (ignored when use_ml=False)
                     use_enhanced_features=True     # Wavelet decomposition enabled
                 )
-                self.logger.info("[ML] Signal Generator initialized (Multi-Alpha + ML Filter mode)")
+                self.logger.info("[RULES] Signal Generator initialized (Multi-Alpha, NO ML filter)")
             except Exception as e:
                 self.logger.warning(f"[ML] Signal generator init failed: {e}")
 
