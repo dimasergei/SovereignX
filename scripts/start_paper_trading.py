@@ -1392,12 +1392,12 @@ class PaperTradingRunner:
         else:
             self.logger.warning("[MARKET] All markets closed - no trading until markets reopen")
 
-        # Log current trading session
+        # Log current trading session (informational only - session filter disabled)
         is_good_session, session_reason = is_good_trading_session()
         if is_good_session:
             self.logger.info(f"[SESSION] ✓ {session_reason}")
         else:
-            self.logger.warning(f"[SESSION] ✗ {session_reason} - new trades blocked")
+            self.logger.info(f"[SESSION] {session_reason} (filter disabled, trading allowed)")
 
         # Refresh news calendar
         self.news_calendar.refresh()
