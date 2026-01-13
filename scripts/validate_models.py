@@ -194,8 +194,9 @@ def run_prediction_test(adapter, data):
             print(f"\n  Testing {symbol}...")
 
             # Test on last 500 bars, predict next bar direction
-            for i in range(200, min(700, len(df)-1)):
-                test_df = df.iloc[i-200:i].copy()
+            # Need 300+ bars for wavelet features (256 min + buffer)
+            for i in range(300, min(800, len(df)-1)):
+                test_df = df.iloc[i-300:i].copy()
                 actual_next = df.iloc[i]['close']
                 actual_current = df.iloc[i-1]['close']
                 actual_direction = 1 if actual_next > actual_current else -1
