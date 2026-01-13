@@ -87,3 +87,4 @@ Thumbs.db
 
 # Paper trading state files
 storage/state/*_paper.json
+vc_redist.x64.exe
