@@ -640,8 +640,25 @@ class MLSignalAdapter:
         return self.models_loaded
 
     def _normalize_features(self, features: np.ndarray) -> np.ndarray:
-        """Normalize features using stored mean/std."""
+        """Normalize features using stored mean/std.
+
+        Handles feature count mismatch by truncating to expected size.
+        Training used 69 features, but live may produce more (e.g., 76 with spread).
+        """
         if self.hirevae_mean is not None and self.hirevae_std is not None:
+            expected_features = len(self.hirevae_mean)
+
+            # Handle shape mismatch - truncate to expected feature count
+            if len(features.shape) == 1:
+                if len(features) > expected_features:
+                    features = features[:expected_features]
+            elif len(features.shape) == 2:
+                if features.shape[1] > expected_features:
+                    features = features[:, :expected_features]
+            elif len(features.shape) == 3:
+                if features.shape[2] > expected_features:
+                    features = features[:, :, :expected_features]
+
             return (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
         return features
 
