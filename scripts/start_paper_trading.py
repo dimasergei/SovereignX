@@ -507,9 +507,9 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - 1.5:1 R:R ratio with wider stops
-STOP_LOSS_ATR_MULT = 1.5      # 1.5 ATR for SL (wider stops, avoid noise stopouts)
-TAKE_PROFIT_ATR_MULT = 2.25   # 2.25 ATR for TP (1.5:1 R:R - need 40% win rate)
+# Risk Management - 1.5:1 R:R ratio with WIDER stops
+STOP_LOSS_ATR_MULT = 2.0      # 2.0 ATR for SL (much wider stops)
+TAKE_PROFIT_ATR_MULT = 3.0    # 3.0 ATR for TP (1.5:1 R:R - need 40% win rate)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # R:R = 1.5:1. Need only 40% win rate to break even.
@@ -2156,14 +2156,27 @@ class PaperTradingRunner:
                     except Exception as e:
                         self.logger.debug(f"Correlation check error: {e}")
 
-                # Calculate SL/TP using config multipliers (1:1 R:R for scalping)
+                # Calculate SL/TP using config multipliers (1.5:1 R:R)
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
-                if sig.action == "long":
-                    stop_loss = current_price - (atr * STOP_LOSS_ATR_MULT)
-                    take_profit = current_price + (atr * TAKE_PROFIT_ATR_MULT)
+
+                # Minimum stop distance to avoid broker "Invalid stops" rejection
+                # Most brokers require at least 10 pips distance
+                symbol_upper = sig.symbol.upper()
+                if 'JPY' in symbol_upper:
+                    min_stop_dist = 0.10  # 10 pips for JPY (pip = 0.01)
                 else:
-                    stop_loss = current_price + (atr * STOP_LOSS_ATR_MULT)
-                    take_profit = current_price - (atr * TAKE_PROFIT_ATR_MULT)
+                    min_stop_dist = 0.0010  # 10 pips for others (pip = 0.0001)
+
+                # Use larger of ATR-based or minimum distance
+                sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_stop_dist)
+                tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_stop_dist * 1.5)
+
+                if sig.action == "long":
+                    stop_loss = current_price - sl_distance
+                    take_profit = current_price + tp_distance
+                else:
+                    stop_loss = current_price + sl_distance
+                    take_profit = current_price - tp_distance
 
                 # Calculate stop distance for compliance check
                 stop_distance = abs(current_price - stop_loss)
@@ -2288,9 +2301,9 @@ class PaperTradingRunner:
             return 0.01  # Minimum
 
         # Maximum lot sizes to prevent margin overuse on $50k account
-        # With 3x ATR stops (~20 pips), 2 lots = ~$250 risk
-        # This balances proper risk sizing with margin limits
-        MAX_FOREX_LOTS = 2.0   # 2 lots max for $50k account
+        # REDUCED: 2.0 lots was causing massive losses on tight stops
+        # 0.5 lots with 15-pip stop = ~$75 risk = 0.15% of $50k
+        MAX_FOREX_LOTS = 0.5   # 0.5 lots max - conservative sizing
         MAX_METALS_LOTS = 0.5
         MAX_INDEX_LOTS = 2.0
 
