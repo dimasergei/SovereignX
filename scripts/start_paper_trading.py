@@ -500,8 +500,8 @@ STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
 # Risk Management - 1:1 R:R ratio
-STOP_LOSS_ATR_MULT = 3.0      # 3.0 ATR for SL (wider stops for proper position sizing)
-TAKE_PROFIT_ATR_MULT = 3.0    # 3.0 ATR for TP (1:1 R:R maintained)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tighter stops, faster resolution)
+TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R maintained)
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # R:R = 1:1. Need 50% win rate to profit.
