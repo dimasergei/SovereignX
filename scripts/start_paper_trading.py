@@ -1975,11 +1975,11 @@ class PaperTradingRunner:
 
         for name, executor in self.executors.items():
             try:
-                # Check trading session - only trade during high-volatility hours
-                is_good_session, session_reason = is_good_trading_session()
-                if not is_good_session:
-                    self.logger.debug(f"[{name}] Session filter: {session_reason}")
-                    continue
+                # Session filter DISABLED - was blocking too many valid trades
+                # is_good_session, session_reason = is_good_trading_session()
+                # if not is_good_session:
+                #     self.logger.debug(f"[{name}] Session filter: {session_reason}")
+                #     continue
 
                 # Check news blackout
                 if self.news_calendar.is_blackout_period(executor.account_type):
