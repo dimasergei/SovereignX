@@ -2156,10 +2156,12 @@ class PaperTradingRunner:
         if stop_distance <= 0:
             return 0.01  # Minimum
 
-        # Maximum lot sizes to prevent margin overuse
-        MAX_FOREX_LOTS = 5.0   # Allow larger sizes for proper risk
-        MAX_METALS_LOTS = 1.0
-        MAX_INDEX_LOTS = 5.0
+        # Maximum lot sizes to prevent margin overuse on $50k account
+        # 5 lots GBPJPY = ~$600k notional = needs $12-20k margin
+        # Cap at 1.0 lots to stay within margin limits
+        MAX_FOREX_LOTS = 1.0   # Safe for $50k account
+        MAX_METALS_LOTS = 0.5
+        MAX_INDEX_LOTS = 2.0
 
         # JPY pairs (pip = 0.01)
         if symbol_upper.endswith('JPY') or 'JPY' in symbol_upper:
