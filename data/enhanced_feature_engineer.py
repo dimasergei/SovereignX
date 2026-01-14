@@ -188,8 +188,9 @@ class EnhancedFeatureEngineer:
         df['ema_slow'] = df['close'].ewm(span=self.slow_period).mean()
         df['ema_ratio'] = df['ema_fast'] / (df['ema_slow'] + 1e-10)
 
-        # MACD
-        df['macd'] = df['ema_fast'] - df['ema_slow']
+        # MACD - normalized by price to be asset-agnostic
+        macd_raw = df['ema_fast'] - df['ema_slow']
+        df['macd'] = macd_raw / (df['close'] + 1e-10) * 100  # Percentage of price
         df['macd_signal'] = df['macd'].ewm(span=self.signal_period).mean()
         df['macd_hist'] = df['macd'] - df['macd_signal']
 
@@ -201,13 +202,14 @@ class EnhancedFeatureEngineer:
         df['rsi'] = 100 - (100 / (1 + rs))
         df['rsi_normalized'] = (df['rsi'] - 50) / 50
 
-        # ROC
+        # ROC (already percentage-based - good!)
         for period in [5, 10, 20]:
-            df[f'roc_{period}'] = df['close'].pct_change(period)
+            df[f'roc_{period}'] = df['close'].pct_change(period) * 100  # Percentage
 
-        # Momentum
-        df['momentum_10'] = df['close'] - df['close'].shift(10)
-        df['momentum_20'] = df['close'] - df['close'].shift(20)
+        # Momentum - FIXED: use percentage instead of raw price difference
+        # This makes features asset-agnostic (works for $100 BTC or $18000 NAS100)
+        df['momentum_10'] = df['close'].pct_change(10) * 100  # Percentage change
+        df['momentum_20'] = df['close'].pct_change(20) * 100  # Percentage change
 
         return df
 
@@ -245,7 +247,14 @@ class EnhancedFeatureEngineer:
             df['volume_sma'] = df[vol_col].rolling(20).mean()
             df['volume_ratio'] = df[vol_col] / (df['volume_sma'] + 1e-10)
             df['volume_change'] = df[vol_col].pct_change()
-            df['obv'] = (np.sign(df['close'].diff()) * df[vol_col]).cumsum()
+
+            # OBV - FIXED: Use percentage-based rolling OBV instead of unbounded cumsum
+            # Raw OBV grows without bound, breaking normalization for long sessions
+            obv_raw = (np.sign(df['close'].diff()) * df[vol_col]).cumsum()
+            obv_sma = obv_raw.rolling(50).mean()
+            # Clip denominator to avoid division by very small values
+            df['obv'] = obv_raw / obv_sma.clip(lower=1) - 1  # Normalized: 0 = average, >0 = above avg
+
             df['obv_ema'] = df['obv'].ewm(span=20).mean()
             df['vpt'] = df['volume_ratio'] * df['returns']
         else:
