@@ -2065,11 +2065,13 @@ class PaperTradingRunner:
             hour_est = now_est.hour
 
             # Block 12 PM - 10:59 PM EST (hours 12-22)
-            if 12 <= hour_est <= 22:
-                self.filtered_signals += 1
-                self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
-                return
+            # DISABLED FOR TESTING - uncomment to re-enable session filter
+            # if 12 <= hour_est <= 22:
+            #     self.filtered_signals += 1
+            #     self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
+            #     self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
+            #     return
+            pass  # Session filter disabled for testing
 
         except Exception as e:
             self.logger.debug(f"Session filter error: {e}")

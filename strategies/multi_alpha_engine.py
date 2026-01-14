@@ -103,45 +103,39 @@ class MultiAlphaEngine:
         import sys
         signals = []
 
-        # DEBUG: Print OHLCV data summary
         close = df['close'].values
-        print(f"\n{'='*60}", flush=True)
-        print(f"MULTI-ALPHA DEBUG: {symbol}", flush=True)
-        print(f"{'='*60}", flush=True)
-        print(f"Data: {len(df)} bars, Close range: {close.min():.5f} - {close.max():.5f}", flush=True)
-        print(f"Last 5 closes: {close[-5:]}", flush=True)
-        sys.stdout.flush()
 
         # Run all strategies - pass symbol for crypto detection
         trend_signal = self._trend_strategy(df, symbol=symbol)
-        print(f"  TREND strategy: {trend_signal.direction if trend_signal else 'None'}", flush=True)
         if trend_signal:
             signals.append(trend_signal)
             self.signal_counts[StrategyType.TREND] += 1
 
         # Mean reversion RE-ENABLED with strict momentum confirmation
         mr_signal = self._mean_reversion_strategy(df, symbol=symbol)
-        print(f"  MEAN_REV strategy: {mr_signal.direction if mr_signal else 'None'}", flush=True)
         if mr_signal:
             signals.append(mr_signal)
             self.signal_counts[StrategyType.MEAN_REVERSION] += 1
 
         # Breakout RE-ENABLED for scalping
         breakout_signal = self._breakout_strategy(df, symbol=symbol)
-        print(f"  BREAKOUT strategy: {breakout_signal.direction if breakout_signal else 'None'}", flush=True)
         if breakout_signal:
             signals.append(breakout_signal)
             self.signal_counts[StrategyType.BREAKOUT] += 1
 
+        leadlag_signal = None
         if related_data:
             leadlag_signal = self._lead_lag_strategy(df, symbol, related_data)
-            print(f"  LEAD_LAG strategy: {leadlag_signal.direction if leadlag_signal else 'None'}", flush=True)
             if leadlag_signal:
                 signals.append(leadlag_signal)
                 self.signal_counts[StrategyType.LEAD_LAG] += 1
 
-        print(f"  TOTAL signals: {len(signals)}", flush=True)
-        sys.stdout.flush()
+        # One-liner debug summary
+        t = trend_signal.direction if trend_signal else '-'
+        m = mr_signal.direction if mr_signal else '-'
+        b = breakout_signal.direction if breakout_signal else '-'
+        l = leadlag_signal.direction if leadlag_signal else '-'
+        print(f"[ALPHA] {symbol}: TREND={t} MR={m} BRK={b} LL={l} | {len(signals)} signals", flush=True)
 
         # Combine signals
         return self._combine_signals(signals, df)
@@ -166,7 +160,6 @@ class MultiAlphaEngine:
         low = df['low'].values
 
         if len(close) < 50:
-            print(f"    [TREND] SKIP: len={len(close)} < 50", flush=True)
             return None
 
         # Check if crypto - NEVER SHORT CRYPTO
@@ -381,7 +374,6 @@ class MultiAlphaEngine:
         low = df['low'].values
 
         if len(close) < 20:
-            print(f"    [BREAKOUT] SKIP: len={len(close)} < 20", flush=True)
             return None
 
         # Check if crypto - NEVER SHORT CRYPTO
@@ -413,10 +405,6 @@ class MultiAlphaEngine:
 
         # Momentum confirmation
         momentum = (current - close[-5]) / close[-5] * 100 if len(close) >= 5 else 0
-
-        # DEBUG: Print breakout indicators
-        print(f"    [BREAKOUT] range_high={range_high:.5f} range_low={range_low:.5f} current={current:.5f}", flush=True)
-        print(f"    [BREAKOUT] breakout_up={current > range_high and prev <= range_high} breakout_down={current < range_low and prev >= range_low}", flush=True)
 
         # LONG breakout - only if macro bullish OR neutral (not bearish)
         if current > range_high and prev <= range_high:
