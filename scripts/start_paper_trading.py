@@ -1739,6 +1739,11 @@ class PaperTradingRunner:
                 # Generate signal with calibration - matches live trading
                 sig = self.signal_generator.generate_signal(df, base_symbol, calibration=calibration)
 
+                # DEBUG: Print raw signal values on EVERY evaluation
+                import sys
+                print(f"SIGNAL EVAL: {symbol} action={sig.action} direction={sig.direction:.4f} confidence={sig.confidence:.4f}", flush=True)
+                sys.stdout.flush()
+
                 # Check if actionable
                 if sig.action == "neutral":
                     self.neutral_signals += 1
