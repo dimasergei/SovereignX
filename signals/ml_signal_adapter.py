@@ -725,21 +725,49 @@ class MLSignalAdapter:
                 # Get raw stats
                 if len(features.shape) == 1:
                     raw_min, raw_max, raw_mean = features.min(), features.max(), features.mean()
+                    flat_features = features
                 elif len(features.shape) == 2:
                     raw_min, raw_max, raw_mean = features.min(), features.max(), features.mean()
+                    flat_features = features[-1]  # Last timestep
                 else:
                     raw_min, raw_max, raw_mean = features.min(), features.max(), features.mean()
+                    flat_features = features[0, -1]  # Last timestep of first batch
 
                 normalized = (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
 
                 if len(normalized.shape) == 1:
                     norm_min, norm_max, norm_mean = normalized.min(), normalized.max(), normalized.mean()
+                    flat_norm = normalized
+                elif len(normalized.shape) == 2:
+                    norm_min, norm_max, norm_mean = normalized.min(), normalized.max(), normalized.mean()
+                    flat_norm = normalized[-1]
                 else:
                     norm_min, norm_max, norm_mean = normalized.min(), normalized.max(), normalized.mean()
+                    flat_norm = normalized[0, -1]
 
                 print(f"\n[DEBUG FEATURES] Shape: {features.shape}")
                 print(f"  Raw   -> min: {raw_min:.4f}, max: {raw_max:.4f}, mean: {raw_mean:.4f}")
                 print(f"  Norm  -> min: {norm_min:.4f}, max: {norm_max:.4f}, mean: {norm_mean:.4f}")
+
+                # Identify extreme features (|normalized| > 10)
+                extreme_mask = np.abs(flat_norm) > 10
+                if extreme_mask.any():
+                    extreme_indices = np.where(extreme_mask)[0]
+                    print(f"\n  ⚠️  EXTREME FEATURES (|normalized| > 10):")
+                    for idx in extreme_indices[:10]:  # Show top 10
+                        raw_val = flat_features[idx]
+                        norm_val = flat_norm[idx]
+                        mean_val = self.hirevae_mean[idx]
+                        std_val = self.hirevae_std[idx]
+                        print(f"    Feature {idx}: raw={raw_val:.4f}, norm={norm_val:.2f}")
+                        print(f"      training mean={mean_val:.4f}, std={std_val:.4f}")
+
+                # Find the max value feature
+                max_idx = np.argmax(np.abs(flat_features))
+                max_val = flat_features[max_idx]
+                if abs(max_val) > 1000:
+                    print(f"\n  🔴 MAX VALUE FEATURE: idx={max_idx}, value={max_val:.4f}")
+                    print(f"      training mean={self.hirevae_mean[max_idx]:.4f}, std={self.hirevae_std[max_idx]:.4f}")
 
                 return normalized
 
