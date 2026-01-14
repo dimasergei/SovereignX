@@ -769,9 +769,15 @@ class MLSignalAdapter:
                     print(f"\n  🔴 MAX VALUE FEATURE: idx={max_idx}, value={max_val:.4f}")
                     print(f"      training mean={self.hirevae_mean[max_idx]:.4f}, std={self.hirevae_std[max_idx]:.4f}")
 
+                # Clip to ±5 std to prevent extreme outliers from breaking model predictions
+                normalized = np.clip(normalized, -5.0, 5.0)
                 return normalized
 
-            return (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
+            # Non-debug path: normalize and clip
+            normalized = (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
+            # Clip to ±5 std to prevent extreme outliers from breaking model predictions
+            normalized = np.clip(normalized, -5.0, 5.0)
+            return normalized
         return features
 
     def get_ml_prediction(
