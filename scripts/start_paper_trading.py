@@ -27,6 +27,7 @@ import signal
 import sys
 import time
 import requests
+import pandas as pd
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any, Tuple
