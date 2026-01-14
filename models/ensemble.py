@@ -193,7 +193,7 @@ class EnsembleMetaLearner:
         elif weighted_confidence < self.min_confidence:
             action = "neutral"
             position_scalar = 0.0
-        elif abs(weighted_direction) < 0.2:
+        elif abs(weighted_direction) < 0.15:
             action = "neutral"
             position_scalar = 0.0
         else:
