@@ -169,21 +169,19 @@ class MultiAlphaEngine:
         atr = self._atr(high, low, close, 14)
 
         # LONG: Only in macro bullish environment
-        if macro_bullish and ema50_slope > 0.02:  # Loosened for M15 scalping
+        if macro_bullish and ema50_slope > 0.005:  # Very loose for signal generation
             # Standard trend following: price > EMA20 > EMA50 with momentum
-            if close[-1] > ema20 > ema50 and roc_10 > 0.15:  # Loosened for signals
-                recent_high = max(close[-5:])
-                if close[-1] < recent_high * 1.01:  # Tighter: was 1.02
-                    confidence = min(0.85, 0.65 + roc_10 / 6)  # Higher base confidence
-                    return AlphaSignal(
-                        strategy=StrategyType.TREND,
-                        direction=1.0,
-                        confidence=confidence,
-                        expected_move=atr / close[-1] * 100 * 3.0,
-                        holding_period=10,
-                        stop_distance=1.5,
-                        entry_reason="trend_momentum_long"
-                    )
+            if close[-1] > ema20 > ema50 and roc_10 > 0.05:  # Very loose threshold
+                confidence = min(0.85, 0.60 + roc_10 / 4)
+                return AlphaSignal(
+                    strategy=StrategyType.TREND,
+                    direction=1.0,
+                    confidence=confidence,
+                    expected_move=atr / close[-1] * 100 * 3.0,
+                    holding_period=10,
+                    stop_distance=1.5,
+                    entry_reason="trend_momentum_long"
+                )
 
             # DISABLED: Pullback entries too risky - only momentum entries
             # if close[-1] < ema20 and close[-1] > ema50 and roc_5 > -0.3:
@@ -193,20 +191,18 @@ class MultiAlphaEngine:
 
         # SHORT: Only in macro bearish environment
         # CRYPTO: NEVER SHORT - the edge is riding trends, not fading them
-        elif macro_bearish and ema50_slope < -0.02 and not is_crypto:  # Loosened for M15
-            if close[-1] < ema20 < ema50 and roc_10 < -0.15:  # Loosened for signals
-                recent_low = min(close[-5:])
-                if close[-1] > recent_low * 0.99:  # Tighter: was 0.98
-                    confidence = min(0.85, 0.65 + abs(roc_10) / 6)  # Higher base confidence
-                    return AlphaSignal(
-                        strategy=StrategyType.TREND,
-                        direction=-1.0,
-                        confidence=confidence,
-                        expected_move=atr / close[-1] * 100 * 3.0,
-                        holding_period=10,
-                        stop_distance=1.5,
-                        entry_reason="trend_momentum_short"
-                    )
+        elif macro_bearish and ema50_slope < -0.005 and not is_crypto:  # Very loose
+            if close[-1] < ema20 < ema50 and roc_10 < -0.05:  # Very loose threshold
+                confidence = min(0.85, 0.60 + abs(roc_10) / 4)
+                return AlphaSignal(
+                    strategy=StrategyType.TREND,
+                    direction=-1.0,
+                    confidence=confidence,
+                    expected_move=atr / close[-1] * 100 * 3.0,
+                    holding_period=10,
+                    stop_distance=1.5,
+                    entry_reason="trend_momentum_short"
+                )
 
             # DISABLED: Rally entries too risky - only momentum entries
             # if close[-1] > ema20 and close[-1] < ema50 and roc_5 < 2:
