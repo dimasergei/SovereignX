@@ -5,7 +5,7 @@ Sovereign V5 LIVE Trading Runner - GFT Account
 ⚠️  LIVE TRADING - REAL MONEY AT RISK ⚠️
 
 Configuration:
-- Account: GFT_1 ($10,000)
+- Account: GFT_2 ($10,000)
 - Strategy: Mean Reversion ONLY
 - Symbols: EURUSD, GBPUSD, AUDUSD, USDCAD (4 pairs, backtest-optimized)
 - Sessions: Asian (11 PM - 4 AM) + London (4 AM - 8 AM) EST
@@ -191,19 +191,19 @@ TELEGRAM_CHAT_IDS = [7898079111]
 # MT5 Configuration - GFT LIVE ACCOUNT
 # LIVE TRADING ENABLED - Real money at risk
 USE_MT5_DATA = True
-MT5_LOGIN = gft_account_1.MT5_LOGIN          # 314329147
-MT5_PASSWORD = gft_account_1.MT5_PASSWORD    # GFT credentials
-MT5_SERVER = gft_account_1.MT5_SERVER        # GoatFunded-Server
-MT5_PATH = gft_account_1.MT5_PATH            # GFT MT5 terminal path
+MT5_LOGIN = gft_account_2.MT5_LOGIN
+MT5_PASSWORD = gft_account_2.MT5_PASSWORD
+MT5_SERVER = gft_account_2.MT5_SERVER
+MT5_PATH = gft_account_2.MT5_PATH
 
-# Account configurations - LIVE TRADING ON GFT_1
+# Account configurations - LIVE TRADING ON GFT_2
 # Mean reversion only, 4 symbols, Asian+London sessions, XGBoost filter
 ACCOUNTS = [
     {
-        "name": "GFT_1",
+        "name": "GFT_2",
         "initial_balance": 10000.0,  # USD
         "account_type": "GFT",
-        "config": gft_account_1,
+        "config": gft_account_2,
     },
 ]
 
