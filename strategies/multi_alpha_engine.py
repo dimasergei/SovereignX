@@ -130,13 +130,6 @@ class MultiAlphaEngine:
                 signals.append(leadlag_signal)
                 self.signal_counts[StrategyType.LEAD_LAG] += 1
 
-        # One-liner debug summary
-        t = trend_signal.direction if trend_signal else '-'
-        m = mr_signal.direction if mr_signal else '-'
-        b = breakout_signal.direction if breakout_signal else '-'
-        l = leadlag_signal.direction if leadlag_signal else '-'
-        print(f"[ALPHA] {symbol}: TREND={t} MR={m} BRK={b} LL={l} | {len(signals)} signals", flush=True)
-
         # Combine signals
         return self._combine_signals(signals, df)
 

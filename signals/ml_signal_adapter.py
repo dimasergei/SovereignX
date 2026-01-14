@@ -986,55 +986,6 @@ class MLSignalAdapter:
                 if not rejection_reasons:
                     self._debug_rejection_counts['passed'] += 1
 
-                # Print every 50th signal only (reduced verbosity)
-                if self._debug_signal_count % 50 == 0:
-                    print(f"\n{'='*60}")
-                    print(f"[DEBUG SIGNAL #{self._debug_signal_count}] {symbol}")
-                    print(f"{'='*60}")
-                    print(f"Feature tensor shape: {features_tensor.shape}")
-                    print(f"\nModel Predictions:")
-                    print(f"  {'Model':<12} {'Direction':>10} {'Confidence':>12}")
-                    print(f"  {'-'*36}")
-                    for model_name in ['hirevae', 'mamba', 'dt', 'ppo']:
-                        if model_name in predictions:
-                            dir_val = predictions[model_name]
-                            conf_val = confidences.get(model_name, 0.0)
-                            dir_str = f"{dir_val:+.3f}"
-                            conf_str = f"{conf_val:.3f}"
-                            print(f"  {model_name:<12} {dir_str:>10} {conf_str:>12}")
-                        else:
-                            print(f"  {model_name:<12} {'N/A':>10} {'N/A':>12}")
-
-                    print(f"\nMeta-Learner Weights: {meta_weights}")
-                    print(f"\nFinal Values:")
-                    print(f"  Direction:   {final_direction:+.4f}")
-                    print(f"  Confidence:  {final_confidence:.4f}")
-                    print(f"  Agreement:   {agreement:.4f} (directional models only)")
-                    print(f"  Regime:      {regime_name} (conf: {regime_conf:.3f})")
-
-                    if rejection_reasons:
-                        print(f"\n  ❌ WOULD BE REJECTED: {', '.join(rejection_reasons)}")
-                    else:
-                        print(f"\n  ✅ PASSES ALL FILTERS")
-
-                    # Every 50 signals, print summary stats
-                    if self._debug_signal_count % 50 == 0:
-                        print(f"\n{'='*60}")
-                        print(f"[DEBUG SUMMARY - After {self._debug_signal_count} signals]")
-                        print(f"{'='*60}")
-                        total = sum(self._debug_rejection_counts.values())
-                        for reason, count in self._debug_rejection_counts.items():
-                            pct = (count / total * 100) if total > 0 else 0
-                            print(f"  {reason:<20}: {count:>5} ({pct:>5.1f}%)")
-
-                        if self._debug_confidence_history:
-                            confs = np.array(self._debug_confidence_history[-100:])
-                            print(f"\nConfidence Stats (last 100):")
-                            print(f"  Min: {confs.min():.4f}, Max: {confs.max():.4f}")
-                            print(f"  Mean: {confs.mean():.4f}, Std: {confs.std():.4f}")
-                            print(f"  Median: {np.median(confs):.4f}")
-                            pct_above_thresh = (confs >= self.confidence_threshold).mean() * 100
-                            print(f"  Above threshold ({self.confidence_threshold}): {pct_above_thresh:.1f}%")
             # =========== END DEBUG ===========
 
             # Cache result
