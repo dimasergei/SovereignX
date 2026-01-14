@@ -2110,8 +2110,20 @@ class PaperTradingRunner:
                     min_sl_floor = 0.0010  # 10 pips for others
                     min_tp_floor = 0.0010
 
-                expected_sl_dist = max(atr_for_filter * STOP_LOSS_ATR_MULT, min_sl_floor)
-                expected_tp_dist = max(atr_for_filter * TAKE_PROFIT_ATR_MULT, min_tp_floor)
+                raw_sl = atr_for_filter * STOP_LOSS_ATR_MULT
+                raw_tp = atr_for_filter * TAKE_PROFIT_ATR_MULT
+                expected_sl_dist = max(raw_sl, min_sl_floor)
+                expected_tp_dist = max(raw_tp, min_tp_floor)
+
+                # Log floor application (INFO so it's visible)
+                floor_applied = expected_tp_dist > raw_tp
+                if floor_applied:
+                    self.logger.info(f"[FLOOR] {sig.symbol}: TP floored {raw_tp:.5f} -> {expected_tp_dist:.5f} (10 pips)")
+
+                # Log spread % for debugging
+                if current_spread > 0 and expected_tp_dist > 0:
+                    spread_pct = (current_spread / expected_tp_dist) * 100
+                    self.logger.info(f"[SPREAD] {sig.symbol}: spread={current_spread:.5f}, TP={expected_tp_dist:.5f}, spread={spread_pct:.1f}% of TP")
 
                 # Build market data for filters (including R:R info for spread filter)
                 market_data = MarketData(
