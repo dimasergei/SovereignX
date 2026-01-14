@@ -1668,20 +1668,22 @@ def create_gft_rules(
         initial_balance=initial_balance,
 
         # Total Drawdown - 6% trailing from EQUITY (not balance)
+        # NO BUFFER - trade up to actual limit to test real performance
         max_overall_drawdown_pct=6.0,
-        guardian_drawdown_pct=5.0,  # 1% safety buffer
+        guardian_drawdown_pct=6.0,  # NO BUFFER - actual limit
         drawdown_reference="equity",  # CRITICAL: GFT uses equity, not balance
 
         # Daily Drawdown - 3% (resets 5 PM EST)
+        # NO BUFFER - trade up to actual limit
         max_daily_loss_pct=3.0,
-        guardian_daily_loss_pct=2.5,  # 0.5% safety buffer
+        guardian_daily_loss_pct=3.0,  # NO BUFFER - actual limit
         daily_reset_time="17:00",  # 5 PM
         daily_reset_timezone="US/Eastern",  # EST/EDT
 
         # Per-Trade Floating Loss - 2% HARD BREACH
-        # This is the most dangerous rule - immediate account closure
+        # KEEP 0.5% BUFFER HERE - this is immediate account closure
         max_trade_floating_loss_pct=2.0,
-        guardian_trade_floating_loss_pct=1.5,  # 0.5% safety buffer - CRITICAL
+        guardian_trade_floating_loss_pct=1.5,  # Keep buffer - HARD BREACH risk
 
         # Consistency Rule - 15% (blocks payout only)
         consistency_max_single_day_pct=15.0,

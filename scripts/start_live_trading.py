@@ -1,80 +1,59 @@
 #!/usr/bin/env python3
 """
-Sovereign V5 LIVE Trading Runner - FULL ML SYSTEM
+Sovereign V5 LIVE Trading Runner - GFT Account
 
-Multi-layer signal generation with maximum feature confluence:
-1. ML SIGNAL GENERATOR: Multi-Alpha Engine (4 strategies) + ML Signal Adapter
-   - Trend Following, Mean Reversion, Breakout, Lead-Lag
-   - ML filtering in 'confirm' mode (rule-based AND ML must agree)
-2. FOREX ALTERNATIVE DATA: COT positioning, carry trades, risk sentiment
-3. REGIME FILTER: Skip choppy markets, boost in trending regimes
-4. CORRELATION CHECK: Prevent currency over-concentration
-5. ORDER FLOW: Microstructure liquidity confirmation
-6. SIGNAL FILTERS: Kelly sizing, spread filter, time filter
-7. CONTINUOUS LEARNING: Record trade outcomes for model improvement
-8. R:R = 2:1 (TP=2 ATR, SL=1 ATR)
+⚠️  LIVE TRADING - REAL MONEY AT RISK ⚠️
 
-Forex Only Mode - Maximum leverage (30:1), tightest spreads.
+Configuration:
+- Account: GFT_2 ($10,000)
+- Strategy: Mean Reversion ONLY
+- Symbols: EURUSD, GBPUSD, AUDUSD, USDCAD (4 pairs, backtest-optimized)
+- Sessions: Asian (11 PM - 4 AM) + London (4 AM - 8 AM) EST
+- Filters: XGBoost (78.4% CV), Spread (30%), Session
+
+Risk Management:
+- 0.5% risk per trade
+- 1:1 R:R (1 ATR SL/TP, 10 pip floor)
+- Daily DD limit: 3% (no buffer)
+- Total DD limit: 6% (no buffer)
+- Per-trade floating: 1.5% guardian (2% hard breach)
 
 Usage:
-    python scripts/start_live_trading.py --live --account=ALL
-    python scripts/start_live_trading.py --live --account=GFT_1
-    python scripts/start_live_trading.py --live --account=DEMO_1
+    python scripts/start_live_trading.py
 
-Press Ctrl+C to stop gracefully.
+Press Ctrl+C to stop and get final report.
 """
 
+import json
+import logging
 import os
+import signal
 import sys
+import time
+import requests
+import pandas as pd
+from dataclasses import asdict
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Any, Tuple
 
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Fix Windows console Unicode encoding
+# Fix Windows console Unicode encoding for emoji support
 if sys.platform == 'win32':
-    sys.stdin.reconfigure(encoding='utf-8')
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
 
-# Standard library imports
-import logging
-import signal
-import time
-import json
-import glob
-import asyncio
-import requests
-import numpy as np
-import pandas as pd
-from datetime import datetime, timedelta
-from typing import List, Dict, Optional
-
-# ============================================================================
-# CORE IMPORTS
-# ============================================================================
-
-# MT5 connector
-try:
-    from core.mt5_connector import MT5Connector, MT5Credentials
-    MT5_AVAILABLE = True
-except ImportError:
-    MT5_AVAILABLE = False
-
-# Position sizer
+from core.paper_executor import PaperExecutor, AccountState
+from core.live_executor import LiveExecutor
+from data.paper_fetcher import PaperDataFetcher
+from signals.generator import SignalGenerator, TradingSignal
+from core.news_calendar import get_news_calendar
 from core.position_sizer import PositionSizer
 
 # ============================================================================
-# ADVANCED ML/SIGNAL IMPORTS - FULL SYSTEM POWER
+# ADVANCED FEATURE IMPORTS - Previously implemented but not wired
 # ============================================================================
-
-# Signal Generator (Multi-Alpha Engine + ML Signal Adapter integration)
-try:
-    from signals.generator import SignalGenerator, TradingSignal
-    from data.paper_fetcher import PaperDataFetcher
-    SIGNAL_GENERATOR_AVAILABLE = True
-except ImportError as e:
-    SIGNAL_GENERATOR_AVAILABLE = False
-    logging.warning(f"Signal generator not available: {e}")
 
 # Signal Filters (Kelly, disagreement sizing, spread filter, time filter, volatility)
 try:
@@ -117,6 +96,14 @@ except ImportError as e:
     CONTINUOUS_LEARNING_AVAILABLE = False
     logging.warning(f"Continuous learning not available: {e}")
 
+# Model Calibrator (tracks ML model performance, calibrates confidence)
+try:
+    from core.model_calibrator import ModelCalibrator
+    MODEL_CALIBRATOR_AVAILABLE = True
+except ImportError as e:
+    MODEL_CALIBRATOR_AVAILABLE = False
+    logging.warning(f"Model calibrator not available: {e}")
+
 # Order Flow Analyzer (microstructure signals)
 try:
     from signals.microstructure.order_flow import OrderFlowAnalyzer, LiquidityState
@@ -141,7 +128,23 @@ except ImportError as e:
     FOREX_ALT_AVAILABLE = False
     logging.warning(f"Forex alternative data not available: {e}")
 
-# Market Calibrator (lossless parameter derivation from market data)
+# Signal Logger for XGBoost Training Data Collection
+try:
+    from signals.signal_logger import get_signal_logger, SignalLogger
+    SIGNAL_LOGGER_AVAILABLE = True
+except ImportError as e:
+    SIGNAL_LOGGER_AVAILABLE = False
+    logging.warning(f"Signal logger not available: {e}")
+
+# XGBoost Signal Filter (trained on backtest data)
+try:
+    from signals.xgboost_filter import get_xgboost_filter, XGBoostFilter
+    XGBOOST_FILTER_AVAILABLE = True
+except ImportError as e:
+    XGBOOST_FILTER_AVAILABLE = False
+    logging.warning(f"XGBoost filter not available: {e}")
+
+# Market Calibrator (lossless parameter derivation)
 try:
     from core.lossless.calibrator import MarketCalibrator
     CALIBRATOR_AVAILABLE = True
@@ -157,19 +160,418 @@ except ImportError as e:
     REGIME_DETECTOR_AVAILABLE = False
     logging.warning(f"Regime detector not available: {e}")
 
-# Online Learning Safeguards
+# Crypto module imports
 try:
-    from core.online_learning_safeguards import OnlineSafeguard
-    SAFEGUARDS_AVAILABLE = True
-except ImportError as e:
-    SAFEGUARDS_AVAILABLE = False
-    logging.warning(f"Online learning safeguards not available: {e}")
+    from crypto import CryptoStrategyEngine, CryptoRegimeDetector
+    CRYPTO_AVAILABLE = True
+except ImportError:
+    CRYPTO_AVAILABLE = False
 
-# News Calendar
-from core.news_calendar import get_news_calendar
+# MT5 imports (optional - for real data)
+try:
+    from core.mt5_connector import MT5Connector, MT5Credentials
+    from data.mt5_fetcher import MT5DataFetcher
+    MT5_AVAILABLE = True
+except ImportError:
+    MT5_AVAILABLE = False
+
+# Account config imports
+from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
+from config import demo_account  # Forex.com Canada demo for paper trading
+
 
 # ============================================================================
-# TELEGRAM NOTIFIER - Simple HTTP-based notifications
+# CONFIGURATION
+# ============================================================================
+
+# Telegram Configuration
+TELEGRAM_BOT_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
+TELEGRAM_CHAT_IDS = [7898079111]
+
+# MT5 Configuration - GFT LIVE ACCOUNT
+# LIVE TRADING ENABLED - Real money at risk
+USE_MT5_DATA = True
+MT5_LOGIN = gft_account_2.MT5_LOGIN
+MT5_PASSWORD = gft_account_2.MT5_PASSWORD
+MT5_SERVER = gft_account_2.MT5_SERVER
+MT5_PATH = gft_account_2.MT5_PATH
+
+# Account configurations - LIVE TRADING ON GFT_2
+# Mean reversion only, 4 symbols, Asian+London sessions, XGBoost filter
+ACCOUNTS = [
+    {
+        "name": "GFT_2",
+        "initial_balance": 10000.0,  # USD
+        "account_type": "GFT",
+        "config": gft_account_2,
+    },
+]
+
+# =============================================================================
+# TRADING SYMBOLS - GFT uses ".x" suffix (e.g., EURUSD.x)
+# =============================================================================
+
+# METALS
+METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
+
+# FOREX ONLY - GFT MT5 uses ".x" suffix
+# BACKTEST OPTIMIZED: Only pairs with >50% win rate in backtest
+# Removed: USDJPY (45%), NZDUSD (42.9%), USDCHF (42.9%), EURJPY (41.9%), GBPJPY
+FOREX_SYMBOLS = [
+    "EURUSD.x",   # 52.4% WR - Most liquid, tightest spreads
+    "GBPUSD.x",   # 52.4% WR - Good volatility
+    "AUDUSD.x",   # 70.8% WR - Best performer
+    "USDCAD.x",   # 69.2% WR - Second best performer
+    # DISABLED based on backtest (<46% WR):
+    # "USDJPY.x",   # 45.0% WR
+    # "GBPJPY.x",   # Not tested, high volatility risk
+    # "NZDUSD.x",   # 42.9% WR
+    # "USDCHF.x",   # 42.9% WR
+    # "EURJPY.x",   # 41.9% WR
+    # "EURGBP.x",   # Previously disabled - 30% WR
+]
+
+# INDICES
+INDICES_SYMBOLS = [
+    "NAS100.x",   # Tech index (NASDAQ)
+    "SPX500.x",   # S&P 500
+    "US30.x",     # Dow Jones
+    "UK100.x",    # FTSE 100
+]
+
+# COMMODITIES
+COMMODITIES_SYMBOLS = [
+    "WTI.x",      # Crude oil - very volatile
+]
+
+# US STOCKS (CFD)
+STOCKS_SYMBOLS = [
+    "AAPL.x",     # Apple
+    "NVDA.x",     # NVIDIA
+    "TSLA.x",     # Tesla
+    "MSFT.x",     # Microsoft
+    "AMZN.x",     # Amazon
+    "META.x",     # Meta
+    "JPM.x",      # JPMorgan
+]
+
+# CRYPTO - Disabled for Forex.com demo (crypto only available on GFT/The5ers)
+CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
+CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x"]  # For paper trading (GFT MT5)
+CRYPTO_ENABLED = False  # Forex.com demo doesn't have crypto
+
+# FOREX ONLY - matches live trading exactly (no metals, indices, stocks)
+SYMBOLS = FOREX_SYMBOLS
+
+# ============================================================================
+# THE5ERS SYMBOL MAPPING
+# ============================================================================
+# GFT MT5 uses .x suffix, THE5ERS MT5 uses different naming conventions
+# Special mappings for symbols that differ beyond just removing .x suffix
+THE5ERS_SYMBOL_MAP = {
+    # Oil symbols have completely different names on THE5ERS
+    "WTI.x": "XTIUSD",      # WTI Crude Oil → XTIUSD
+    "BRENT.x": "XBRUSD",    # Brent Crude Oil → XBRUSD
+    # Add any other special mappings here as needed
+}
+
+def get_the5ers_symbol(gft_symbol: str) -> str:
+    """Convert GFT symbol to THE5ERS symbol format."""
+    if gft_symbol in THE5ERS_SYMBOL_MAP:
+        return THE5ERS_SYMBOL_MAP[gft_symbol]
+    # Default: just remove .x suffix
+    return gft_symbol.replace(".x", "")
+
+# Combined symbols for The5ers (with proper mapping)
+THE5ERS_SYMBOLS = [get_the5ers_symbol(s) for s in SYMBOLS] + CRYPTO_SYMBOLS
+
+# =============================================================================
+# MARKET HOURS (all times in EST/EDT)
+# =============================================================================
+# Market hours by asset class
+# Note: MT5 may have slightly different hours based on broker
+
+MARKET_HOURS = {
+    # Forex: 24/5 (Sunday 5pm EST - Friday 5pm EST)
+    "forex": {
+        "open_days": [0, 1, 2, 3, 4, 6],  # Mon-Fri + Sunday evening
+        "sunday_open": 17,  # 5pm EST
+        "friday_close": 17,  # 5pm EST
+        "24h": True,
+    },
+    # US Stocks: 9:30am-4pm EST Mon-Fri (no extended hours for CFD)
+    "stocks": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "open_hour": 9,
+        "open_minute": 30,
+        "close_hour": 16,
+        "close_minute": 0,
+    },
+    # US Indices: ~23 hrs/day with 1hr break (varies by broker)
+    "indices": {
+        "open_days": [0, 1, 2, 3, 4, 6],  # Mon-Fri + Sunday evening
+        "sunday_open": 18,  # 6pm EST Sunday
+        "friday_close": 17,  # 5pm EST Friday
+        "break_start": 17,  # 5pm EST daily
+        "break_end": 18,    # 6pm EST daily
+        "24h": True,
+    },
+    # UK100: London hours 3am-11:30am EST + US overlap
+    "uk100": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "open_hour": 3,
+        "open_minute": 0,
+        "close_hour": 16,
+        "close_minute": 0,
+    },
+    # Oil: Specific session hours
+    "oil": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "sunday_open": 18,  # 6pm EST Sunday
+        "friday_close": 17,  # 5pm EST Friday
+        "24h": True,
+    },
+    # Metals: 23 hrs/day
+    "metals": {
+        "open_days": [0, 1, 2, 3, 4],  # Mon-Fri
+        "sunday_open": 18,  # 6pm EST Sunday
+        "friday_close": 17,  # 5pm EST Friday
+        "24h": True,
+    },
+    # Crypto: 24/7
+    "crypto": {
+        "open_days": [0, 1, 2, 3, 4, 5, 6],  # Every day
+        "24h": True,
+        "always_open": True,
+    },
+}
+
+
+def get_market_type(symbol: str) -> str:
+    """Determine market type from symbol."""
+    # Strip broker suffixes (.x for GFT, . for Forex.com)
+    symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
+
+    # Crypto
+    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return "crypto"
+
+    # Stocks
+    stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META']
+    if any(stock in symbol_upper for stock in stock_symbols):
+        return "stocks"
+
+    # UK100
+    if 'UK100' in symbol_upper:
+        return "uk100"
+
+    # Indices
+    if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'DOW']):
+        return "indices"
+
+    # Oil (includes XTIUSD/XBRUSD for THE5ERS)
+    if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'OIL', 'XTI', 'XBR']):
+        return "oil"
+
+    # Metals
+    if 'XAU' in symbol_upper or 'XAG' in symbol_upper:
+        return "metals"
+
+    # Default to forex
+    return "forex"
+
+
+def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, str]:
+    """
+    Check if market is open for trading.
+
+    Args:
+        symbol: Trading symbol
+        current_time: Time to check (defaults to now EST)
+
+    Returns:
+        Tuple of (is_open: bool, reason: str)
+    """
+    try:
+        import pytz
+        est = pytz.timezone('US/Eastern')
+        if current_time is None:
+            current_time = datetime.now(est)
+        elif current_time.tzinfo is None:
+            current_time = est.localize(current_time)
+        else:
+            current_time = current_time.astimezone(est)
+    except ImportError:
+        # No pytz - use basic UTC offset for EST (UTC-5, ignoring DST)
+        # WARNING: This won't handle DST correctly
+        logging.warning("pytz not installed - market hours check may be inaccurate. Install with: pip install pytz")
+        import time
+        # Get current UTC time and subtract 5 hours for EST (approximate)
+        utc_now = datetime.utcnow()
+        # Simple EST approximation (doesn't handle DST)
+        current_time = utc_now.replace(hour=(utc_now.hour - 5) % 24)
+        if utc_now.hour < 5:
+            # Adjust day if we crossed midnight
+            current_time = current_time.replace(day=utc_now.day - 1 if utc_now.day > 1 else utc_now.day)
+
+    market_type = get_market_type(symbol)
+    hours = MARKET_HOURS.get(market_type, MARKET_HOURS["forex"])
+
+    # Crypto is always open
+    if hours.get("always_open"):
+        return True, "24/7 market"
+
+    weekday = current_time.weekday()  # 0=Monday, 6=Sunday
+    hour = current_time.hour
+    minute = current_time.minute
+
+    # Check if trading day
+    if weekday not in hours.get("open_days", [0, 1, 2, 3, 4]):
+        return False, f"Market closed (weekend)"
+
+    # For 24h markets, check Sunday open and Friday close
+    if hours.get("24h"):
+        # Sunday: check if after open time
+        if weekday == 6:  # Sunday
+            sunday_open = hours.get("sunday_open", 17)
+            if hour < sunday_open:
+                return False, f"Market opens Sunday {sunday_open}:00 EST"
+            return True, "Market open"
+
+        # Friday: check if before close time
+        if weekday == 4:  # Friday
+            friday_close = hours.get("friday_close", 17)
+            if hour >= friday_close:
+                return False, f"Market closed for weekend"
+
+        return True, "Market open"
+
+    # For regular hours markets (stocks)
+    open_hour = hours.get("open_hour", 9)
+    open_minute = hours.get("open_minute", 30)
+    close_hour = hours.get("close_hour", 16)
+    close_minute = hours.get("close_minute", 0)
+
+    current_minutes = hour * 60 + minute
+    open_minutes = open_hour * 60 + open_minute
+    close_minutes = close_hour * 60 + close_minute
+
+    if current_minutes < open_minutes:
+        return False, f"Market opens {open_hour}:{open_minute:02d} EST"
+    if current_minutes >= close_minutes:
+        return False, f"Market closed after {close_hour}:{close_minute:02d} EST"
+
+    return True, "Market open"
+
+
+# ============================================================================
+# SESSION FILTER - BACKTEST OPTIMIZED (EST timezone)
+# ============================================================================
+def is_good_trading_session() -> Tuple[bool, str]:
+    """
+    Check if current time is in a good trading session.
+
+    IMPORTANT: All times are in EST (US Eastern).
+    BACKTEST OPTIMIZED based on mean reversion win rates.
+
+    ALLOWED sessions (EST):
+    - Asian Session: 11:00 PM - 4:00 AM (63.9% WR - BEST)
+    - London Session: 4:00 AM - 8:00 AM (55.4% WR - Good)
+
+    BLOCKED sessions (EST):
+    - NY Morning: 8:00 AM - 12:00 PM (32.6% WR - LOSING EDGE)
+    - Dead Zone: 12:00 PM - 11:00 PM (Low liquidity, spreads)
+
+    Returns:
+        (is_good, reason): Tuple of boolean and description
+    """
+    try:
+        import pytz
+        est = pytz.timezone('US/Eastern')
+        hour = datetime.now(est).hour
+    except ImportError:
+        # Fallback: approximate EST as UTC-5
+        utc_hour = datetime.utcnow().hour
+        hour = (utc_hour - 5) % 24
+
+    # ALLOWED: Asian Session (11 PM - 4 AM) - 63.9% WR
+    if 23 <= hour or hour < 4:
+        return True, "Asian Session (63.9% WR) - BEST session"
+
+    # ALLOWED: London Session (4 AM - 8 AM) - 55.4% WR
+    elif 4 <= hour < 8:
+        return True, "London Session (55.4% WR) - Good"
+
+    # BLOCKED: NY Morning (8 AM - 12 PM) - 32.6% WR - LOSING EDGE
+    elif 8 <= hour < 12:
+        return False, "NY Morning (8 AM - 12 PM) - 32.6% WR - BLOCKED"
+
+    # BLOCKED: Dead Zone (12 PM - 11 PM)
+    elif 12 <= hour < 23:
+        return False, "Dead Zone (12 PM - 11 PM) - Low liquidity - BLOCKED"
+
+    else:
+        return False, "Unknown session"
+
+
+# Trading parameters
+TIMEFRAME = "M15"
+CRYPTO_TIMEFRAME = "H1"  # Use 1H for crypto (less noise)
+BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet decomposition (69 features)
+CRYPTO_BARS_TO_FETCH = 256  # Need 256+ bars for 5-level wavelet (same as forex)
+SCAN_INTERVAL_SECONDS = 1  # Scan every 1 second for max responsiveness (logs only on signals/trades)
+STATUS_LOG_INTERVAL_SECONDS = 300  # Log status every 5 minutes
+TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
+STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
+DAILY_REPORT_HOUR = 17  # 5 PM for daily report
+
+# Risk Management - 1:1 R:R with minimum pip floor
+# SL = 1.0 ATR, TP = 1.0 ATR (both min 10 pips)
+# 10-pip floor ensures spread < 30% of TP (e.g., 1.6 pip spread = 16%)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL
+TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP
+TRAILING_STOP_ATR = 0.5       # Trailing stop at 0.5 ATR once in profit
+SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
+RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
+# 1:1 R:R with 10-pip floor is sustainable at 55% win rate
+
+# Time-based exit - DISABLED
+TIME_EXIT_ENABLED = False
+
+# Paths
+LOGS_DIR = "logs"
+STATE_DIR = "storage/state"
+
+
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+
+def get_price_decimals(symbol: str) -> int:
+    """Get appropriate decimal places for price display based on symbol type."""
+    symbol_upper = symbol.upper().replace('.X', '')
+    # Forex pairs need 4-5 decimals (JPY pairs use 2-3)
+    if 'JPY' in symbol_upper:
+        return 3
+    elif any(fx in symbol_upper for fx in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF']):
+        return 5
+    # Metals
+    elif 'XAU' in symbol_upper:
+        return 2
+    elif 'XAG' in symbol_upper:
+        return 3
+    # Indices
+    elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100']):
+        return 2
+    # Crypto
+    elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+        return 2
+    # Default
+    return 2
+
+
+# ============================================================================
+# TELEGRAM NOTIFIER WITH COMMAND HANDLING
 # ============================================================================
 
 class TelegramNotifier:
@@ -181,7 +583,7 @@ class TelegramNotifier:
         self.enabled = bool(bot_token and chat_ids)
         self.logger = logging.getLogger('Telegram')
         self.last_update_id = 0
-        self.runner = None  # Will be set by LiveTradingRunner
+        self.runner = None  # Will be set by PaperTradingRunner
 
         if not self.enabled:
             self.logger.warning("Telegram notifications disabled (no token/chat_ids)")
@@ -212,6 +614,44 @@ class TelegramNotifier:
                 success = False
 
         return success
+
+    def send_startup(self, accounts: List[Dict], symbols: List[str]):
+        """Send startup notification."""
+        total_balance = sum(a['initial_balance'] for a in accounts)
+
+        msg = (
+            "🚀 <b>SOVEREIGN V5 - PAPER TRADING STARTED</b>\n\n"
+            f"📊 <b>Accounts:</b>\n"
+        )
+        for acc in accounts:
+            msg += f"  • {acc['name']}: ${acc['initial_balance']:,.0f} ({acc['account_type']})\n"
+
+        msg += f"\n💰 <b>Total Capital:</b> ${total_balance:,.0f}\n"
+        msg += f"📈 <b>Symbols:</b> {', '.join(symbols)}\n"
+        msg += f"⏰ <b>Scan Interval:</b> {SCAN_INTERVAL_SECONDS}s\n"
+        msg += f"\n✅ Ready to trade!"
+
+        self.send(msg)
+
+    def send_shutdown(self, summary: Dict):
+        """Send shutdown notification with summary."""
+        msg = (
+            "🛑 <b>SOVEREIGN V5 - PAPER TRADING STOPPED</b>\n\n"
+            f"⏱ <b>Runtime:</b> {summary.get('runtime', 'N/A')}\n"
+            f"📊 <b>Signals:</b> {summary.get('total_signals', 0)}\n"
+            f"📈 <b>Trades:</b> {summary.get('total_trades', 0)}\n\n"
+        )
+
+        for name, data in summary.get('accounts', {}).items():
+            pnl = data.get('total_pnl', 0)
+            pnl_emoji = "🟢" if pnl >= 0 else "🔴"
+            msg += f"{pnl_emoji} <b>{name}:</b> ${pnl:+,.2f}\n"
+
+        total_pnl = summary.get('total_pnl', 0)
+        total_emoji = "🟢" if total_pnl >= 0 else "🔴"
+        msg += f"\n{total_emoji} <b>Total P&L:</b> ${total_pnl:+,.2f}"
+
+        self.send(msg)
 
     def _get_price_decimals(self, symbol: str) -> int:
         """Get appropriate decimal places for price display based on symbol type."""
@@ -247,6 +687,42 @@ class TelegramNotifier:
         )
         self.send(msg)
 
+    def send_status(self, accounts: Dict[str, AccountState], runtime: str):
+        """Send periodic status update."""
+        total_equity = sum(s.equity for s in accounts.values())
+        total_pnl = sum(s.realized_pnl + s.unrealized_pnl for s in accounts.values())
+        total_positions = sum(s.open_positions for s in accounts.values())
+
+        pnl_emoji = "🟢" if total_pnl >= 0 else "🔴"
+
+        msg = (
+            f"📊 <b>STATUS UPDATE</b>\n\n"
+            f"⏱ <b>Runtime:</b> {runtime}\n"
+            f"💰 <b>Total Equity:</b> ${total_equity:,.2f}\n"
+            f"{pnl_emoji} <b>Total P&L:</b> ${total_pnl:+,.2f}\n"
+            f"📈 <b>Open Positions:</b> {total_positions}\n\n"
+        )
+
+        for name, state in accounts.items():
+            dd_warning = "⚠️" if state.current_dd_pct > 3 else ""
+            msg += (
+                f"<b>{name}:</b> ${state.equity:,.0f} | "
+                f"DD: {state.current_dd_pct:.1f}% {dd_warning}\n"
+            )
+
+        self.send(msg)
+
+    def send_compliance_warning(self, account: str, warning: str, dd_pct: float):
+        """Send compliance warning."""
+        msg = (
+            f"⚠️ <b>COMPLIANCE WARNING</b>\n\n"
+            f"📊 <b>Account:</b> {account}\n"
+            f"⚠️ <b>Warning:</b> {warning}\n"
+            f"📉 <b>Drawdown:</b> {dd_pct:.2f}%\n\n"
+            f"🛑 Trading may be paused soon!"
+        )
+        self.send(msg)
+
     def check_commands(self):
         """Check for incoming Telegram commands and process them."""
         if not self.enabled or not self.runner:
@@ -267,6 +743,9 @@ class TelegramNotifier:
                 return
 
             updates = data.get("result", [])
+            if updates:
+                self.logger.debug(f"Telegram: received {len(updates)} updates")
+
             for update in updates:
                 self.last_update_id = update["update_id"]
                 message = update.get("message", {})
@@ -275,11 +754,12 @@ class TelegramNotifier:
 
                 # Only respond to authorized chat IDs
                 if chat_id not in self.chat_ids:
+                    self.logger.warning(f"Telegram: unauthorized chat_id {chat_id} (authorized: {self.chat_ids})")
                     continue
 
                 # Process commands
                 if text.startswith("/"):
-                    self.logger.info(f"Telegram command: {text}")
+                    self.logger.info(f"Telegram command received: {text} from chat_id {chat_id}")
                     self._handle_command(text, chat_id)
 
         except Exception as e:
@@ -295,6 +775,8 @@ class TelegramNotifier:
             self._cmd_positions(chat_id)
         elif command == "/trades":
             self._cmd_trades(chat_id)
+        elif command == "/calibration" or command == "/cal":
+            self._cmd_calibration(chat_id)
         elif command == "/help":
             self._cmd_help(chat_id)
         elif command == "/ping":
@@ -321,161 +803,186 @@ class TelegramNotifier:
             "/status - Account summary & P&L\n"
             "/positions - Open positions\n"
             "/trades - Recent trade history\n"
+            "/cal - ML model calibration stats\n"
             "/ping - Check if bot is running\n"
             "/help - Show this help"
         )
         self._send_to(chat_id, msg)
 
     def _cmd_status(self, chat_id: int):
-        """Send status summary from ALL accounts (reads shared status files)."""
+        """Send status summary."""
+        if not self.runner:
+            self._send_to(chat_id, "❌ Runner not initialized")
+            return
+
+        runtime = str(datetime.now() - self.runner.start_time).split('.')[0]
         total_equity = 0
         total_pnl = 0
         total_positions = 0
-        total_signals = 0
-        total_trades = 0
-        accounts_found = []
 
-        msg = f"📊 <b>ALL ACCOUNTS STATUS</b>\n\n"
+        msg = f"📊 <b>ACCOUNT STATUS</b>\n\n"
+        msg += f"⏱ <b>Runtime:</b> {runtime}\n\n"
 
-        # Read all account status files
-        status_files = glob.glob("logs/account_status_*.json")
+        for name, executor in self.runner.executors.items():
+            state = executor.get_account_state()
+            pnl = state.realized_pnl + state.unrealized_pnl
+            total_equity += state.equity
+            total_pnl += pnl
+            total_positions += state.open_positions
 
-        if not status_files:
-            # Fallback to local runner if no status files
-            if self.runner:
-                for name, executor in self.runner.executors.items():
-                    state = executor.get_account_state()
-                    pnl = state.realized_pnl + state.unrealized_pnl
-                    total_equity += state.equity
-                    total_pnl += pnl
-                    total_positions += state.open_positions
-                    emoji = "🟢" if pnl >= 0 else "🔴"
-                    dd_warn = " ⚠️" if state.current_dd_pct > 3 else ""
-                    msg += (
-                        f"{emoji} <b>{name}</b>\n"
-                        f"   ${state.equity:,.0f} | P&L: ${pnl:+,.0f} | DD: {state.current_dd_pct:.1f}%{dd_warn}\n"
-                        f"   Positions: {state.open_positions}\n\n"
-                    )
-                total_signals = self.runner.total_signals
-                total_trades = self.runner.total_trades
-            else:
-                self._send_to(chat_id, "❌ No status data available")
-                return
-        else:
-            # Read from all status files (all accounts across terminals)
-            for status_file in sorted(status_files):
-                try:
-                    with open(status_file, 'r') as f:
-                        data = json.load(f)
+            emoji = "🟢" if pnl >= 0 else "🔴"
+            dd_warn = " ⚠️" if state.current_dd_pct > 3 else ""
 
-                    name = data.get('account', 'UNKNOWN')
-                    accounts_found.append(name)
-                    equity = data.get('equity', 0)
-                    pnl = data.get('pnl', 0)
-                    dd_pct = data.get('current_dd_pct', 0)
-                    positions = data.get('open_positions', 0)
-
-                    total_equity += equity
-                    total_pnl += pnl
-                    total_positions += positions
-                    total_signals += data.get('signals', 0)
-                    total_trades += data.get('trades', 0)
-
-                    emoji = "🟢" if pnl >= 0 else "🔴"
-                    dd_warn = " ⚠️" if dd_pct > 3 else ""
-
-                    # Check if data is stale (older than 2 minutes)
-                    updated = data.get('updated', '')
-                    stale = ""
-                    if updated:
-                        try:
-                            updated_time = datetime.fromisoformat(updated)
-                            if (datetime.now() - updated_time).total_seconds() > 120:
-                                stale = " ⏸"
-                        except:
-                            pass
-
-                    msg += (
-                        f"{emoji} <b>{name}</b>{stale}\n"
-                        f"   ${equity:,.0f} | P&L: ${pnl:+,.0f} | DD: {dd_pct:.1f}%{dd_warn}\n"
-                        f"   Positions: {positions}\n\n"
-                    )
-                except Exception as e:
-                    self.logger.warning(f"Error reading {status_file}: {e}")
+            msg += (
+                f"{emoji} <b>{name}</b>\n"
+                f"   Equity: ${state.equity:,.0f} | P&L: ${pnl:+,.0f}\n"
+                f"   DD: {state.current_dd_pct:.1f}%{dd_warn} | Pos: {state.open_positions}\n\n"
+            )
 
         total_emoji = "🟢" if total_pnl >= 0 else "🔴"
         msg += f"━━━━━━━━━━━━━━━━━━━━\n"
         msg += f"{total_emoji} <b>TOTAL:</b> ${total_equity:,.0f}\n"
         msg += f"💰 <b>P&L:</b> ${total_pnl:+,.2f}\n"
         msg += f"📈 <b>Positions:</b> {total_positions}\n"
-        msg += f"📊 <b>Signals:</b> {total_signals} | <b>Trades:</b> {total_trades}"
+        msg += f"📊 <b>Signals:</b> {self.runner.total_signals} | <b>Trades:</b> {self.runner.total_trades}"
 
         self._send_to(chat_id, msg)
 
     def _cmd_positions(self, chat_id: int):
-        """Send open positions from ALL accounts."""
-        msg = "📈 <b>ALL OPEN POSITIONS</b>\n\n"
+        """Send open positions with detailed risk info."""
+        if not self.runner:
+            self._send_to(chat_id, "❌ Runner not initialized")
+            return
+
+        msg = "📈 <b>OPEN POSITIONS</b>\n\n"
         total_positions = 0
+        total_risk_dollars = 0
 
-        # Read from all status files
-        status_files = glob.glob("logs/account_status_*.json")
+        for name, executor in self.runner.executors.items():
+            positions = executor.get_open_positions()
+            if not positions:
+                continue
 
-        if status_files:
-            for status_file in sorted(status_files):
-                try:
-                    with open(status_file, 'r') as f:
-                        data = json.load(f)
+            state = executor.get_account_state()
+            account_equity = state.equity
 
-                    name = data.get('account', 'UNKNOWN')
-                    positions = data.get('positions', [])
+            msg += f"<b>{name}</b>\n"
+            for pos in positions:
+                total_positions += 1
+                direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
+                emoji = "📈" if direction_str == "LONG" else "📉"
+                symbol_upper = pos.symbol.upper()
 
-                    if not positions:
-                        continue
+                # Calculate stop distance and risk
+                if direction_str == "LONG":
+                    stop_distance = pos.entry_price - pos.stop_loss
+                else:
+                    stop_distance = pos.stop_loss - pos.entry_price
 
-                    msg += f"<b>{name}</b>\n"
-                    for pos in positions:
-                        total_positions += 1
-                        direction_str = pos.get('direction', 'UNKNOWN')
-                        symbol = pos.get('symbol', '?')
-                        emoji = "📈" if direction_str == "LONG" else "📉"
-                        decimals = self._get_price_decimals(symbol)
-                        entry = pos.get('entry_price', 0)
-                        sl = pos.get('stop_loss', 0)
-                        tp = pos.get('take_profit', 0)
-                        pnl = pos.get('unrealized_pnl', 0)
-                        msg += (
-                            f"  {emoji} {symbol}\n"
-                            f"     {direction_str} @ {entry:.{decimals}f}\n"
-                            f"     SL: {sl:.{decimals}f} | TP: {tp:.{decimals}f}\n"
-                            f"     P&L: ${pnl:+,.2f}\n"
-                        )
-                    msg += "\n"
-                except Exception as e:
-                    self.logger.warning(f"Error reading {status_file}: {e}")
-        elif self.runner:
-            # Fallback to local runner
-            for name, executor in self.runner.executors.items():
-                positions = executor.get_open_positions()
-                if not positions:
-                    continue
-                msg += f"<b>{name}</b>\n"
-                for pos in positions:
-                    total_positions += 1
-                    direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
-                    emoji = "📈" if direction_str == "LONG" else "📉"
-                    decimals = self._get_price_decimals(pos.symbol)
-                    msg += (
-                        f"  {emoji} {pos.symbol}\n"
-                        f"     {direction_str} @ {pos.entry_price:.{decimals}f}\n"
-                        f"     SL: {pos.stop_loss:.{decimals}f} | TP: {pos.take_profit:.{decimals}f}\n"
-                        f"     P&L: ${pos.unrealized_pnl:+,.2f}\n"
-                    )
-                msg += "\n"
+                # Format size and calculate risk based on asset type
+                size_str, dollar_risk = self._format_position_size(
+                    symbol_upper, pos.size, pos.entry_price, stop_distance
+                )
+
+                risk_pct = (dollar_risk / account_equity * 100) if account_equity > 0 else 0
+                total_risk_dollars += dollar_risk
+
+                # Get proper decimal places for this symbol
+                decimals = self._get_price_decimals(pos.symbol)
+                msg += (
+                    f"  {emoji} {pos.symbol}\n"
+                    f"     {direction_str} {size_str} @ {pos.entry_price:.{decimals}f}\n"
+                    f"     SL: {pos.stop_loss:.{decimals}f} | TP: {pos.take_profit:.{decimals}f}\n"
+                    f"     Risk: ${dollar_risk:.0f} ({risk_pct:.2f}%) | P&L: ${pos.unrealized_pnl:+,.2f}\n"
+                )
+            msg += "\n"
 
         if total_positions == 0:
             msg += "No open positions."
+        else:
+            msg += f"<b>Total Risk:</b> ${total_risk_dollars:.0f}"
 
         self._send_to(chat_id, msg)
+
+    def _format_position_size(self, symbol: str, size: float, price: float, stop_distance: float) -> tuple:
+        """
+        Format position size for display and calculate dollar risk.
+
+        IMPORTANT: pos.size from PaperExecutor is in LOTS (or CFD units), NOT raw units.
+        - Forex 0.02 = 0.02 lots (2,000 units)
+        - WTI 5.18 = 5.18 lots (518 barrels)
+        - Gold 0.5 = 0.5 lots (50 oz)
+
+        Returns:
+            Tuple of (size_string, dollar_risk)
+        """
+        symbol = symbol.upper().replace('.X', '')
+
+        # Forex pairs (100,000 units per lot)
+        # size IS in lots, not units
+        if 'EUR' in symbol or 'GBP' in symbol or 'JPY' in symbol or 'USD' in symbol[:3]:
+            lots = size  # Already in lots!
+            contract_size = 100000
+            # dollar_risk = stop_distance * lots * contract_size
+            # For JPY pairs, stop is in yen, convert to USD approx
+            if 'JPY' in symbol:
+                # JPY pairs: stop in yen, ~156 yen per dollar
+                dollar_risk = abs(stop_distance) * lots * contract_size / 156
+            else:
+                dollar_risk = abs(stop_distance) * lots * contract_size
+            return f"{lots:.2f} lots", dollar_risk
+
+        # Gold (100 oz per lot)
+        elif 'XAU' in symbol:
+            lots = size  # Already in lots
+            oz = lots * 100
+            dollar_risk = abs(stop_distance) * oz  # stop in $/oz
+            return f"{oz:.1f} oz ({lots:.3f} lots)", dollar_risk
+
+        # Silver (5000 oz per lot)
+        elif 'XAG' in symbol:
+            lots = size  # Already in lots
+            oz = lots * 5000
+            dollar_risk = abs(stop_distance) * oz  # stop in $/oz
+            return f"{oz:.0f} oz ({lots:.3f} lots)", dollar_risk
+
+        # Oil/WTI (100 barrels per lot) - includes XTIUSD/XBRUSD (THE5ERS)
+        elif 'WTI' in symbol or 'OIL' in symbol or 'BRENT' in symbol or 'XTI' in symbol or 'XBR' in symbol:
+            lots = size  # Already in lots
+            barrels = lots * 100
+            dollar_risk = abs(stop_distance) * barrels  # stop in $/barrel
+            return f"{lots:.2f} lots ({barrels:.0f} bbl)", dollar_risk
+
+        # Indices (1 contract per point typically)
+        elif 'NAS' in symbol or 'SPX' in symbol or 'US500' in symbol or 'US30' in symbol:
+            # For indices, size is contracts
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.1f} contracts", dollar_risk
+
+        elif 'UK' in symbol or 'FTSE' in symbol:
+            # UK100/FTSE: ~£1 per point ≈ $1.25
+            dollar_risk = abs(stop_distance) * size * 1.25
+            return f"{size:.1f} contracts", dollar_risk
+
+        # Crypto
+        elif 'BTC' in symbol:
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.4f} BTC", dollar_risk
+
+        elif 'ETH' in symbol:
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.4f} ETH", dollar_risk
+
+        # Stocks (1 share per lot)
+        elif any(s in symbol for s in ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'META', 'JPM']):
+            shares = size  # size is in shares/lots
+            dollar_risk = abs(stop_distance) * shares
+            return f"{shares:.0f} shares", dollar_risk
+
+        # Default
+        else:
+            dollar_risk = abs(stop_distance) * size
+            return f"{size:.2f} units", dollar_risk
 
     def _cmd_trades(self, chat_id: int):
         """Send recent trades."""
@@ -494,6 +1001,7 @@ class TelegramNotifier:
         if not all_trades:
             msg += "No closed trades yet."
         else:
+            # Show last 10 overall
             for name, trade in all_trades[-10:]:
                 emoji = "✅" if trade.realized_pnl >= 0 else "❌"
                 msg += (
@@ -503,1802 +1011,1933 @@ class TelegramNotifier:
 
         self._send_to(chat_id, msg)
 
-# ============================================================================
-# STRATEGY PARAMETERS - TUNED FOR MAXIMUM PERFORMANCE
-# ============================================================================
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tight stops, 1:100 leverage handles lot size)
-TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (1:1 R:R maintained)
-SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown (was 2 min - more aggressive)
-RACE_CONDITION_SECONDS = 120  # 2 min race prevention (was 5 min - more aggressive)
+    def _cmd_calibration(self, chat_id: int):
+        """Send ML model calibration statistics."""
+        if not self.runner:
+            self._send_to(chat_id, "❌ Runner not initialized")
+            return
+
+        msg = "🎯 <b>ML CALIBRATION STATS</b>\n\n"
+
+        if not MODEL_CALIBRATOR_AVAILABLE or not self.runner.model_calibrator:
+            msg += "Calibrator not available."
+            self._send_to(chat_id, msg)
+            return
+
+        try:
+            summary = self.runner.model_calibrator.get_summary()
+
+            msg += f"📊 <b>Overall Performance</b>\n"
+            msg += f"   Trades: {summary.get('total_records', 0)}\n"
+
+            win_rate = summary.get('overall_win_rate')
+            if win_rate is not None:
+                msg += f"   Win Rate: {win_rate:.1%}\n"
+            else:
+                msg += f"   Win Rate: N/A (need more trades)\n"
+
+            avg_conf = summary.get('avg_confidence')
+            if avg_conf is not None:
+                msg += f"   Avg Confidence: {avg_conf:.1%}\n"
+
+            threshold = summary.get('calibrated_threshold', 0.5)
+            msg += f"   Calibrated Threshold: {threshold:.2f}\n\n"
+
+            # Per-model stats
+            model_stats = summary.get('model_stats', {})
+            if model_stats:
+                msg += "📈 <b>Per-Model Stats</b>\n"
+                for model_name, stats in model_stats.items():
+                    samples = stats.get('samples', 0)
+                    if samples > 0:
+                        model_wr = stats.get('win_rate', 0)
+                        model_conf = stats.get('avg_confidence', 0)
+                        cal_err = stats.get('calibration_error', 0)
+                        emoji = "✅" if model_wr > 0.5 else "⚠️"
+                        msg += f"   {emoji} <b>{model_name}</b>: {model_wr:.1%} WR ({samples} trades)\n"
+                        msg += f"      Conf: {model_conf:.1%} | Cal Error: {cal_err:.1%}\n"
+                    else:
+                        msg += f"   ⏳ <b>{model_name}</b>: No data yet\n"
+
+            # Adjusted weights
+            weights = summary.get('adjusted_weights', {})
+            if any(w != 0.25 for w in weights.values()):
+                msg += "\n⚖️ <b>Adjusted Weights</b>\n"
+                for model_name, weight in sorted(weights.items(), key=lambda x: -x[1]):
+                    msg += f"   {model_name}: {weight:.1%}\n"
+
+        except Exception as e:
+            msg += f"Error getting stats: {e}"
+
+        self._send_to(chat_id, msg)
+
 
 # ============================================================================
-# TRADING SYMBOLS
+# LOGGING SETUP
 # ============================================================================
-# FOREX ONLY - Max leverage, best liquidity, tightest spreads
-# No metals, indices, stocks, or crypto
-FOREX_SYMBOLS = [
-    'EURUSD',   # Most liquid, tightest spreads
-    'GBPUSD',   # Good volatility
-    'USDJPY',   # Session mover
-    'GBPJPY',   # Biggest mover (high volatility)
-    'AUDUSD',   # Commodity currency
-    'USDCAD',   # Oil correlated
-    'USDCHF',   # Safe haven
-    'EURJPY',   # Good trending
-    # 'EURGBP',   # DISABLED - 30% win rate, -$577 net loss in paper testing
-    'NZDUSD',   # Commodity currency
-]
 
-# Use FOREX ONLY for trading
-SYMBOLS = FOREX_SYMBOLS
+def setup_logging():
+    """Configure logging for paper trading with explicit console output."""
+    os.makedirs(LOGS_DIR, exist_ok=True)
+
+    log_file = os.path.join(LOGS_DIR, f"paper_trading_{datetime.now().strftime('%Y%m%d')}.log")
+
+    # Create formatter
+    formatter = logging.Formatter(
+        '%(asctime)s | %(levelname)-8s | %(name)s | %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+    # Create file handler
+    file_handler = logging.FileHandler(log_file, encoding='utf-8')
+    file_handler.setLevel(logging.INFO)
+    file_handler.setFormatter(formatter)
+
+    # Create stream handler with explicit flush for Windows console
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setLevel(logging.INFO)
+    stream_handler.setFormatter(formatter)
+
+    # Get root logger and configure it explicitly (don't rely on basicConfig)
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+
+    # Remove any existing handlers to avoid duplicates
+    root_logger.handlers.clear()
+
+    # Add our handlers
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(stream_handler)
+
+    # Reduce noise from external libraries
+    logging.getLogger('urllib3').setLevel(logging.WARNING)
+    logging.getLogger('requests').setLevel(logging.WARNING)
+
+    # Create and return the PaperTrading logger
+    logger = logging.getLogger('PaperTrading')
+    logger.setLevel(logging.INFO)
+
+    # Force immediate flush after this setup
+    sys.stdout.flush()
+
+    return logger
+
 
 # ============================================================================
-# HELPER FUNCTIONS
+# PAPER TRADING ENGINE
 # ============================================================================
-def get_symbol_for_account(base_symbol: str, account_type: str) -> str:
-    """Convert base symbol to account-specific format.
 
-    GFT uses .x suffix (e.g., XAUUSD.x)
-    THE5ERS uses no suffix (e.g., XAUUSD)
+class PaperTradingRunner:
     """
-    # Strip any existing suffix first
-    base = base_symbol.upper().replace('.X', '').replace('.x', '')
-
-    if account_type == "GFT":
-        return f"{base}.x"
-    else:
-        return base
-
-def get_base_symbol(symbol: str) -> str:
-    """Get base symbol without broker suffix."""
-    return symbol.upper().replace('.X', '').replace('.x', '')
-
-def get_price_decimals(symbol: str) -> int:
-    """Get decimal places for price display."""
-    symbol_upper = symbol.upper().replace('.X', '')
-    if 'JPY' in symbol_upper:
-        return 3
-    elif 'XAU' in symbol_upper:
-        return 2
-    elif 'XAG' in symbol_upper:
-        return 3
-    elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US30', 'UK100']):
-        return 1
-    elif 'BTC' in symbol_upper:
-        return 1
-    else:
-        return 5
-
-def is_market_open(symbol: str) -> tuple[bool, str]:
-    """Check if market is open for a symbol."""
-    from datetime import timezone
-    utc_now = datetime.now(timezone.utc)
-    weekday = utc_now.weekday()  # 0=Monday, 6=Sunday
-    hour = utc_now.hour
-
-    symbol_upper = symbol.upper().replace('.X', '')
-
-    # Crypto - 24/7
-    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
-        return True, "Crypto markets 24/7"
-
-    # Weekend - all other markets closed
-    if weekday == 5:  # Saturday
-        return False, "Weekend - markets closed"
-    if weekday == 6:  # Sunday
-        if hour < 22:  # Before 10 PM UTC Sunday
-            return False, "Weekend - markets closed"
-
-    # Friday close check (markets close ~10 PM UTC Friday)
-    if weekday == 4 and hour >= 22:
-        return False, "Weekend - markets closing"
-
-    return True, "Market open"
-
-# ============================================================================
-# SESSION FILTER - Only trade during high-volatility hours (EST timezone)
-# ============================================================================
-def is_good_trading_session() -> tuple[bool, str]:
-    """
-    Check if current time is in a good trading session for scalping.
-
-    IMPORTANT: All times are in EST (US Eastern), regardless of server location.
-
-    Good sessions (EST):
-    - London Open: 3:00 AM - 5:00 AM (HIGH volatility)
-    - London: 5:00 AM - 8:00 AM (Medium-High)
-    - London/NY Overlap: 8:00 AM - 11:00 AM (HIGHEST volatility)
-    - NY Morning: 11:00 AM - 12:00 PM (Medium)
-    - Asian Session: 11:00 PM - 2:00 AM (Medium for JPY)
-
-    Bad sessions to AVOID:
-    - Dead Zone: 12:00 PM - 5:00 PM (choppy, ranging)
-    - Rollover: 5:00 PM - 7:00 PM (spreads widen)
-    - Early Asian: 7:00 PM - 11:00 PM (low volatility)
-
-    Returns:
-        (is_good, reason): Tuple of boolean and description
-    """
-    from datetime import timezone
-
-    # Get current time in EST (UTC-5)
-    # Note: This is standard EST, doesn't auto-adjust for DST
-    utc_now = datetime.now(timezone.utc)
-    est_hour = (utc_now.hour - 5) % 24  # EST = UTC - 5
-
-    hour = est_hour
-
-    # Good sessions
-    if 3 <= hour < 5:
-        return True, "London Open - HIGH volatility"
-    elif 5 <= hour < 8:
-        return True, "London Session - Medium-High volatility"
-    elif 8 <= hour < 11:
-        return True, "London/NY Overlap - HIGHEST volatility"
-    elif 11 <= hour < 12:
-        return True, "NY Morning - Medium volatility"
-    elif 23 <= hour or hour < 2:
-        return True, "Asian Session - Medium volatility (JPY)"
-
-    # Bad sessions - avoid trading
-    elif 12 <= hour < 17:
-        return False, "Dead Zone (12 PM - 5 PM) - choppy, avoid new trades"
-    elif 17 <= hour < 19:
-        return False, "Rollover period (5 PM - 7 PM) - spreads wide, avoid"
-    elif 19 <= hour < 23:
-        return False, "Early Asian (7 PM - 11 PM) - low volatility, avoid"
-    else:
-        return False, "Unknown session"
-
-# ============================================================================
-# H4 TREND FILTER - Only trade WITH the trend (not against it)
-# ============================================================================
-def get_h4_trend(connector, symbol: str) -> tuple[str, float]:
-    """
-    Determine the H4 trend direction using simple EMA crossover.
-
-    Returns:
-        (trend_direction, trend_strength)
-        trend_direction: 'bullish', 'bearish', or 'neutral'
-        trend_strength: 0.0 to 1.0 (how strong the trend is)
-    """
-    try:
-        # Get H4 data
-        df = connector.get_rates(symbol, 'H4', 100)
-        if df is None or len(df) < 50:
-            return 'neutral', 0.0
-
-        close = df['close'].values
-
-        # Calculate EMAs
-        ema_20 = _ema(close, 20)
-        ema_50 = _ema(close, 50)
-
-        # Current values
-        ema_20_now = ema_20[-1]
-        ema_50_now = ema_50[-1]
-        price_now = close[-1]
-
-        # Trend determination
-        if price_now > ema_20_now > ema_50_now:
-            # Bullish: Price > EMA20 > EMA50
-            strength = min((ema_20_now - ema_50_now) / ema_50_now * 100, 1.0)
-            return 'bullish', abs(strength)
-        elif price_now < ema_20_now < ema_50_now:
-            # Bearish: Price < EMA20 < EMA50
-            strength = min((ema_50_now - ema_20_now) / ema_50_now * 100, 1.0)
-            return 'bearish', abs(strength)
-        else:
-            return 'neutral', 0.0
-
-    except Exception as e:
-        return 'neutral', 0.0
-
-def _ema(data, period):
-    """Calculate EMA."""
-    import numpy as np
-    ema = np.zeros_like(data, dtype=float)
-    ema[0] = data[0]
-    multiplier = 2 / (period + 1)
-    for i in range(1, len(data)):
-        ema[i] = (data[i] * multiplier) + (ema[i-1] * (1 - multiplier))
-    return ema
-
-def is_trade_with_trend(connector, symbol: str, signal_direction: str) -> tuple[bool, str]:
-    """
-    Check if the signal direction matches the H4 trend.
-
-    Only allow:
-    - LONG signals in BULLISH trend
-    - SHORT signals in BEARISH trend
-
-    Returns:
-        (is_allowed, reason)
-    """
-    trend, strength = get_h4_trend(connector, symbol)
-
-    if trend == 'neutral':
-        return False, f"No clear H4 trend (neutral)"
-
-    signal_lower = signal_direction.lower()
-
-    if signal_lower in ('long', 'buy') and trend == 'bullish':
-        return True, f"LONG with H4 bullish trend (strength: {strength:.2f})"
-    elif signal_lower in ('short', 'sell') and trend == 'bearish':
-        return True, f"SHORT with H4 bearish trend (strength: {strength:.2f})"
-    else:
-        return False, f"Signal {signal_direction.upper()} against H4 {trend} trend - BLOCKED"
-
-# ============================================================================
-# SIMPLE PRICE ACTION SIGNAL GENERATOR - No ML, pure trend following
-# ============================================================================
-def generate_simple_signal(connector, symbol: str) -> dict:
-    """
-    DEAD SIMPLE trend-following system. No ML, just price action.
-
-    Rules:
-    1. H4 trend determines direction (EMA20 > EMA50 = bullish)
-    2. M15 pullback to EMA20 = entry trigger
-    3. RSI confirmation (not overbought/oversold against trend)
-
-    Returns:
-        {'action': 'long'/'short'/None, 'confidence': float, 'atr': float}
-    """
-    import numpy as np
-
-    try:
-        # Get H4 data for trend
-        df_h4 = connector.get_rates(symbol, 'H4', 100)
-        if df_h4 is None or len(df_h4) < 50:
-            return {'action': None, 'confidence': 0, 'atr': 0}
-
-        # Get M15 data for entry
-        df_m15 = connector.get_rates(symbol, 'M15', 100)
-        if df_m15 is None or len(df_m15) < 50:
-            return {'action': None, 'confidence': 0, 'atr': 0}
-
-        # Calculate H4 EMAs for trend
-        h4_close = df_h4['close'].values
-        h4_ema20 = _ema(h4_close, 20)
-        h4_ema50 = _ema(h4_close, 50)
-
-        # Calculate M15 EMAs for entry
-        m15_close = df_m15['close'].values
-        m15_high = df_m15['high'].values
-        m15_low = df_m15['low'].values
-        m15_ema20 = _ema(m15_close, 20)
-
-        # Calculate ATR for stops
-        tr = np.maximum(
-            m15_high[1:] - m15_low[1:],
-            np.maximum(
-                np.abs(m15_high[1:] - m15_close[:-1]),
-                np.abs(m15_low[1:] - m15_close[:-1])
-            )
-        )
-        atr = np.mean(tr[-14:])  # 14-period ATR
-
-        # Calculate RSI
-        delta = np.diff(m15_close)
-        gains = np.where(delta > 0, delta, 0)
-        losses = np.where(delta < 0, -delta, 0)
-        avg_gain = np.mean(gains[-14:])
-        avg_loss = np.mean(losses[-14:])
-        rs = avg_gain / avg_loss if avg_loss != 0 else 100
-        rsi = 100 - (100 / (1 + rs))
-
-        # Current values
-        price = m15_close[-1]
-        prev_price = m15_close[-2]
-        ema20_now = m15_ema20[-1]
-        h4_ema20_now = h4_ema20[-1]
-        h4_ema50_now = h4_ema50[-1]
-        h4_price = h4_close[-1]
-
-        # TREND DETERMINATION (H4)
-        bullish_trend = h4_price > h4_ema20_now > h4_ema50_now
-        bearish_trend = h4_price < h4_ema20_now < h4_ema50_now
-
-        if not bullish_trend and not bearish_trend:
-            return {'action': None, 'confidence': 0, 'atr': atr}
-
-        # ENTRY TRIGGER (M15 pullback to EMA20)
-        # For LONG: price was below EMA20 and now crosses above, or touches EMA20 and bounces
-        # For SHORT: price was above EMA20 and now crosses below, or touches EMA20 and rejects
-
-        touched_ema = abs(price - ema20_now) / ema20_now < 0.002  # Within 0.2% of EMA
-        crossed_up = prev_price < m15_ema20[-2] and price > ema20_now
-        crossed_down = prev_price > m15_ema20[-2] and price < ema20_now
-        bounce_up = m15_low[-1] <= ema20_now <= price and price > prev_price
-        bounce_down = m15_high[-1] >= ema20_now >= price and price < prev_price
-
-        action = None
-        confidence = 0
-
-        # LONG SIGNAL
-        if bullish_trend and (crossed_up or bounce_up or touched_ema) and price > ema20_now:
-            if rsi < 70:  # Not overbought
-                action = 'long'
-                confidence = 0.70 + (0.15 if rsi < 50 else 0)  # Higher confidence if RSI has room
-
-        # SHORT SIGNAL
-        elif bearish_trend and (crossed_down or bounce_down or touched_ema) and price < ema20_now:
-            if rsi > 30:  # Not oversold
-                action = 'short'
-                confidence = 0.70 + (0.15 if rsi > 50 else 0)  # Higher confidence if RSI has room
-
-        return {'action': action, 'confidence': confidence, 'atr': atr}
-
-    except Exception as e:
-        return {'action': None, 'confidence': 0, 'atr': 0}
-
-# Import live executor
-from core.live_executor import LiveExecutor, SOVEREIGN_MAGIC
-
-# Account configs
-from config import gft_account_1, gft_account_2, gft_account_3, the5ers_account
-
-# Demo account for realistic paper trading (optional)
-try:
-    from config import demo_account
-    DEMO_ACCOUNT_AVAILABLE = True
-except ImportError:
-    DEMO_ACCOUNT_AVAILABLE = False
-    demo_account = None
-
-
-class LiveTradingRunner:
-    """
-    Live trading runner - FULL ML SYSTEM.
-
-    Multi-Alpha Engine with ML filtering + Feature Confluence:
-    - SignalGenerator: 4 rule-based strategies + ML adapter (confirm mode)
-    - Forex Alt Data: COT, carry trades, risk sentiment
-    - Regime Detection: Skip choppy markets
-    - Order Flow: Microstructure confirmation
-    - Continuous Learning: Online model improvement
+    Runs paper trading across multiple accounts.
     """
 
     def __init__(self):
-        """Initialize live trading runner."""
-        print("\n" + "=" * 60)
-        print("  SOVEREIGN V5 - LIVE TRADING")
-        print("  WARNING: REAL MONEY MODE")
-        print("  Press Ctrl+C to stop")
-        print("=" * 60 + "\n")
-
-        # Check for --live command line argument (safety confirmation)
-        if '--live' in sys.argv:
-            print("Starting live trading (--live flag detected)...")
-        else:
-            # Confirmation prompt - use --live flag for safety
-            print("To start live trading, re-run with --live flag:")
-            print("  python scripts/start_live_trading.py --live")
-            print("")
-            print("WARNING: This will trade with REAL MONEY on THE5ERS account!")
-            sys.exit(0)
-
-        # Check for --no-commands flag (disable Telegram command polling)
-        # Use this when running multiple terminals to avoid HTTP 409 conflicts
-        self.telegram_commands_enabled = '--no-commands' not in sys.argv
-        if not self.telegram_commands_enabled:
-            print("Telegram command polling DISABLED (--no-commands flag)")
-
-        # Call parent init but skip executor setup
-        self._init_base_components()
-
-    def _init_base_components(self):
-        """Initialize base components without paper executors."""
-        # Setup logging
-        log_file = f"logs/live_trading_{datetime.now().strftime('%Y%m%d')}.log"
-        os.makedirs("logs", exist_ok=True)
-
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-            handlers=[
-                logging.FileHandler(log_file, encoding='utf-8'),
-                logging.StreamHandler(sys.stdout)
-            ]
-        )
-        self.logger = logging.getLogger("LiveTrading")
-
+        """Initialize paper trading runner."""
+        self.logger = setup_logging()
         self.logger.info("=" * 60)
-        self.logger.info("  SOVEREIGN V5 - LIVE TRADING MODE")
+        self.logger.info("  SOVEREIGN V5 - PAPER TRADING MODE")
         self.logger.info("=" * 60)
 
-        # Check MT5 availability
-        if not MT5_AVAILABLE:
-            self.logger.error("MT5 not available - cannot run live trading")
-            sys.exit(1)
-
-        # Each account has its own MT5 connector (separate MT5 installations)
-        self.mt5_connectors = {}  # account_name -> MT5Connector
-        self.executors = {}
-        self.account_types = {}  # account_name -> account_type (GFT/THE5ERS)
-        self.base_symbols = []  # Base symbols (converted per account)
-
-        # Initialize live executors with their own MT5 connections
-        self._init_live_executors()
-
-        # Initialize components - FULL ML SYSTEM
-        self._init_position_sizer()
-        self._init_telegram()
-        self._init_news_calendar()
-        self._init_advanced_features()
-
-        # Data fetcher for ML signal generation
-        self.data_fetcher = None
-        if SIGNAL_GENERATOR_AVAILABLE:
+        # Initialize MT5 connection if available and enabled
+        self.mt5_connector = None
+        if USE_MT5_DATA and MT5_AVAILABLE:
+            self.logger.info("[MT5] Connecting to MetaTrader 5 for real market data...")
             try:
-                self.data_fetcher = PaperDataFetcher()
-                self.logger.info("[DATA] Paper data fetcher initialized for ML signals")
-            except Exception as e:
-                self.logger.warning(f"[DATA] Data fetcher init failed: {e}")
-
-        # Entry state cache for continuous learning (symbol -> features at entry)
-        self.entry_states: Dict[str, np.ndarray] = {}
-
-        # Trading state
-        self.running = False
-        self.start_time = None
-        self.total_signals = 0
-        self.neutral_signals = 0
-        self.filtered_signals = 0
-        self.total_trades = 0
-        self.prices = {}
-
-        # Signal cooldown tracking (prevents flip-flopping) - same as paper
-        self.last_signal_time = {}  # symbol -> datetime
-
-    def _init_live_executors(self):
-        """Initialize live executors for each account with separate MT5 connections."""
-        # Build account list with enabled status
-        all_accounts = [
-            ("GFT_1", gft_account_1, "GFT", 10000),
-            ("GFT_2", gft_account_2, "GFT", 10000),
-            ("GFT_3", gft_account_3, "GFT", 10000),
-            ("THE5ERS_1", the5ers_account, "THE5ERS", 5000),
-        ]
-
-        # Add demo account if available (for realistic paper trading)
-        if DEMO_ACCOUNT_AVAILABLE and demo_account:
-            demo_balance = getattr(demo_account, "ACCOUNT_SIZE", 10000)
-            all_accounts.append(("DEMO_1", demo_account, "DEMO", demo_balance))
-
-        # Show account status
-        print("\nAccount Status:")
-        enabled_accounts = []
-        for name, config_module, account_type, balance in all_accounts:
-            is_enabled = getattr(config_module, "ENABLED", True)
-            status = "[ENABLED]" if is_enabled else "[DISABLED]"
-            print(f"  {status} {name}: ${balance:,} ({account_type})")
-            if is_enabled:
-                enabled_accounts.append((name, config_module, account_type))
-
-        if not enabled_accounts:
-            print("\nNo accounts are enabled. Enable accounts in config files.")
-            sys.exit(0)
-
-        # Auto-select accounts based on --account=NAME argument
-        # Use --account=ALL to run all enabled accounts
-        accounts_to_run = []
-
-        # Check for --account=NAME argument
-        account_arg = None
-        for arg in sys.argv:
-            if arg.startswith('--account='):
-                account_arg = arg.split('=')[1].upper()
-                break
-
-        if account_arg:
-            # Special case: ALL = run all enabled accounts
-            if account_arg == 'ALL':
-                accounts_to_run = enabled_accounts
-                print(f"\nRunning ALL enabled accounts: {', '.join([a[0] for a in enabled_accounts])}")
-            else:
-                # Find matching account
-                for acc in enabled_accounts:
-                    if account_arg in acc[0].upper():
-                        accounts_to_run = [acc]
-                        print(f"\nSelected account: {acc[0]} (via --account flag)")
-                        break
-                if not accounts_to_run:
-                    print(f"\nAccount '{account_arg}' not found or not enabled.")
-                    print("Available enabled accounts:")
-                    for name, _, _ in enabled_accounts:
-                        print(f"  --account={name}")
-                    print(f"  --account=ALL (run all enabled)")
-                    sys.exit(1)
-        elif len(enabled_accounts) == 1:
-            # Auto-select the only enabled account
-            accounts_to_run = enabled_accounts
-            print(f"\nAuto-selected: {enabled_accounts[0][0]} (only enabled account)")
-        else:
-            # Multiple accounts - require explicit selection
-            print("\nMultiple accounts enabled. Use --account=NAME to select:")
-            for name, _, _ in enabled_accounts:
-                print(f"  python scripts/start_live_trading.py --live --account={name}")
-            print(f"  python scripts/start_live_trading.py --live --account=ALL")
-            sys.exit(0)
-
-        # Create separate MT5 connector and executor for each account
-        has_gft = False
-        has_the5ers = False
-
-        for name, config_module, account_type in accounts_to_run:
-            # Track account types for symbol selection
-            self.account_types[name] = account_type
-            if account_type == "GFT":
-                has_gft = True
-            elif account_type == "THE5ERS":
-                has_the5ers = True
-
-            # Each account connects to its own MT5 installation
-            credentials = MT5Credentials(
-                login=config_module.MT5_LOGIN,
-                password=config_module.MT5_PASSWORD,
-                server=config_module.MT5_SERVER,
-                path=config_module.MT5_PATH
-            )
-
-            connector = MT5Connector(credentials)
-            if not connector.connect():
-                self.logger.error(f"Failed to connect MT5 for {name} (login={config_module.MT5_LOGIN})")
-                sys.exit(1)
-
-            self.mt5_connectors[name] = connector
-            self.logger.info(f"[MT5] Connected {name}: login={config_module.MT5_LOGIN}, server={config_module.MT5_SERVER}")
-
-            config_dict = {
-                'INITIAL_BALANCE': getattr(config_module, 'INITIAL_BALANCE', 10000),
-                'MAX_POSITIONS': getattr(config_module, 'MAX_POSITIONS', 3),
-                'MAX_RISK_PER_TRADE': getattr(config_module, 'MAX_RISK_PER_TRADE', 1.5),
-            }
-
-            executor = LiveExecutor(
-                mt5_connector=connector,  # Each executor gets its own connector
-                account_name=name,
-                account_type=account_type,
-                config=config_dict
-            )
-            self.executors[name] = executor
-            self.logger.info(f"  Account {name}: ${executor.balance:,.2f} ({account_type}) - LIVE")
-
-        # Use BASE symbols (no suffix) - convert per account when needed
-        # This allows mixed account types (GFT uses .x, THE5ERS/DEMO uses no suffix)
-        self.base_symbols = FOREX_SYMBOLS  # Forex only - max leverage
-        self.logger.info(f"  Base symbols: {len(self.base_symbols)} instruments")
-        self.logger.info(f"  Account types: GFT={has_gft}, THE5ERS={has_the5ers}")
-        if has_gft and has_the5ers:
-            self.logger.info(f"  Mixed accounts: symbols will be converted per account")
-        self.logger.info("=" * 60)
-
-    def _init_position_sizer(self):
-        """Initialize position sizer (same as paper)."""
-        from core.position_sizer import PositionSizer
-        # CRITICAL: Use default params to match paper trading exactly
-        self.position_sizer = PositionSizer()
-
-    def _init_telegram(self):
-        """Initialize Telegram notifications - same as paper trading."""
-        try:
-            # Use same TelegramNotifier as paper trading (with command handling)
-            self.telegram = TelegramNotifier(
-                bot_token=the5ers_account.TELEGRAM_TOKEN,
-                chat_ids=the5ers_account.TELEGRAM_CHAT_IDS
-            )
-            self.telegram.runner = self  # Enable command handling
-            self.telegram.send(
-                "🚀 <b>SOVEREIGN V5 - LIVE TRADING STARTED</b>\n\n"
-                "⚠️ <b>REAL MONEY MODE</b>\n\n"
-                "Commands: /status, /positions, /trades, /help"
-            )
-        except Exception as e:
-            self.logger.warning(f"Telegram init failed: {e}")
-            self.telegram = None
-
-    def _init_news_calendar(self):
-        """Initialize news calendar."""
-        from core.news_calendar import get_news_calendar
-        self.news_calendar = get_news_calendar()
-
-    def _init_advanced_features(self):
-        """Initialize ALL advanced features for maximum edge."""
-        self.logger.info("=" * 60)
-        self.logger.info("  INITIALIZING ADVANCED ML TRADING SYSTEM")
-        self.logger.info("=" * 60)
-
-        # ====================================================================
-        # SIGNAL GENERATOR (Multi-Alpha Engine + ML Signal Adapter)
-        # TUNED FOR MAXIMUM PERFORMANCE
-        # ====================================================================
-        self.signal_generator = None
-        if SIGNAL_GENERATOR_AVAILABLE:
-            try:
-                self.signal_generator = SignalGenerator(
-                    use_ml=False,           # ML DISABLED - was passing bad signals
-                    ml_mode='filter',       # (ignored when use_ml=False)
-                    min_confidence=0.45,    # Rule-based confidence threshold
-                    ml_confidence_threshold=0.45,  # (ignored when use_ml=False)
-                    use_enhanced_features=True     # Wavelet decomposition enabled
+                credentials = MT5Credentials(
+                    login=MT5_LOGIN,
+                    password=MT5_PASSWORD,
+                    server=MT5_SERVER,
+                    path=MT5_PATH
                 )
-                self.logger.info("[RULES] Signal Generator initialized (Multi-Alpha, NO ML filter)")
+                self.mt5_connector = MT5Connector(credentials)
+                if self.mt5_connector.connect():
+                    self.logger.info("[MT5] Connected successfully - using REAL market data")
+                    self.data_fetcher = MT5DataFetcher(self.mt5_connector)
+                else:
+                    self.logger.warning("[MT5] Connection failed - falling back to synthetic data")
+                    self.data_fetcher = PaperDataFetcher()
             except Exception as e:
-                self.logger.warning(f"[ML] Signal generator init failed: {e}")
+                self.logger.error(f"[MT5] Error: {e} - falling back to synthetic data")
+                self.data_fetcher = PaperDataFetcher()
+        else:
+            if not MT5_AVAILABLE:
+                self.logger.warning("[MT5] MetaTrader5 library not installed - using synthetic data")
+            else:
+                self.logger.info("[CONFIG] USE_MT5_DATA=False - using synthetic data")
+            self.data_fetcher = PaperDataFetcher()
+
+        # Initialize SignalGenerator - MEAN REVERSION VALIDATION MODE
+        # ML DISABLED - collecting clean signal data for XGBoost training
+        # Signal path: mean_reversion → filters → execution → outcome logging
+        try:
+            self.signal_generator = SignalGenerator(
+                use_ml=False,                   # ML DISABLED for clean MR validation
+                min_confidence=0.40,            # Balanced for signal generation
+                use_enhanced_features=False     # Simpler features for MR
+            )
+            self.logger.info("[MR-VALIDATION] Signal Generator: ML disabled, mean reversion only")
+        except Exception as e:
+            self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
+            self.signal_generator = SignalGenerator(min_confidence=0.40)
+
+        self.position_sizer = PositionSizer()
+        self.news_calendar = get_news_calendar()
+        self.telegram = TelegramNotifier(TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS)
+        self.telegram.runner = self  # Enable command handling
+
+        # Initialize crypto strategy engine for The5ers 24/7 trading
+        # Disabled for Forex.com demo - crypto only available on GFT/The5ers
+        self.crypto_engine = None
+        if CRYPTO_AVAILABLE and CRYPTO_ENABLED:
+            self.crypto_engine = CryptoStrategyEngine(account_balance=5000.0)
+            self.logger.info("[CRYPTO] Crypto strategy engine initialized for The5ers")
 
         # ====================================================================
-        # SIGNAL FILTER PIPELINE (Quality gates for signals)
+        # ADVANCED FEATURES INITIALIZATION
         # ====================================================================
+
+        # Signal Filter Pipeline (Kelly, disagreement, spread, time, volatility)
+        # CRITICAL FIX: Re-enabled spread filter and kelly sizing
+        # Spread filter prevents trades where spread eats profits
+        # Kelly sizing adjusts position based on edge
         self.signal_filter_pipeline = None
         if SIGNAL_FILTERS_AVAILABLE:
             self.signal_filter_pipeline = SignalFilterPipeline(
-                enable_disagreement=True,   # Model consensus matters - reduces noise
-                enable_spread=True,         # Filter wide spreads
-                enable_time=True,           # Session-aware trading
-                enable_volatility=True,     # Regime-aware sizing
-                enable_kelly=True           # Kelly criterion position sizing
+                enable_disagreement=True,   # Model consensus matters
+                enable_spread=True,         # ENABLED: Reject high-spread entries
+                enable_time=False,          # Session filter handled separately
+                enable_volatility=False,    # Disabled: trade all regimes
+                enable_kelly=True           # ENABLED: Risk-adjusted sizing
             )
-            self.logger.info("[FILTERS] Signal filter pipeline initialized (ALL filters ENABLED)")
+            self.logger.info("[FILTERS] Signal filter pipeline initialized (disagreement + spread + kelly)")
 
-        # ====================================================================
-        # CORRELATION MANAGER (Portfolio risk control)
-        # TUNED FOR MAXIMUM PERFORMANCE
-        # ====================================================================
+        # Correlation Manager - MATCHED TO LIVE TRADING (1:1)
         self.correlation_manager = None
         if CORRELATION_MANAGER_AVAILABLE:
             self.correlation_manager = CorrelationManager(
-                lookback_periods=40,      # Shorter lookback (was 60) - more responsive
-                correlation_limit=0.85,   # Raised from 0.70 - allow more positions
-                max_concentration=0.70    # Raised from 0.50 - more aggressive allocation
+                lookback_periods=40,      # Matches live (was 60)
+                correlation_limit=0.85,   # 85% correlation allowed
+                max_concentration=0.70    # Matches live (was 0.75)
             )
-            self.logger.info("[CORRELATION] Correlation manager initialized (70% limit)")
+            self.logger.info("[CORRELATION] Correlation manager initialized (matches live)")
 
-        # ====================================================================
-        # ORDER FLOW ANALYZERS (Microstructure signals)
-        # TUNED FOR MAXIMUM PERFORMANCE
-        # ====================================================================
+        # Order Flow Analyzer - MATCHED TO LIVE TRADING (1:1)
         self.order_flow_analyzers: Dict[str, 'OrderFlowAnalyzer'] = {}
         if ORDER_FLOW_AVAILABLE:
-            for symbol in self.base_symbols:
+            for symbol in SYMBOLS:
                 self.order_flow_analyzers[symbol] = OrderFlowAnalyzer(
-                    buffer_size=500,         # Smaller buffer (was 1000) - faster reaction
-                    adverse_threshold=0.75   # Raised from 0.6 - less filtering
+                    buffer_size=500,         # Matches live (was 1000)
+                    adverse_threshold=0.75   # Matches live (was 0.6)
                 )
-            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized for {len(self.base_symbols)} symbols (AGGRESSIVE)")
+            self.logger.info(f"[ORDER_FLOW] Order flow analyzers initialized (matches live)")
 
-        # ====================================================================
-        # CROSS-ASSET FEATURE ENGINEER (Inter-market relationships)
-        # ====================================================================
+        # Cross-Asset Feature Engineer
         self.cross_asset_engineer = None
         if CROSS_ASSET_AVAILABLE:
+            # Use base symbols without suffix
+            base_symbols = [s.replace('.x', '') for s in SYMBOLS]
             self.cross_asset_engineer = CrossAssetFeatureEngineer(
-                symbols=self.base_symbols,
+                symbols=base_symbols,
                 correlation_spike_threshold=0.8
             )
             self.logger.info("[CROSS_ASSET] Cross-asset feature engineer initialized")
 
-        # ====================================================================
-        # FOREX ALTERNATIVE DATA (COT, carry trades, sentiment)
-        # ====================================================================
+        # Forex Alternative Data (COT, carry trades)
         self.forex_alt_data = None
         if FOREX_ALT_AVAILABLE:
             self.forex_alt_data = ForexAlternativeData(cache_ttl_seconds=3600)
             self.logger.info("[ALT_DATA] Forex alternative data (COT, carry) initialized")
 
-        # ====================================================================
-        # MARKET CALIBRATORS (Lossless parameter derivation)
-        # ====================================================================
+        # Market Calibrator (lossless parameter derivation)
         self.market_calibrators: Dict[str, 'MarketCalibrator'] = {}
         if CALIBRATOR_AVAILABLE:
-            for symbol in self.base_symbols:
+            for symbol in SYMBOLS:
                 self.market_calibrators[symbol] = MarketCalibrator()
-            self.logger.info(f"[CALIBRATOR] Market calibrators initialized for {len(self.base_symbols)} symbols")
+            self.logger.info(f"[CALIBRATOR] Market calibrators initialized for {len(SYMBOLS)} symbols")
 
-        # ====================================================================
-        # REGIME DETECTOR (Volatility regime awareness)
-        # ====================================================================
+        # Regime Detector
         self.regime_detector = None
         if REGIME_DETECTOR_AVAILABLE:
             self.regime_detector = VolatilityRegimeFilter()
             self.logger.info("[REGIME] Volatility regime filter initialized")
 
-        # ====================================================================
-        # CONTINUOUS LEARNING (Online model improvement)
-        # TUNED FOR MAXIMUM PERFORMANCE
-        # ====================================================================
+        # DISABLED FOR CLEAN MEAN REVERSION VALIDATION
+        # Continuous Learning - MATCHED TO LIVE TRADING (1:1)
+        # Uncomment to re-enable after XGBoost data collection
         self.experience_buffer = None
         self.continuous_learner = None
-        if CONTINUOUS_LEARNING_AVAILABLE:
-            self.experience_buffer = ExperienceBuffer(
-                max_size=20000,            # Increased from 10000 - more history
-                save_path="storage/experiences"
-            )
-            self.continuous_learner = ContinuousLearner(
-                experience_buffer=self.experience_buffer,
-                models_path="storage/models",
-                min_experiences_for_update=50,   # Lowered from 100 - faster learning
-                update_interval_hours=2.0,       # Reduced from 4h - more frequent updates
-                enabled=True
-            )
-            self.continuous_learner.start()
-            self.logger.info("[LEARNING] Continuous learner STARTED (AGGRESSIVE: 50 min trades, 2h updates)")
+        # if CONTINUOUS_LEARNING_AVAILABLE:
+        #     self.experience_buffer = ExperienceBuffer(
+        #         max_size=20000,              # Matches live (was 10000)
+        #         save_path="storage/experiences"
+        #     )
+        #     self.continuous_learner = ContinuousLearner(
+        #         experience_buffer=self.experience_buffer,
+        #         models_path="storage/models",
+        #         min_experiences_for_update=50,   # Matches live (was 100)
+        #         update_interval_hours=2.0,       # Matches live (was 4.0)
+        #         enabled=True
+        #     )
+        #     self.continuous_learner.start()
+        #     self.logger.info("[LEARNING] Continuous learner started (matches live)")
 
-        # ====================================================================
-        # ONLINE LEARNING SAFEGUARDS - Wire to continuous learner
-        # ====================================================================
-        self.online_safeguard = None
-        if SAFEGUARDS_AVAILABLE:
-            try:
-                self.online_safeguard = OnlineSafeguard(
-                    config={'enabled': True},  # Enable safeguards
-                    notifier=self.telegram
-                )
-                # Connect safeguards to continuous learner
-                if self.continuous_learner:
-                    self.continuous_learner.set_safeguards(self.online_safeguard)
-                    self.logger.info("[SAFEGUARDS] Online learning safeguards CONNECTED to continuous learner")
-                else:
-                    self.logger.info("[SAFEGUARDS] Online learning safeguards initialized (standalone)")
-            except Exception as e:
-                self.logger.warning(f"[SAFEGUARDS] Initialization failed: {e}")
+        # DISABLED FOR CLEAN MEAN REVERSION VALIDATION
+        # Model Calibrator - tracks ML performance and calibrates confidence
+        # Uncomment to re-enable after XGBoost data collection
+        self.model_calibrator = None
+        # if MODEL_CALIBRATOR_AVAILABLE:
+        #     self.model_calibrator = ModelCalibrator(
+        #         min_samples=20,      # Need 20 trades before calibration kicks in
+        #         window_size=100,     # Rolling window for recent performance
+        #     )
+        #     self.logger.info("[CALIBRATOR] Model calibrator initialized")
 
-        # Calibration cache - stores latest calibration per symbol
-        self.calibration_cache: Dict[str, Any] = {}
-        self.last_calibration_time: Dict[str, datetime] = {}
+        # Signal Logger - XGBoost training data collection
+        self.signal_logger = None
+        if SIGNAL_LOGGER_AVAILABLE:
+            self.signal_logger = get_signal_logger()
+            self.logger.info(f"[SIGNAL_LOGGER] Logging to {self.signal_logger.log_path}")
 
-        # Track filtered signals for analysis
+        # XGBoost Signal Filter - trained on backtest data (78.4% CV accuracy)
+        self.xgboost_filter = None
+        if XGBOOST_FILTER_AVAILABLE:
+            self.xgboost_filter = get_xgboost_filter()
+            if self.xgboost_filter.is_ready:
+                self.logger.info(f"[XGBOOST] Filter loaded: threshold={self.xgboost_filter.threshold}")
+            else:
+                self.logger.warning("[XGBOOST] Filter not ready - model not found")
+
+        # Track filtered/blocked signals for analysis
         self.filtered_signals = 0
         self.filter_reasons: Dict[str, int] = {}
 
-        self.logger.info("=" * 60)
-        self.logger.info("  ADVANCED FEATURES INITIALIZATION COMPLETE")
-        self.logger.info("=" * 60)
+        # ====================================================================
 
-    def _track_filter_reason(self, reason: str):
-        """Track why signals were filtered (for analysis)."""
-        self.filtered_signals += 1
-        self.filter_reasons[reason] = self.filter_reasons.get(reason, 0) + 1
+        # Initialize accounts
+        self.executors: Dict[str, PaperExecutor] = {}
+        self._init_accounts()
 
-    def _extract_ml_features(self, df: pd.DataFrame) -> Optional[np.ndarray]:
-        """
-        Extract ML features from OHLCV data for continuous learning.
-
-        Features extracted:
-        - Returns (log)
-        - Volatility (ATR)
-        - Momentum (RSI)
-        - Trend strength (ADX approximation)
-        - Volume change (if available)
-
-        Args:
-            df: OHLCV DataFrame
-
-        Returns:
-            Feature array of shape (n_samples, n_features) or None if insufficient data
-        """
-        if df is None or len(df) < 20:
-            return None
-
-        try:
-            close = df['close'].values
-            high = df['high'].values
-            low = df['low'].values
-            volume = df['volume'].values if 'volume' in df.columns else np.ones(len(df))
-
-            # Use last 50 bars (or available)
-            n = min(50, len(df))
-            close = close[-n:]
-            high = high[-n:]
-            low = low[-n:]
-            volume = volume[-n:]
-
-            features = []
-
-            # 1. Log returns
-            returns = np.diff(np.log(close + 1e-10))
-            returns = np.concatenate([[0], returns])
-            features.append(returns)
-
-            # 2. Volatility (normalized ATR)
-            tr = np.maximum(
-                high[1:] - low[1:],
-                np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1]))
-            )
-            tr = np.concatenate([[tr[0] if len(tr) > 0 else 0], tr])
-            atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
-            volatility = atr / (close + 1e-10)  # Normalized
-            features.append(volatility)
-
-            # 3. RSI (momentum)
-            delta = np.diff(close)
-            delta = np.concatenate([[0], delta])
-            gains = np.where(delta > 0, delta, 0)
-            losses = np.where(delta < 0, -delta, 0)
-            avg_gain = pd.Series(gains).rolling(14, min_periods=1).mean().values
-            avg_loss = pd.Series(losses).rolling(14, min_periods=1).mean().values
-            rs = avg_gain / (avg_loss + 1e-10)
-            rsi = 100 - (100 / (1 + rs))
-            rsi_normalized = (rsi - 50) / 50  # Normalize to [-1, 1]
-            features.append(rsi_normalized)
-
-            # 4. Trend strength (price vs SMA)
-            sma_20 = pd.Series(close).rolling(20, min_periods=1).mean().values
-            trend = (close - sma_20) / (sma_20 + 1e-10)
-            features.append(trend)
-
-            # 5. Volume change (normalized)
-            vol_change = np.diff(volume) / (volume[:-1] + 1e-10)
-            vol_change = np.concatenate([[0], vol_change])
-            vol_change = np.clip(vol_change, -2, 2)  # Clip outliers
-            features.append(vol_change)
-
-            # Stack features into (n_samples, n_features)
-            feature_matrix = np.column_stack(features)
-
-            # Replace any NaN/Inf
-            feature_matrix = np.nan_to_num(feature_matrix, nan=0.0, posinf=0.0, neginf=0.0)
-
-            return feature_matrix
-
-        except Exception as e:
-            self.logger.debug(f"[LEARNING] Feature extraction error: {e}")
-            return None
-
-    def run(self):
-        """
-        Main live trading loop.
-
-        Full ML System:
-        - Multi-Alpha Engine (4 strategies) + ML Signal Adapter
-        - Forex Alternative Data (COT, carry, sentiment)
-        - Regime filtering + Order flow confirmation
-        - Continuous learning from trade outcomes
-        - 2:1 R:R (TP=2 ATR, SL=1 ATR)
-        """
+        # State tracking
         self.running = True
         self.start_time = datetime.now()
+        self.last_status_log = datetime.now()
+        self.last_telegram_status = datetime.now()
+        self.last_daily_report = datetime.now().date()
+        self.last_state_save = datetime.now()  # Periodic state persistence
+        self.total_signals = 0  # Only actionable signals (long/short)
+        self.neutral_signals = 0  # Neutral signals (for debugging)
+        self.total_trades = 0
 
-        self.logger.info("[START] Live trading started")
-        self.logger.info(f"[CONFIG] Position monitoring ENABLED for all advanced features")
+        # Price cache
+        self.current_prices: Dict[str, Dict[str, float]] = {}
 
-        if self.telegram:
-            accounts_info = ", ".join([f"{name}: ${ex.balance:,.0f}" for name, ex in self.executors.items()])
-            self.telegram.send(f"🟢 <b>LIVE TRADING ACTIVE</b>\n{accounts_info}")
+        # Signal cooldown tracking (prevents flip-flopping)
+        self.last_signal_time: Dict[str, datetime] = {}  # symbol -> last signal time
+        self.last_any_signal_time: Optional[datetime] = None  # Race condition prevention (global cooldown)
 
-        last_signal_check = datetime.now()
-        last_telegram_check = datetime.now()
-        last_status_update = datetime.now()
-        last_status_file_write = datetime.now()
-        SIGNAL_CHECK_INTERVAL = 1  # MATCH PAPER: Generate signals every 1 second for scalping
-        TELEGRAM_CHECK_INTERVAL = 1  # Check telegram every 1 second
-        POSITION_CHECK_INTERVAL = 0.25  # Check positions every 250ms (fast - just price checks)
-        STATUS_UPDATE_INTERVAL = 1800  # Send status update every 30 minutes
-        STATUS_FILE_INTERVAL = 30  # Write status file every 30 seconds for cross-account /status
+        # Signal handlers
+        signal.signal(signal.SIGINT, self._signal_handler)
+        signal.signal(signal.SIGTERM, self._signal_handler)
+
+    def _init_accounts(self):
+        """Initialize trading accounts with REAL MT5 execution."""
+        os.makedirs(STATE_DIR, exist_ok=True)
+
+        for account in ACCOUNTS:
+            config_module = account.get("config")
+            is_enabled = getattr(config_module, "ENABLED", True) if config_module else True
+
+            if not is_enabled:
+                self.logger.info(f"  [DISABLED] {account['name']}")
+                continue
+
+            # Use LiveExecutor for REAL order execution on demo account
+            # Demo account = real MT5 orders, just with virtual money
+            if self.mt5_connector:
+                executor = LiveExecutor(
+                    mt5_connector=self.mt5_connector,
+                    account_name=account["name"],
+                    account_type=account["account_type"],
+                    config={"MAX_POSITIONS": 10}  # AGGRESSIVE: 10 positions (Guardian protects DD)
+                )
+                self.logger.info(
+                    f"  [LIVE] {account['name']}: ${account['initial_balance']:,.0f} "
+                    f"({account['account_type']}) - REAL MT5 ORDERS"
+                )
+            else:
+                # Fallback to paper execution if MT5 not connected
+                executor = PaperExecutor(
+                    initial_balance=account["initial_balance"],
+                    account_type=account["account_type"],
+                    account_name=account["name"],
+                    state_file=os.path.join(STATE_DIR, f"{account['name']}_paper.json"),
+                    config={"MAX_POSITIONS": 10}
+                )
+                self.logger.info(
+                    f"  [PAPER] {account['name']}: ${account['initial_balance']:,.0f} "
+                    f"({account['account_type']}) - SIMULATED (no MT5)"
+                )
+            self.executors[account["name"]] = executor
+
+        self.logger.info(f"  Symbols: {', '.join(SYMBOLS)}")
+        self.logger.info("=" * 60)
+
+    def _is_crypto(self, symbol: str) -> bool:
+        """Check if symbol is a cryptocurrency (trades 24/7)."""
+        crypto_patterns = ['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'DOT', 'AVAX', 'MATIC', 'LTC', 'BNB', 'DOGE', 'SHIB']
+        upper = symbol.upper()
+        return any(pattern in upper for pattern in crypto_patterns)
+
+    def _is_market_open(self, symbol: str) -> bool:
+        """
+        Check if market is open for the given symbol.
+
+        Uses asset-specific market hours:
+        - Crypto: 24/7
+        - Forex/Metals/Indices: Sunday 5-6 PM EST to Friday 5 PM EST
+        - US Stocks: 9:30 AM - 4 PM EST Mon-Fri
+        """
+        is_open, reason = is_market_open(symbol)
+        if not is_open:
+            self.logger.debug(f"[MARKET] {symbol}: {reason}")
+        return is_open
+
+    def _signal_handler(self, signum, frame):
+        """Handle shutdown signals gracefully."""
+        self.logger.info("\n[SHUTDOWN] Received signal, stopping gracefully...")
+        self.running = False
+
+    def run(self):
+        """Main paper trading loop."""
+        self.logger.info("[START] Paper trading started")
+        self.logger.info(f"[CONFIG] Scan interval: {SCAN_INTERVAL_SECONDS}s")
+        self.logger.info(f"[CONFIG] Status log interval: {STATUS_LOG_INTERVAL_SECONDS}s")
+        self.logger.info(f"[CONFIG] Telegram status interval: {TELEGRAM_STATUS_INTERVAL_SECONDS}s")
+
+        # Log current EST time for market hours debugging
+        try:
+            import pytz
+            est = pytz.timezone('US/Eastern')
+            est_now = datetime.now(est)
+            self.logger.info(f"[TIME] Current EST: {est_now.strftime('%Y-%m-%d %H:%M:%S %Z')} (weekday={est_now.weekday()})")
+        except ImportError:
+            self.logger.warning("[TIME] pytz not installed - market hours may be inaccurate!")
+
+        # Log market status for each symbol
+        open_symbols = [s for s in SYMBOLS if self._is_market_open(s)]
+        closed_symbols = [s for s in SYMBOLS if not self._is_market_open(s)]
+        if closed_symbols:
+            self.logger.warning(f"[MARKET] Closed: {', '.join(closed_symbols)}")
+        if open_symbols:
+            self.logger.info(f"[MARKET] Open: {', '.join(open_symbols)}")
+        else:
+            self.logger.warning("[MARKET] All markets closed - no trading until markets reopen")
+
+        # Log current trading session
+        is_good_session, session_reason = is_good_trading_session()
+        if is_good_session:
+            self.logger.info(f"[SESSION] ✓ {session_reason}")
+        else:
+            self.logger.warning(f"[SESSION] ⚠ {session_reason} - trades blocked until 11 PM EST")
+
+        # Refresh news calendar
+        self.news_calendar.refresh()
+
+        # Send Telegram startup notification
+        self.telegram.send_startup(ACCOUNTS, SYMBOLS)
+
+        scan_count = 0
 
         try:
             while self.running:
+                scan_count += 1
+
                 try:
-                    now = datetime.now()
+                    # Fetch latest prices
+                    self._fetch_prices()
 
-                    # ================================================================
-                    # CHECK TELEGRAM COMMANDS (every 1 second)
-                    # Only if commands enabled (use --no-commands to disable)
-                    # ================================================================
-                    if self.telegram and self.telegram_commands_enabled and (now - last_telegram_check).total_seconds() >= TELEGRAM_CHECK_INTERVAL:
-                        self.telegram.check_commands()
-                        last_telegram_check = now
+                    # Update existing positions
+                    self._update_positions()
 
-                    # ================================================================
-                    # PERIODIC STATUS UPDATE (every 30 minutes)
-                    # ================================================================
-                    if self.telegram and (now - last_status_update).total_seconds() >= STATUS_UPDATE_INTERVAL:
-                        runtime = str(now - self.start_time).split('.')[0]
-                        total_equity = 0
-                        total_pnl = 0
-                        total_positions = 0
+                    # CRITICAL: Active compliance monitoring on EVERY cycle
+                    # This catches DD breaches from adverse price moves
+                    self._check_all_compliance()
 
-                        msg = f"📊 <b>STATUS UPDATE</b>\n\n"
-                        msg += f"⏱ <b>Runtime:</b> {runtime}\n\n"
+                    # Check for new signals and execute trades
+                    self._scan_for_signals()
 
-                        for name, executor in self.executors.items():
-                            state = executor.get_account_state()
-                            pnl = state.realized_pnl + state.unrealized_pnl
-                            total_equity += state.equity
-                            total_pnl += pnl
-                            total_positions += state.open_positions
+                    # Log status periodically
+                    self._maybe_log_status()
 
-                            emoji = "🟢" if pnl >= 0 else "🔴"
-                            dd_warn = " ⚠️" if state.current_dd_pct > 3 else ""
+                    # Send Telegram status periodically
+                    self._maybe_send_telegram_status()
 
-                            msg += (
-                                f"{emoji} <b>{name}</b>\n"
-                                f"   ${state.equity:,.0f} | P&L: ${pnl:+,.0f} | DD: {state.current_dd_pct:.1f}%{dd_warn}\n"
-                                f"   Positions: {state.open_positions}\n\n"
-                            )
+                    # Save daily report
+                    self._maybe_save_daily_report()
 
-                        total_emoji = "🟢" if total_pnl >= 0 else "🔴"
-                        msg += f"━━━━━━━━━━━━━━━━━━━━\n"
-                        msg += f"{total_emoji} <b>TOTAL:</b> ${total_equity:,.0f} | P&L: ${total_pnl:+,.2f}\n"
-                        msg += f"📈 Positions: {total_positions} | Signals: {self.total_signals} | Trades: {self.total_trades}"
+                    # Periodic state save (prevents position loss on crash)
+                    self._maybe_save_state()
 
-                        self.telegram.send(msg)
-                        last_status_update = now
-                        self.logger.info("[TELEGRAM] Sent 30-minute status update")
-
-                    # ================================================================
-                    # WRITE STATUS FILE (every 30 seconds for cross-account /status)
-                    # ================================================================
-                    if (now - last_status_file_write).total_seconds() >= STATUS_FILE_INTERVAL:
-                        self._write_status_files()
-                        last_status_file_write = now
-
-                    # ================================================================
-                    # FAST: Position monitoring every 250ms (trailing, TP/SL checks)
-                    # ================================================================
-                    for name, executor in self.executors.items():
-                        try:
-                            closed = executor.update_positions()
-                            if closed:
-                                for pos in closed:
-                                    self.logger.info(
-                                        f"[POSITION_MGR] {name}: Closed {pos.symbol} "
-                                        f"P&L=${pos.unrealized_pnl:.2f}"
-                                    )
-                                    if self.telegram:
-                                        self.telegram.send_trade_closed(
-                                            account=name,
-                                            symbol=pos.symbol,
-                                            pnl=pos.unrealized_pnl,
-                                            reason=getattr(pos, 'comment', 'TP/SL/Trail')
-                                        )
-
-                                    # CONTINUOUS LEARNING: Record trade outcome for model improvement
-                                    if CONTINUOUS_LEARNING_AVAILABLE and self.continuous_learner:
-                                        try:
-                                            base_symbol = get_base_symbol(pos.symbol)
-                                            entry_key = f"{name}_{base_symbol}"
-                                            direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
-
-                                            # Get entry state if we captured it
-                                            entry_state = self.entry_states.pop(entry_key, None)
-
-                                            # Get exit state from current market
-                                            exit_state = None
-                                            connector = self.mt5_connectors.get(name)
-                                            if connector:
-                                                try:
-                                                    df = connector.get_rates(pos.symbol, 'M15', 50)
-                                                    if df is not None and len(df) >= 20:
-                                                        exit_state = self._extract_ml_features(df)
-                                                except:
-                                                    pass
-
-                                            # Convert direction to action int (0=HOLD, 1=BUY, 2=SELL)
-                                            action_int = 1 if direction_str in ('LONG', 'BUY') else 2
-
-                                            # Record trade outcome for learning
-                                            if entry_state is not None and exit_state is not None:
-                                                self.continuous_learner.record_trade_outcome(
-                                                    state=entry_state,
-                                                    action=action_int,
-                                                    reward=float(pos.unrealized_pnl),
-                                                    next_state=exit_state,
-                                                    symbol=base_symbol,
-                                                    metadata={
-                                                        'entry_price': pos.entry_price,
-                                                        'exit_price': getattr(pos, 'exit_price', pos.entry_price),
-                                                        'duration_seconds': getattr(pos, 'duration', 0),
-                                                        'account': name,
-                                                        'signal_confidence': getattr(pos, 'confidence', 0.5),
-                                                        'win': pos.unrealized_pnl > 0
-                                                    }
-                                                )
-                                                self.logger.debug(f"[LEARNING] Recorded trade outcome: {base_symbol} P&L=${pos.unrealized_pnl:.2f}")
-                                            else:
-                                                # Fallback: add basic experience to buffer
-                                                if self.experience_buffer:
-                                                    self.experience_buffer.add_experience({
-                                                        'symbol': pos.symbol,
-                                                        'direction': direction_str,
-                                                        'entry_price': pos.entry_price,
-                                                        'exit_price': getattr(pos, 'exit_price', pos.entry_price),
-                                                        'pnl': pos.unrealized_pnl,
-                                                        'win': pos.unrealized_pnl > 0,
-                                                        'duration_seconds': getattr(pos, 'duration', 0),
-                                                        'timestamp': datetime.now().isoformat(),
-                                                        'account': name
-                                                    })
-                                        except Exception as exp_e:
-                                            self.logger.debug(f"[LEARNING] Trade outcome recording error: {exp_e}")
-                        except Exception as e:
-                            self.logger.error(f"[POSITION_MGR] {name} update error: {e}")
-
-                    # ================================================================
-                    # Signal generation every 1 second (Full ML System)
-                    # ================================================================
-                    if (now - last_signal_check).total_seconds() >= SIGNAL_CHECK_INTERVAL:
-                        self._run_one_cycle()
-                        last_signal_check = now
-
-                    # Sleep 250ms between position checks
-                    time.sleep(POSITION_CHECK_INTERVAL)
+                    # Check for Telegram commands
+                    self.telegram.check_commands()
 
                 except Exception as e:
-                    self.logger.error(f"Live trading cycle error: {e}", exc_info=True)
-                    time.sleep(5)
+                    self.logger.error(f"[ERROR] Scan error: {e}", exc_info=True)
+
+                # Wait for next scan
+                if self.running:
+                    time.sleep(SCAN_INTERVAL_SECONDS)
 
         except KeyboardInterrupt:
             self.logger.info("[SHUTDOWN] Keyboard interrupt received")
+        finally:
+            self._generate_final_report()
 
-        self.stop()
+    def _fetch_prices(self):
+        """Fetch current prices for all symbols and update advanced analyzers."""
+        # Collect all prices for correlation manager update
+        all_prices = {}
 
-    def _run_one_cycle(self):
-        """
-        Run one trading cycle (signal generation + execution).
-
-        Full ML System:
-        - Market hours check
-        - Session filter (avoid low-volatility periods)
-        - FULL ML SignalGenerator (Multi-Alpha + ML Adapter)
-        - Forex Alternative Data confluence (COT, carry, sentiment)
-        - Regime detection + Order flow + Correlation checks
-        - Signal cooldown (120s)
-        - News blackout check
-        - ATR-based SL/TP (2:1 R:R)
-        - Position size normalization
-        - Compliance checking
-        - Record state for continuous learning
-        """
-        if not self.executors:
-            return
-
-        # ================================================================
-        # PROCESS EACH ACCOUNT SEPARATELY (handles different symbol formats)
-        # ================================================================
-        for name, executor in self.executors.items():
-            connector = self.mt5_connectors[name]
-            account_type = self.account_types[name]
-
-            # ------------------------------------------------
-            # ACCOUNT-LEVEL CHECKS (do once per account)
-            # ------------------------------------------------
-            # News blackout check
-            if self.news_calendar.is_blackout_period(account_type):
-                blackout_info = self.news_calendar.get_blackout_info(account_type)
-                self.logger.debug(f"[{name}] News blackout: {blackout_info.get('event', 'unknown')}")
-                continue
-
-            # Compliance check
-            is_compliant, emergency_closed, dd_stats = executor.check_compliance()
-            if not is_compliant:
-                continue
-
-            # Log emergency closures
-            for pos in emergency_closed:
-                self.logger.critical(
-                    f"[{name}] EMERGENCY CLOSE: {pos.symbol} P&L=${pos.realized_pnl:+.2f}"
+        for symbol in SYMBOLS:
+            try:
+                # Get historical bars for signal generation
+                df = self.data_fetcher.get_historical_bars(
+                    symbol, TIMEFRAME, BARS_TO_FETCH
                 )
 
-            # Position limit check
-            state = executor.get_account_state()
-            if state.open_positions >= 10:
-                continue
+                if not df.empty:
+                    # Cache for signal generation
+                    self.signal_generator.update_related_data(symbol, df)
 
-            # ------------------------------------------------
-            # SCAN SYMBOLS FOR THIS ACCOUNT
-            # ------------------------------------------------
-            for base_symbol in self.base_symbols:
-                try:
-                    # Convert to account-specific symbol format
-                    symbol = get_symbol_for_account(base_symbol, account_type)
+                    # Get current price
+                    last_bar = df.iloc[-1]
+                    bid = last_bar['close'] - (last_bar['close'] * 0.0001)
+                    ask = last_bar['close'] + (last_bar['close'] * 0.0001)
+                    spread = ask - bid
 
-                    # ============================================================
-                    # 1. MARKET HOURS CHECK
-                    # ============================================================
-                    market_open, reason = is_market_open(base_symbol)
-                    if not market_open:
-                        continue
+                    self.current_prices[symbol] = {
+                        'bid': bid,
+                        'ask': ask,
+                        'price': last_bar['close'],
+                        'close': last_bar['close'],
+                        'high': last_bar['high'],
+                        'low': last_bar['low'],
+                        'spread': spread,
+                        'volume': last_bar.get('volume', 0),
+                    }
 
-                    # ============================================================
-                    # 1.5 SESSION FILTER - Avoid high-spread/low-volatility periods
-                    # ============================================================
-                    good_session, session_reason = is_good_trading_session()
-                    if not good_session:
-                        continue
+                    # Update correlation manager with prices
+                    base_symbol = symbol.replace('.x', '')
+                    all_prices[base_symbol] = last_bar['close']
 
-                    # ============================================================
-                    # 2. GET PRICE FOR THIS ACCOUNT'S SYMBOL
-                    # ============================================================
-                    tick = connector.get_tick(symbol)
-                    if not tick:
-                        continue
-
-                    current_bid = tick['bid']
-                    current_ask = tick['ask']
-
-                    # ============================================================
-                    # 2.5 MARKET CALIBRATION (Derive parameters from market data)
-                    # ============================================================
-                    calibration = None
-                    if CALIBRATOR_AVAILABLE and base_symbol in self.market_calibrators:
+                    # Update order flow analyzer with tick data
+                    if ORDER_FLOW_AVAILABLE and symbol in self.order_flow_analyzers:
                         try:
-                            calibrator = self.market_calibrators[base_symbol]
-                            # Check if recalibration needed (every 2 hours - more responsive)
-                            last_cal_time = self.last_calibration_time.get(base_symbol)
-                            needs_recal = (
-                                last_cal_time is None or
-                                (datetime.now() - last_cal_time).total_seconds() > 7200  # 2 hours
+                            self.order_flow_analyzers[symbol].process_quote(
+                                bid=bid,
+                                ask=ask,
+                                bid_size=last_bar.get('volume', 100) * 0.5,
+                                ask_size=last_bar.get('volume', 100) * 0.5,
+                                last_price=last_bar['close'],
+                                last_volume=last_bar.get('volume', 100)
                             )
+                        except Exception:
+                            pass
 
-                            if needs_recal:
-                                # Get H1 data for calibration (needs 500+ bars ideally)
-                                cal_df = connector.get_rates(symbol, 'H1', 500)
-                                if cal_df is not None and len(cal_df) >= 100:
-                                    calibration = calibrator.calibrate_all(cal_df)
-                                    self.calibration_cache[base_symbol] = calibration
-                                    self.last_calibration_time[base_symbol] = datetime.now()
-                                    self.logger.info(
-                                        f"[CALIBRATOR] {base_symbol}: regime={calibration.current_regime}, "
-                                        f"H={calibration.hurst_exponent:.2f}, "
-                                        f"SL_mult={calibration.stop_loss_atr_multiple:.2f}, "
-                                        f"TP_mult={calibration.take_profit_atr_multiple:.2f}"
-                                    )
-                            else:
-                                calibration = self.calibration_cache.get(base_symbol)
-                        except Exception as e:
-                            self.logger.debug(f"[{name}] Calibration error: {e}")
+                    # Update spread filter history
+                    if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
+                        self.signal_filter_pipeline.update_spread(symbol, spread)
 
-                    # ============================================================
-                    # 3. GENERATE ML SIGNAL (Multi-Alpha Engine + ML Adapter)
-                    # ============================================================
-                    sig = None
-                    ml_features = None  # For continuous learning
-
-                    # Try ML SignalGenerator first (preferred)
-                    if self.signal_generator is not None:
+                    # Update cross-asset feature engineer
+                    if CROSS_ASSET_AVAILABLE and self.cross_asset_engineer:
                         try:
-                            # Get OHLCV DataFrame for signal generation
-                            df = connector.get_rates(symbol, 'M15', 200)
-                            if df is not None and len(df) >= 50:
-                                # Generate signal using full ML system + calibration
-                                trading_signal = self.signal_generator.generate_signal(
-                                    df=df,
-                                    symbol=base_symbol,
-                                    calibration=calibration  # Pass calibration for adaptive params
+                            import pandas as pd
+                            if 'time' in df.columns:
+                                prices_series = pd.Series(
+                                    df['close'].values,
+                                    index=pd.to_datetime(df['time'])
+                                )
+                            else:
+                                prices_series = pd.Series(df['close'].values)
+                            self.cross_asset_engineer.update_prices(base_symbol, prices_series)
+                        except Exception:
+                            pass
+
+                    # Update market calibrator with OHLC data
+                    if CALIBRATOR_AVAILABLE and symbol in self.market_calibrators:
+                        try:
+                            self.market_calibrators[symbol].update(df)
+                        except Exception:
+                            pass
+
+            except Exception as e:
+                self.logger.warning(f"Failed to fetch {symbol}: {e}")
+
+        # Update correlation manager with all prices
+        if CORRELATION_MANAGER_AVAILABLE and self.correlation_manager and all_prices:
+            try:
+                self.correlation_manager.update_prices(all_prices)
+            except Exception:
+                pass
+
+    def _update_positions(self):
+        """Update all open positions with current prices and record outcomes."""
+        for name, executor in self.executors.items():
+            if executor.open_positions:
+                # Map prices to both suffixed and unsuffixed symbol variants
+                # GFT uses "XAUUSD.x", THE5ERS uses "XAUUSD"
+                prices = {}
+                for symbol, price_data in self.current_prices.items():
+                    # Add the symbol as-is (e.g., "XAUUSD.x")
+                    prices[symbol] = price_data
+                    # Also add base symbol without .x suffix (e.g., "XAUUSD")
+                    base_symbol = symbol.replace('.x', '')
+                    if base_symbol != symbol:
+                        prices[base_symbol] = price_data
+
+                # TIME-BASED EXIT: Close positions based on age and profit
+                if TIME_EXIT_ENABLED:
+                    try:
+                        import MetaTrader5 as mt5
+                        mt5_positions = mt5.positions_get()
+                        if mt5_positions:
+                            now = datetime.now()
+                            for mt5_pos in mt5_positions:
+                                open_time = datetime.fromtimestamp(mt5_pos.time)
+                                age_seconds = (now - open_time).total_seconds()
+                                profit = mt5_pos.profit
+
+                                should_close = False
+                                close_reason = ""
+
+                                # Rule 1: After 2 min, close if ANY profit
+                                if age_seconds >= TIME_EXIT_SECONDS and profit >= TIME_EXIT_MIN_PROFIT:
+                                    should_close = True
+                                    close_reason = f"TIME_EXIT +${profit:.0f}"
+
+                                # Rule 2: After 10 min, close regardless (cut stuck positions)
+                                if age_seconds >= MAX_POSITION_SECONDS:
+                                    should_close = True
+                                    close_reason = f"MAX_TIME_EXIT {profit:+.0f}"
+
+                                if should_close:
+                                    close_type = mt5.ORDER_TYPE_SELL if mt5_pos.type == mt5.POSITION_TYPE_BUY else mt5.ORDER_TYPE_BUY
+                                    request = {
+                                        "action": mt5.TRADE_ACTION_DEAL,
+                                        "symbol": mt5_pos.symbol,
+                                        "volume": mt5_pos.volume,
+                                        "type": close_type,
+                                        "position": mt5_pos.ticket,
+                                        "magic": 123456,
+                                        "comment": close_reason
+                                    }
+                                    result = mt5.order_send(request)
+                                    if result and result.retcode == mt5.TRADE_RETCODE_DONE:
+                                        self.logger.info(
+                                            f"[{name}] {close_reason}: {mt5_pos.symbol} closed after {age_seconds:.0f}s"
+                                        )
+                    except Exception as e:
+                        self.logger.debug(f"Time exit check error: {e}")
+
+                closed = executor.update_positions(prices)
+
+                for pos in closed:
+                    # LivePosition uses comment for close reason and unrealized_pnl for realized P&L
+                    close_reason = getattr(pos, 'comment', 'CLOSED')
+                    realized_pnl = getattr(pos, 'unrealized_pnl', 0.0)
+                    self.logger.info(
+                        f"[{name}] Position closed: {pos.symbol} "
+                        f"{close_reason} P&L=${realized_pnl:+.2f}"
+                    )
+                    # Send Telegram notification
+                    self.telegram.send_trade_closed(
+                        name, pos.symbol, realized_pnl, close_reason
+                    )
+
+                    # Record trade outcome for continuous learning
+                    if CONTINUOUS_LEARNING_AVAILABLE and self.experience_buffer:
+                        try:
+                            is_winner = realized_pnl > 0
+                            # Calculate R-multiple (profit in terms of risk)
+                            risk = abs(pos.entry_price - pos.stop_loss) * pos.size if pos.stop_loss else 0
+                            r_multiple = realized_pnl / risk if risk > 0 else 0
+
+                            self.experience_buffer.add_experience({
+                                'symbol': pos.symbol,
+                                'direction': pos.direction.value if hasattr(pos.direction, 'value') else str(pos.direction),
+                                'entry_price': pos.entry_price,
+                                'exit_price': getattr(pos, 'current_price', pos.entry_price),
+                                'pnl': realized_pnl,
+                                'is_winner': is_winner,
+                                'r_multiple': r_multiple,
+                                'holding_time': 0,  # LivePosition doesn't track exit_time
+                                'exit_reason': close_reason,
+                                'account': name,
+                                'timestamp': datetime.now().isoformat(),
+                            })
+
+                            # Also record for Kelly criterion calculation
+                            if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
+                                self.signal_filter_pipeline.record_trade_result(
+                                    pnl=abs(realized_pnl),
+                                    is_winner=is_winner
                                 )
 
-                                if trading_signal.action != 'neutral':
-                                    sig = {
-                                        'action': trading_signal.action,
-                                        'confidence': trading_signal.confidence,
-                                        'atr': trading_signal.atr,
-                                        'primary_strategy': trading_signal.primary_strategy,
-                                        'strategies_agreeing': trading_signal.strategies_agreeing,
-                                        'position_scalar': trading_signal.position_scalar,
-                                        'calibration': calibration  # Store for SL/TP calculation
-                                    }
-                                    # Store ML features for continuous learning
-                                    ml_features = self._extract_ml_features(df)
-                                    self.logger.debug(
-                                        f"[{name}] {symbol} ML signal: {trading_signal.action} "
-                                        f"conf={trading_signal.confidence:.2f} "
-                                        f"strategies={trading_signal.strategies_agreeing}"
-                                    )
+                            # Record for ML model calibration
+                            if MODEL_CALIBRATOR_AVAILABLE and self.model_calibrator:
+                                result = self.model_calibrator.record_outcome(
+                                    won=is_winner,
+                                    pnl=realized_pnl,
+                                    symbol=pos.symbol
+                                )
+                                if result.get('total_records', 0) % 10 == 0:
+                                    self.logger.info(f"[CALIBRATOR] {result.get('total_records')} trades recorded")
+
+                            # Log outcome for XGBoost training data
+                            if SIGNAL_LOGGER_AVAILABLE and self.signal_logger:
+                                trade_id = getattr(pos, 'trade_id', None)
+                                if trade_id:
+                                    # Determine outcome from close_reason
+                                    if 'TP' in close_reason.upper() or 'PROFIT' in close_reason.upper():
+                                        outcome = 'TP'
+                                    elif 'SL' in close_reason.upper() or 'STOP' in close_reason.upper():
+                                        outcome = 'SL'
+                                    else:
+                                        outcome = 'TIMEOUT'
+                                    self.signal_logger.log_outcome(trade_id, outcome)
+                                    self.logger.debug(f"[SIGNAL_LOG] Logged outcome: {trade_id} -> {outcome}")
                         except Exception as e:
-                            self.logger.debug(f"[{name}] ML signal generation error: {e}")
+                            self.logger.debug(f"Failed to record experience: {e}")
 
-                    # Fallback to simple signal if ML unavailable
-                    if sig is None:
-                        sig = generate_simple_signal(connector, symbol)
+    def _check_all_compliance(self):
+        """
+        CRITICAL: Active compliance monitoring on every scan cycle.
 
-                    if not sig or not sig.get('action'):
-                        self.neutral_signals += 1
-                        continue
+        This ensures DD breaches are caught even when:
+        - No new prices are fetched
+        - Positions aren't updated
+        - Market is closed but positions are still valued
 
-                    # ============================================================
-                    # 3.5 ADVANCED FEATURE CONFLUENCE (maximize edge)
-                    # Each feature confirms/boosts or reduces signal strength
-                    # ============================================================
-                    confluence_score = 1.0  # Start with base confidence
-                    confluence_reasons = []
+        Force-closes all positions if DD exceeds guardian limits.
+        """
+        for name, executor in self.executors.items():
+            try:
+                is_compliant, emergency_closed, dd_stats = executor.check_compliance()
 
-                    # --- FOREX ALTERNATIVE DATA: COT, Carry, Sentiment ---
-                    if FOREX_ALT_AVAILABLE and self.forex_alt_data:
+                # Log emergency closures
+                for pos in emergency_closed:
+                    self.logger.critical(
+                        f"[{name}] 🚨 EMERGENCY CLOSE: {pos.symbol} {pos.direction.value} "
+                        f"P&L=${pos.realized_pnl:+.2f} reason={pos.comment}"
+                    )
+                    # Send critical Telegram alert
+                    self.telegram.send_compliance_warning(
+                        name,
+                        f"EMERGENCY CLOSE: {pos.symbol} - {pos.comment}",
+                        dd_stats['daily_dd_pct']
+                    )
+
+                # Log if trading is blocked
+                if dd_stats['trading_blocked'] and not hasattr(self, f'_block_logged_{name}'):
+                    self.logger.critical(
+                        f"[{name}] ⛔ TRADING BLOCKED: {dd_stats['trading_blocked_reason']}"
+                    )
+                    setattr(self, f'_block_logged_{name}', True)
+                elif not dd_stats['trading_blocked'] and hasattr(self, f'_block_logged_{name}'):
+                    delattr(self, f'_block_logged_{name}')
+
+            except Exception as e:
+                self.logger.error(f"[{name}] Compliance check error: {e}")
+
+    def _track_filter_reason(self, reason: str):
+        """Track why a signal was filtered out."""
+        self.filter_reasons[reason] = self.filter_reasons.get(reason, 0) + 1
+        self.filtered_signals += 1
+
+    def _scan_for_signals(self):
+        """Scan for trading signals across all symbols - MATCHED TO LIVE TRADING (1:1)."""
+        for symbol in SYMBOLS:
+            try:
+                # Skip if market is closed (except crypto which trades 24/7)
+                if not self._is_market_open(symbol):
+                    continue
+
+                # Base symbol without suffix (for features/signals)
+                base_symbol = symbol.replace('.x', '').replace('.X', '')
+
+                # Get data for signal generation
+                df = self.data_fetcher.get_historical_bars(
+                    symbol, TIMEFRAME, BARS_TO_FETCH
+                )
+
+                if df.empty or len(df) < 50:
+                    continue
+
+                # ============================================================
+                # MARKET CALIBRATION - matches live trading
+                # ============================================================
+                calibration = None
+                if CALIBRATOR_AVAILABLE and symbol in self.market_calibrators:
+                    try:
+                        self.market_calibrators[symbol].update(df)
+                        calibration = self.market_calibrators[symbol].get_calibration()
+                    except Exception as e:
+                        self.logger.debug(f"[CALIBRATOR] {symbol} error: {e}")
+
+                # Generate signal with calibration - matches live trading
+                sig = self.signal_generator.generate_signal(df, base_symbol, calibration=calibration)
+
+                # Check if actionable
+                if sig.action == "neutral":
+                    self.neutral_signals += 1
+                    continue
+
+                # ============================================================
+                # FEATURE CONFLUENCE - matches live trading exactly
+                # ============================================================
+                confluence_score = 1.0
+                confluence_reasons = []
+
+                # --- FOREX ALTERNATIVE DATA: COT, Carry, Sentiment ---
+                if FOREX_ALT_AVAILABLE and self.forex_alt_data:
+                    try:
+                        import asyncio
                         try:
-                            # Run async forex alt data in sync context
-                            try:
-                                alt_signals = asyncio.run(self.forex_alt_data.get_all_signals(base_symbol))
-                            except RuntimeError:
-                                # Event loop already running - use new loop in thread
-                                loop = asyncio.new_event_loop()
-                                alt_signals = loop.run_until_complete(self.forex_alt_data.get_all_signals(base_symbol))
-                                loop.close()
+                            alt_signals = asyncio.run(self.forex_alt_data.get_all_signals(base_symbol))
+                        except RuntimeError:
+                            loop = asyncio.new_event_loop()
+                            alt_signals = loop.run_until_complete(self.forex_alt_data.get_all_signals(base_symbol))
+                            loop.close()
 
-                            if alt_signals:
-                                agg_signal = alt_signals.get('aggregate_signal', 0)
-                                alt_confidence = alt_signals.get('signal_confidence', 0)
+                        if alt_signals:
+                            agg_signal = alt_signals.get('aggregate_signal', 0)
+                            is_long = sig.action == 'long'
+                            signal_aligned = (agg_signal > 0 and is_long) or (agg_signal < 0 and not is_long)
 
-                                # Align with trade direction
-                                is_long = sig['action'] == 'long'
-                                signal_aligned = (agg_signal > 0 and is_long) or (agg_signal < 0 and not is_long)
+                            if signal_aligned and abs(agg_signal) > 0.2:
+                                boost = 1.0 + (abs(agg_signal) * 0.15)
+                                confluence_score *= boost
+                                confluence_reasons.append(f"alt_data:{agg_signal:.2f}")
+                            elif not signal_aligned and abs(agg_signal) > 0.3:
+                                confluence_score *= 0.85
+                                confluence_reasons.append(f"alt_contrary:{agg_signal:.2f}")
+                    except Exception as e:
+                        self.logger.debug(f"[ALT_DATA] {symbol} error: {e}")
 
-                                if signal_aligned and abs(agg_signal) > 0.2:
-                                    # Alternative data confirms direction
-                                    boost = 1.0 + (abs(agg_signal) * 0.15)  # Up to 15% boost
-                                    confluence_score *= boost
-                                    confluence_reasons.append(f"alt_data_confirm:{agg_signal:.2f}")
-                                elif not signal_aligned and abs(agg_signal) > 0.3:
-                                    # Strong contrarian signal - reduce confidence
-                                    confluence_score *= 0.85
-                                    confluence_reasons.append(f"alt_data_contrary:{agg_signal:.2f}")
+                # --- REGIME DETECTION: Skip bad regimes ---
+                if self.regime_detector:
+                    try:
+                        closes = df['close'].values[-50:].tolist()
+                        regime = self.regime_detector.detect_regime(closes)
+                        regime_name = getattr(regime, 'name', str(regime)) if regime else 'unknown'
 
-                                # Log carry trade info
-                                carry = alt_signals.get('carry_signal', 0)
-                                if abs(carry) > 0.3:
-                                    self.logger.debug(
-                                        f"[{name}] {symbol} carry={carry:.2f} "
-                                        f"cot={alt_signals.get('positioning_signal', 0):.2f}"
-                                    )
-                        except Exception as e:
-                            self.logger.debug(f"[{name}] Forex alt data error: {e}")
+                        if 'volatile' in regime_name.lower() and 'bull' not in regime_name.lower() and 'bear' not in regime_name.lower():
+                            self.logger.debug(f"[REGIME] {symbol} skipped: bad regime ({regime_name})")
+                            self._track_filter_reason('regime_filter')
+                            continue
 
-                    # --- REGIME DETECTION: Skip bad regimes ---
-                    if self.regime_detector:
-                        try:
-                            # Get recent price data for regime detection
-                            bars = connector.get_ohlcv(symbol, 'H1', 50)
-                            if bars is not None and len(bars) > 20:
-                                closes = [b['close'] for b in bars]
-                                regime = self.regime_detector.detect_regime(closes)
-                                regime_name = getattr(regime, 'name', str(regime)) if regime else 'unknown'
+                        if 'bull' in regime_name.lower() and sig.action == 'long':
+                            confluence_score *= 1.1
+                            confluence_reasons.append(f"regime:{regime_name}")
+                        elif 'bear' in regime_name.lower() and sig.action == 'short':
+                            confluence_score *= 1.1
+                            confluence_reasons.append(f"regime:{regime_name}")
+                    except Exception as e:
+                        self.logger.debug(f"[REGIME] {symbol} error: {e}")
 
-                                # Skip ranging_volatile regime (choppy, unpredictable)
-                                if 'volatile' in regime_name.lower() and 'bull' not in regime_name.lower() and 'bear' not in regime_name.lower():
-                                    self.logger.debug(f"[{name}] {symbol} skipped: bad regime ({regime_name})")
-                                    self._track_filter_reason('regime_filter')
-                                    continue
-
-                                # Boost confidence in trending regimes
-                                if 'bull' in regime_name.lower() and sig['action'] == 'long':
-                                    confluence_score *= 1.1
-                                    confluence_reasons.append(f"regime_aligned:{regime_name}")
-                                elif 'bear' in regime_name.lower() and sig['action'] == 'short':
-                                    confluence_score *= 1.1
-                                    confluence_reasons.append(f"regime_aligned:{regime_name}")
-                        except Exception as e:
-                            self.logger.debug(f"[{name}] Regime detection error: {e}")
-
-                    # --- CORRELATION CHECK: Prevent over-concentration ---
-                    skip_correlation = False
-                    if self.correlation_manager:
-                        try:
-                            # Check if new position would be too correlated with existing
+                # --- CORRELATION CHECK: Prevent over-concentration ---
+                skip_correlation = False
+                if self.correlation_manager:
+                    try:
+                        for name, executor in self.executors.items():
                             open_positions = executor.get_open_positions()
                             if open_positions:
                                 open_symbols = [p.symbol.upper().replace('.X', '') for p in open_positions]
-                                # Count currency exposure across open positions
                                 base_currencies = []
                                 for s in open_symbols:
                                     if len(s) >= 6:
                                         base_currencies.extend([s[:3], s[3:6]])
                                 base_symbol_currencies = [base_symbol[:3], base_symbol[3:6]] if len(base_symbol) >= 6 else []
 
-                                # Skip if same currency appears in 3+ positions (was 2, more aggressive now)
                                 for curr in base_symbol_currencies:
                                     if base_currencies.count(curr) >= 3:
-                                        self.logger.debug(f"[{name}] {symbol} skipped: correlation risk ({curr} in {base_currencies.count(curr)} positions)")
+                                        self.logger.debug(f"[CORR] {symbol} skipped: {curr} in {base_currencies.count(curr)} positions")
                                         self._track_filter_reason('correlation_filter')
                                         skip_correlation = True
                                         break
-                        except Exception as e:
-                            self.logger.debug(f"[{name}] Correlation check error: {e}")
+                            if skip_correlation:
+                                break
+                    except Exception as e:
+                        self.logger.debug(f"[CORR] {symbol} error: {e}")
 
-                    if skip_correlation:
-                        continue
+                if skip_correlation:
+                    continue
 
-                    # --- ORDER FLOW CHECK: Confirm with microstructure ---
-                    if ORDER_FLOW_AVAILABLE and base_symbol in self.order_flow_analyzers:
-                        try:
-                            ofa = self.order_flow_analyzers[base_symbol]
-                            # Update with current tick
-                            ofa.update(current_bid, current_ask, tick.get('volume', 0))
-                            liquidity_state = ofa.get_liquidity_state()
+                # --- ORDER FLOW CHECK ---
+                if ORDER_FLOW_AVAILABLE and symbol in self.order_flow_analyzers:
+                    try:
+                        ofa = self.order_flow_analyzers[symbol]
+                        current_price = df['close'].iloc[-1]
+                        spread_estimate = current_price * 0.0001  # Estimate spread
+                        ofa.update(current_price - spread_estimate/2, current_price + spread_estimate/2, df['volume'].iloc[-1] if 'volume' in df else 0)
+                        liquidity_state = ofa.get_liquidity_state()
 
-                            # Skip if adverse liquidity for our direction
-                            if liquidity_state:
-                                state_name = getattr(liquidity_state, 'name', str(liquidity_state)).lower()
-                                if 'adverse' in state_name:
-                                    confluence_score *= 0.8  # Reduce confidence
-                                    confluence_reasons.append('adverse_liquidity')
-                                elif 'favorable' in state_name:
-                                    confluence_score *= 1.1  # Boost confidence
-                                    confluence_reasons.append('favorable_liquidity')
-                        except Exception as e:
-                            self.logger.debug(f"[{name}] Order flow error: {e}")
+                        if liquidity_state:
+                            state_name = getattr(liquidity_state, 'name', str(liquidity_state)).lower()
+                            if 'adverse' in state_name:
+                                confluence_score *= 0.8
+                                confluence_reasons.append('adverse_liq')
+                            elif 'favorable' in state_name:
+                                confluence_score *= 1.1
+                                confluence_reasons.append('favorable_liq')
+                    except Exception as e:
+                        self.logger.debug(f"[ORDER_FLOW] {symbol} error: {e}")
 
-                    # --- SIGNAL FILTER PIPELINE: Final quality gate ---
-                    if self.signal_filter_pipeline:
-                        try:
-                            filter_result = self.signal_filter_pipeline.filter_signal(
-                                symbol=base_symbol,
-                                direction=sig['action'],
-                                confidence=sig['confidence'] * confluence_score,
-                                spread=current_ask - current_bid,
-                                atr=sig['atr']
-                            )
-                            if filter_result and not filter_result.get('passed', True):
-                                reason = filter_result.get('reason', 'filter_rejected')
-                                self.logger.debug(f"[{name}] {symbol} filtered: {reason}")
-                                self._track_filter_reason(reason)
-                                continue
+                # Apply confluence score to signal confidence
+                sig.confidence = min(0.95, sig.confidence * confluence_score)
 
-                            # Apply Kelly sizing adjustment if provided
-                            if filter_result and 'kelly_fraction' in filter_result:
-                                confluence_score *= filter_result['kelly_fraction']
-                        except Exception as e:
-                            self.logger.debug(f"[{name}] Signal filter error: {e}")
+                now = datetime.now()
 
-                    # Update confidence with confluence score
-                    sig['confidence'] = min(0.95, sig['confidence'] * confluence_score)
-                    if confluence_reasons:
-                        self.logger.debug(f"[{name}] {symbol} confluence: {', '.join(confluence_reasons)}")
-
-                    # ============================================================
-                    # 4. SIGNAL COOLDOWN CHECK (per account + symbol)
-                    # ============================================================
-                    cooldown_key = f"{name}_{base_symbol}"
-                    now = datetime.now()
-                    last_signal = self.last_signal_time.get(cooldown_key)
-                    if last_signal:
-                        cooldown_remaining = (now - last_signal).total_seconds()
-                        if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:
-                            continue
-
-                    # ============================================================
-                    # 5. DUPLICATE POSITION CHECK
-                    # ============================================================
-                    existing = [p for p in executor.get_open_positions() if base_symbol in p.symbol.upper().replace('.X', '')]
-                    if existing:
-                        continue
-
-                    # Also check recently opened (race condition prevention)
-                    if hasattr(self, '_recent_opens') and cooldown_key in self._recent_opens:
-                        if (now - self._recent_opens[cooldown_key]).total_seconds() < RACE_CONDITION_SECONDS:
-                            continue
-
-                    # ============================================================
-                    # 6. UPDATE COOLDOWN & LOG SIGNAL
-                    # ============================================================
-                    self.last_signal_time[cooldown_key] = now
-                    self.total_signals += 1
-
-                    self.logger.info(
-                        f"[{name}] SIGNAL {symbol}: {sig['action'].upper()} "
-                        f"conf={sig['confidence']:.2f}"
-                    )
-
-                    # ============================================================
-                    # 7. CALCULATE ENTRY PRICE
-                    # ============================================================
-                    action = sig['action']
-                    current_price = current_ask if action == 'long' else current_bid
-
-                    # ============================================================
-                    # 8. CALCULATE ATR-BASED SL/TP (calibrated or default 2:1 R:R)
-                    # ============================================================
-                    atr = sig['atr'] if sig['atr'] > 0 else current_price * 0.01
-
-                    # Use calibrated SL/TP multipliers if available, else defaults
-                    cal = sig.get('calibration')
-                    if cal and hasattr(cal, 'stop_loss_atr_multiple'):
-                        sl_mult = cal.stop_loss_atr_multiple
-                        tp_mult = cal.take_profit_atr_multiple
-                        self.logger.debug(f"[{name}] {symbol} using calibrated SL={sl_mult:.2f} TP={tp_mult:.2f}")
-                    else:
-                        sl_mult = STOP_LOSS_ATR_MULT
-                        tp_mult = TAKE_PROFIT_ATR_MULT
-
-                    if action == "long":
-                        stop_loss = current_price - (atr * sl_mult)
-                        take_profit = current_price + (atr * tp_mult)
-                    else:
-                        stop_loss = current_price + (atr * sl_mult)
-                        take_profit = current_price - (atr * tp_mult)
-
-                    # ============================================================
-                    # 9. VALIDATE MINIMUM STOP DISTANCE (broker requirement)
-                    # ============================================================
-                    symbol_info = connector.get_symbol_info(symbol)
-                    if symbol_info:
-                        min_stops_level = symbol_info.get('trade_stops_level', 0)
-                        point = symbol_info.get('point', 0.00001)
-                        min_stop_distance = min_stops_level * point
-                        min_stop_distance = max(min_stop_distance * 2, point * 50)
-
-                        sl_distance = abs(current_price - stop_loss)
-                        tp_distance = abs(current_price - take_profit)
-
-                        if sl_distance < min_stop_distance:
-                            if action == "long":
-                                stop_loss = current_price - min_stop_distance
-                            else:
-                                stop_loss = current_price + min_stop_distance
-
-                        if tp_distance < min_stop_distance:
-                            if action == "long":
-                                take_profit = current_price + min_stop_distance
-                            else:
-                                take_profit = current_price - min_stop_distance
-
-                    # ============================================================
-                    # 10. CALCULATE POSITION SIZE
-                    # ============================================================
-                    stop_distance = abs(current_price - stop_loss)
-                    stop_distance_pct = (stop_distance / current_price) * 100
-
-                    size_result, rejection = self.position_sizer.calculate_with_compliance(
-                        account_balance=state.balance,
-                        account_equity=state.equity,
-                        stop_distance_pct=stop_distance_pct,
-                        signal_confidence=sig['confidence'],
-                        account_type=account_type,
-                        current_dd_pct=state.current_dd_pct,
-                        symbol=symbol
-                    )
-
-                    if rejection:
-                        self.logger.warning(f"[{name}] Position rejected: {rejection}")
-                        continue
-
-                    if size_result.get('size', 0) <= 0:
-                        continue
-
-                    # ============================================================
-                    # 11. NORMALIZE POSITION SIZE (using risk_amount for accuracy)
-                    # ============================================================
-                    risk_amount = size_result.get('risk_amount', 0)
-                    position_size = self._calculate_lot_size(symbol, risk_amount, stop_distance, current_price)
-
-                    if position_size <= 0:
-                        continue
-
-                    # ============================================================
-                    # 12. EXECUTE TRADE
-                    # ============================================================
-                    # Determine primary strategy source
-                    primary_strategy = sig.get('primary_strategy', 'SIMPLE_TREND')
-                    strategies_agreeing = sig.get('strategies_agreeing', [])
-
-                    success, msg, position = executor.open_position(
-                        symbol=symbol,
-                        direction=action,
-                        size=position_size,
-                        entry_price=current_price,
-                        stop_loss=stop_loss,
-                        take_profit=take_profit,
-                        signal_info={
-                            'confidence': sig['confidence'],
-                            'primary': primary_strategy,
-                            'strategies': strategies_agreeing,
-                            'confluence_score': confluence_score,
-                            'confluence_reasons': confluence_reasons
-                        },
-                        comment=f"SV5_{action[0].upper()}"
-                    )
-
-                    if success:
-                        self.total_trades += 1
-
-                        # Track recently opened to prevent duplicates
-                        if not hasattr(self, '_recent_opens'):
-                            self._recent_opens = {}
-                        self._recent_opens[cooldown_key] = datetime.now()
-
-                        # CONTINUOUS LEARNING: Store entry state for this position
-                        if ml_features is not None and CONTINUOUS_LEARNING_AVAILABLE:
-                            entry_key = f"{name}_{base_symbol}"
-                            self.entry_states[entry_key] = ml_features
-                            self.logger.debug(f"[LEARNING] Stored entry state for {entry_key}")
-
-                        self.logger.info(
-                            f"[{name}] TRADE OPENED: {action.upper()} {symbol} "
-                            f"size={position_size:.4f} @ {current_price:.5f} "
-                            f"SL={stop_loss:.5f} TP={take_profit:.5f} "
-                            f"strategy={primary_strategy}"
+                # RACE CONDITION CHECK: Global cooldown across ALL symbols
+                # Prevents taking multiple signals in rapid succession
+                if self.last_any_signal_time:
+                    race_remaining = (now - self.last_any_signal_time).total_seconds()
+                    if race_remaining < RACE_CONDITION_SECONDS:
+                        self.logger.debug(
+                            f"[RACE] {symbol}: {RACE_CONDITION_SECONDS - race_remaining:.0f}s until next signal allowed"
                         )
-                        if self.telegram:
-                            self.telegram.send_trade_opened(
-                                account=name,
-                                symbol=symbol,
-                                direction=action,
-                                size=position_size,
-                                price=current_price,
-                                sl=stop_loss,
-                                tp=take_profit,
-                                risk_amount=size_result.get('risk_amount', 0),
-                                risk_pct=size_result.get('risk_pct', 0)
-                            )
-                    else:
-                        self.logger.warning(f"[{name}] Trade blocked: {msg}")
+                        continue
 
-                except Exception as e:
-                    self.logger.debug(f"[{name}] {base_symbol} error: {e}")
+                # PER-SYMBOL COOLDOWN: Prevent flip-flopping on same symbol
+                last_signal = self.last_signal_time.get(symbol)
+                if last_signal:
+                    cooldown_remaining = (now - last_signal).total_seconds()
+                    if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:
+                        self.logger.debug(
+                            f"[COOLDOWN] {symbol}: {SIGNAL_COOLDOWN_SECONDS - cooldown_remaining:.0f}s remaining"
+                        )
+                        continue
 
-    def _calculate_lot_size(self, symbol: str, risk_amount: float, stop_distance: float, price: float) -> float:
+                # Update cooldown timers
+                self.last_signal_time[symbol] = now
+                self.last_any_signal_time = now  # Update global cooldown
+
+                # Count actionable signals
+                self.total_signals += 1
+
+                confluence_str = f" [{', '.join(confluence_reasons)}]" if confluence_reasons else ""
+                self.logger.info(
+                    f"[SIGNAL] {symbol}: {sig.action.upper()} "
+                    f"conf={sig.confidence:.2f} "
+                    f"reason={sig.entry_reason}{confluence_str}"
+                )
+
+                # Compute features for XGBoost logging (while df is available)
+                signal_features = self._compute_signal_features(df, symbol)
+
+                # XGBoost filter - only trade when model predicts high win probability
+                if XGBOOST_FILTER_AVAILABLE and self.xgboost_filter and self.xgboost_filter.is_ready:
+                    should_trade, proba, reason = self.xgboost_filter.should_trade(signal_features)
+                    if not should_trade:
+                        self.filtered_signals += 1
+                        self.filter_reasons['xgboost_filter'] = self.filter_reasons.get('xgboost_filter', 0) + 1
+                        self.logger.info(f"[XGBOOST] {symbol} blocked: {reason}")
+                        continue
+
+                # Try to execute on each account
+                self._execute_signal(sig, signal_features)
+
+            except Exception as e:
+                self.logger.warning(f"Signal scan error for {symbol}: {e}")
+
+        # Scan crypto symbols for The5ers (24/7 trading)
+        if self.crypto_engine and CRYPTO_AVAILABLE:
+            self._scan_crypto_signals()
+
+    def _scan_crypto_signals(self):
+        """Scan for crypto signals for The5ers account (24/7 trading)."""
+        # Use .x suffix symbols for data fetching (GFT MT5 requires suffix)
+        for symbol_with_suffix in CRYPTO_SYMBOLS_PAPER:
+            # Base symbol without suffix (for signal generation and tracking)
+            symbol = symbol_with_suffix.replace('.x', '')
+            try:
+                # Crypto trades 24/7 - no market hours check needed
+
+                # Get 1H data for primary signal (use suffixed symbol for MT5)
+                df_1h = self.data_fetcher.get_historical_bars(
+                    symbol_with_suffix, CRYPTO_TIMEFRAME, CRYPTO_BARS_TO_FETCH
+                )
+
+                if df_1h.empty or len(df_1h) < 100:
+                    continue
+
+                # Get 4H data for trend confirmation (resample from 1H)
+                df_4h = df_1h.resample('4h', on='time').agg({
+                    'open': 'first',
+                    'high': 'max',
+                    'low': 'min',
+                    'close': 'last',
+                    'volume': 'sum'
+                }).dropna().reset_index() if 'time' in df_1h.columns else df_1h.iloc[::4]
+
+                if len(df_4h) < 25:
+                    # Not enough 4H data, use 1H only
+                    df_4h = df_1h
+
+                # Get The5ers account state
+                the5ers_executor = self.executors.get("THE5ERS_1")
+                if not the5ers_executor:
+                    continue
+
+                state = the5ers_executor.get_account_state()
+
+                # Check if we already have max crypto positions (2)
+                crypto_positions = [
+                    p for p in the5ers_executor.get_open_positions()
+                    if any(crypto in p.symbol.upper() for crypto in ['BTC', 'ETH'])
+                ]
+                if len(crypto_positions) >= 2:
+                    continue
+
+                # Check cooldown
+                now = datetime.now()
+                last_signal = self.last_signal_time.get(symbol)
+                if last_signal:
+                    cooldown_remaining = (now - last_signal).total_seconds()
+                    if cooldown_remaining < SIGNAL_COOLDOWN_SECONDS:  # Same cooldown for paper validation
+                        continue
+
+                # Generate crypto signal
+                crypto_signal = self.crypto_engine.generate_signal(
+                    df_1h=df_1h,
+                    df_4h=df_4h,
+                    symbol=symbol,
+                    current_equity=state.equity
+                )
+
+                if crypto_signal.action == "neutral":
+                    self.neutral_signals += 1
+                    continue
+
+                # Update cooldown timer
+                self.last_signal_time[symbol] = now
+                self.total_signals += 1
+
+                self.logger.info(
+                    f"[CRYPTO] {symbol}: {crypto_signal.action.upper()} "
+                    f"conf={crypto_signal.confidence:.2f} "
+                    f"regime={crypto_signal.regime.value} "
+                    f"reason={crypto_signal.reason}"
+                )
+
+                # Execute on The5ers account only
+                self._execute_crypto_signal(crypto_signal, the5ers_executor, state)
+
+            except Exception as e:
+                self.logger.warning(f"Crypto scan error for {symbol}: {e}")
+
+    def _execute_crypto_signal(self, sig, executor: PaperExecutor, state: AccountState):
+        """Execute crypto signal on The5ers account."""
+        try:
+            # Check if we already have a position in this symbol
+            existing = [
+                p for p in executor.get_open_positions()
+                if sig.symbol in p.symbol.upper()
+            ]
+            if existing:
+                return
+
+            # Position size already calculated by crypto engine
+            if sig.position_size <= 0:
+                return
+
+            # Paper trading uses GFT MT5 which requires .x suffix
+            # Live trading will use The5ers' own MT5 (no suffix needed)
+            symbol_for_trade = f"{sig.symbol}.x"
+
+            # Execute trade
+            success, msg, position = executor.open_position(
+                symbol=symbol_for_trade,
+                direction=sig.action,
+                size=sig.position_size,
+                entry_price=sig.entry_price,
+                stop_loss=sig.stop_loss,
+                take_profit=sig.take_profit,
+                signal_info={
+                    "confidence": sig.confidence,
+                    "regime": sig.regime.value,
+                    "signal_type": sig.signal_type.value,
+                    "confirmations": sig.confirmations,
+                },
+                comment=sig.reason
+            )
+
+            if success:
+                self.total_trades += 1
+                dec = get_price_decimals(symbol_for_trade)
+                self.logger.info(
+                    f"[THE5ERS_1] CRYPTO TRADE OPENED: {sig.action.upper()} {symbol_for_trade} "
+                    f"size={sig.position_size:.4f} @ {sig.entry_price:.{dec}f} "
+                    f"SL={sig.stop_loss:.{dec}f} TP={sig.take_profit:.{dec}f}"
+                )
+                # Send Telegram notification
+                self.telegram.send_trade_opened(
+                    "THE5ERS_1", symbol_for_trade, sig.action,
+                    sig.position_size, sig.entry_price, sig.stop_loss, sig.take_profit,
+                    risk_amount=sig.risk_amount,
+                    risk_pct=sig.risk_pct * 100
+                )
+            else:
+                self.logger.warning(f"[THE5ERS_1] Crypto trade blocked: {msg}")
+
+        except Exception as e:
+            self.logger.error(f"[THE5ERS_1] Crypto execution error: {e}", exc_info=True)
+
+    def _compute_signal_features(self, df: pd.DataFrame, symbol: str) -> dict:
         """
-        Calculate correct lot size based on risk amount and stop distance.
+        Compute features for XGBoost training data logging.
 
-        Uses proper pip value calculations for each instrument type.
-        Includes max lot caps to prevent margin overuse.
+        Args:
+            df: OHLCV DataFrame
+            symbol: Trading symbol
+
+        Returns:
+            Dict with computed features
+        """
+        import numpy as np
+
+        close = df['close'].values
+        high = df['high'].values
+        low = df['low'].values
+        volume = df['volume'].values if 'volume' in df.columns else np.ones(len(close))
+
+        # RSI (14-period)
+        delta = np.diff(close)
+        gains = np.where(delta > 0, delta, 0)
+        losses = np.where(delta < 0, -delta, 0)
+        avg_gain = np.mean(gains[-14:]) if len(gains) >= 14 else 0.001
+        avg_loss = np.mean(losses[-14:]) if len(losses) >= 14 else 0.001
+        rs = avg_gain / (avg_loss + 1e-10)
+        rsi = 100 - (100 / (1 + rs))
+
+        # Z-score (20-period)
+        mean_20 = np.mean(close[-20:]) if len(close) >= 20 else close[-1]
+        std_20 = np.std(close[-20:]) if len(close) >= 20 else 0.001
+        zscore = (close[-1] - mean_20) / (std_20 + 1e-10)
+
+        # EMA calculations
+        def ema(data, period):
+            alpha = 2 / (period + 1)
+            result = data[0]
+            for val in data[1:]:
+                result = alpha * val + (1 - alpha) * result
+            return result
+
+        ema20 = ema(close[-20:], 20) if len(close) >= 20 else close[-1]
+        ema50 = ema(close[-50:], 50) if len(close) >= 50 else close[-1]
+
+        ema20_distance_pct = ((close[-1] - ema20) / ema20) * 100
+        ema50_distance_pct = ((close[-1] - ema50) / ema50) * 100
+
+        # ATR (14-period)
+        tr_list = []
+        for i in range(-14, 0):
+            if i == -14:
+                tr = high[i] - low[i]
+            else:
+                tr = max(
+                    high[i] - low[i],
+                    abs(high[i] - close[i - 1]),
+                    abs(low[i] - close[i - 1])
+                )
+            tr_list.append(tr)
+        atr = np.mean(tr_list)
+        atr_pct = (atr / close[-1]) * 100
+
+        # Volume ratio
+        vol_avg_20 = np.mean(volume[-20:]) if len(volume) >= 20 else volume[-1]
+        volume_ratio = volume[-1] / (vol_avg_20 + 1e-10)
+
+        # Momentum (10-bar)
+        momentum_10 = ((close[-1] - close[-10]) / close[-10]) * 100 if len(close) >= 10 else 0
+
+        return {
+            'rsi': rsi,
+            'zscore': zscore,
+            'ema20_distance_pct': ema20_distance_pct,
+            'ema50_distance_pct': ema50_distance_pct,
+            'atr_pct': atr_pct,
+            'volume_ratio': volume_ratio,
+            'momentum_10': momentum_10
+        }
+
+    def _execute_signal(self, sig: TradingSignal, signal_features: dict = None):
+        """Execute signal on all eligible accounts with advanced filtering."""
+        # ====================================================================
+        # GLOBAL FILTERS (apply once before iterating accounts)
+        # ====================================================================
+
+        # Get price and spread data for filters
+        price_data = self.current_prices.get(sig.symbol, {})
+        current_price = sig.current_price if sig.current_price > 0 else price_data.get('close', 0)
+        current_spread = price_data.get('spread', 0)
+
+        if current_price <= 0:
+            return
+
+        # 0. SESSION FILTER - Block dead zone (12 PM - 11 PM EST)
+        # BLOCKED: 12:00 PM - 10:59 PM EST (lunch lull + rollover + dead zone)
+        # ALLOWED: 11:00 PM - 11:59 AM EST (Asia, London, NY morning)
+        # Total: 13 hours of trading during active sessions
+        # Spread filter remains enabled as backup for bad spreads
+        from datetime import datetime
+        import pytz
+        try:
+            est_tz = pytz.timezone('America/New_York')
+            now_est = datetime.now(est_tz)
+            hour_est = now_est.hour
+
+            # BACKTEST OPTIMIZED: Block 8 AM - 10:59 PM EST (hours 8-22)
+            # NY Morning (8 AM - 12 PM): 32.6% WR - losing edge, blocked
+            # Dead zone (12 PM - 11 PM): Low liquidity, blocked
+            # Allows trading during:
+            #   - Asian (11 PM - 4 AM EST): 63.9% WR
+            #   - London (4 AM - 8 AM EST): 55.4% WR
+            if 8 <= hour_est <= 22:
+                self.filtered_signals += 1
+                self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
+                if 8 <= hour_est < 12:
+                    self.logger.info(f"[FILTER] {sig.symbol} blocked: NY Morning (hour={hour_est} EST, 32.6% WR)")
+                else:
+                    self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
+                return
+
+        except Exception as e:
+            self.logger.debug(f"Session filter error: {e}")
+
+        # 1. Order Flow Analysis - Check for adverse selection / liquidity issues
+        if ORDER_FLOW_AVAILABLE and sig.symbol in self.order_flow_analyzers:
+            try:
+                flow_signal = self.order_flow_analyzers[sig.symbol].get_summary()
+                if flow_signal.get('status') != 'no_data':
+                    # Skip if very high adverse selection (institutional activity against us)
+                    # PAPER VALIDATION: Raised threshold from 0.7 to 0.9
+                    adverse = flow_signal.get('adverse_selection', 0)
+                    if adverse > 0.9:
+                        self.filtered_signals += 1
+                        self.filter_reasons['adverse_selection'] = self.filter_reasons.get('adverse_selection', 0) + 1
+                        self.logger.info(f"[FILTER] {sig.symbol} blocked: adverse selection {adverse:.2f}")
+                        return
+
+                    # Skip if liquidity is stressed
+                    liq_state = flow_signal.get('liquidity_state', 'normal')
+                    if liq_state in ['stressed', 'withdrawing']:
+                        self.filtered_signals += 1
+                        self.filter_reasons['liquidity'] = self.filter_reasons.get('liquidity', 0) + 1
+                        self.logger.info(f"[FILTER] {sig.symbol} blocked: liquidity {liq_state}")
+                        return
+            except Exception:
+                pass
+
+        # 2. Signal Filter Pipeline (Kelly, spread, time, disagreement, volatility)
+        position_scalar = 1.0
+        if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
+            try:
+                # Calculate expected SL/TP distances for spread-aware R:R filter
+                atr_for_filter = sig.atr if sig.atr > 0 else current_price * 0.01
+
+                # CRITICAL: Apply 10-pip floor BEFORE spread filter
+                # Without this, spread filter sees raw ATR (~2 pips) instead of floored (10 pips)
+                symbol_upper = sig.symbol.upper()
+                if 'JPY' in symbol_upper:
+                    min_sl_floor = 0.10   # 10 pips for JPY
+                    min_tp_floor = 0.10
+                else:
+                    min_sl_floor = 0.0010  # 10 pips for others
+                    min_tp_floor = 0.0010
+
+                raw_sl = atr_for_filter * STOP_LOSS_ATR_MULT
+                raw_tp = atr_for_filter * TAKE_PROFIT_ATR_MULT
+                expected_sl_dist = max(raw_sl, min_sl_floor)
+                expected_tp_dist = max(raw_tp, min_tp_floor)
+
+                # Log floor application (INFO so it's visible)
+                floor_applied = expected_tp_dist > raw_tp
+                if floor_applied:
+                    self.logger.info(f"[FLOOR] {sig.symbol}: TP floored {raw_tp:.5f} -> {expected_tp_dist:.5f} (10 pips)")
+
+                # Log spread % for debugging
+                if current_spread > 0 and expected_tp_dist > 0:
+                    spread_pct = (current_spread / expected_tp_dist) * 100
+                    self.logger.info(f"[SPREAD] {sig.symbol}: spread={current_spread:.5f}, TP={expected_tp_dist:.5f}, spread={spread_pct:.1f}% of TP")
+
+                # Build market data for filters (including R:R info for spread filter)
+                market_data = MarketData(
+                    symbol=sig.symbol,
+                    current_spread=current_spread,
+                    average_spread=current_spread,  # Will use filter's internal avg
+                    atr=atr_for_filter,
+                    current_price=current_price,
+                    tp_distance=expected_tp_dist,
+                    sl_distance=expected_sl_dist
+                )
+
+                # Apply filter pipeline
+                filtered_sig, filter_results = self.signal_filter_pipeline.apply(
+                    signal=sig,
+                    market_data=market_data,
+                    model_agreement=sig.model_agreement
+                )
+
+                # Check if any filter blocked the signal
+                for filter_name, result in filter_results.items():
+                    if not result.passed:
+                        self.filtered_signals += 1
+                        self.filter_reasons[filter_name] = self.filter_reasons.get(filter_name, 0) + 1
+                        self.logger.info(f"[FILTER] {sig.symbol} blocked by {filter_name}: {result.reason}")
+                        return
+
+                # Apply position scalar from filters (Kelly, disagreement, volatility)
+                # CRITICAL FIX: Re-enabled filter scaling
+                for result in filter_results.values():
+                    if result.position_scalar > 0:
+                        position_scalar *= result.position_scalar
+
+                # Also apply model agreement scaling
+                model_agreement = getattr(sig, 'model_agreement', 1.0)
+                if model_agreement < 0.6:
+                    position_scalar *= 0.5
+                    self.logger.debug(f"[SCALAR] {sig.symbol}: Low agreement {model_agreement:.2f} -> 0.5x size")
+                elif model_agreement < 0.8:
+                    position_scalar *= 0.75
+                    self.logger.debug(f"[SCALAR] {sig.symbol}: Med agreement {model_agreement:.2f} -> 0.75x size")
+
+                # Update signal with filter modifications
+                sig = filtered_sig
+            except Exception as e:
+                self.logger.debug(f"Filter pipeline error: {e}")
+
+        # ====================================================================
+        # PER-ACCOUNT EXECUTION
+        # ====================================================================
+
+        for name, executor in self.executors.items():
+            try:
+                # Session filter TEMPORARILY DISABLED for ML model testing
+                # TODO: Re-enable after verifying models generate actionable signals
+                # is_good_session, session_reason = is_good_trading_session()
+                # if not is_good_session:
+                #     self.logger.debug(f"[{name}] Session filter: {session_reason}")
+                #     continue
+
+                # Check news blackout
+                if self.news_calendar.is_blackout_period(executor.account_type):
+                    blackout_info = self.news_calendar.get_blackout_info(executor.account_type)
+                    self.logger.warning(
+                        f"[{name}] News blackout: {blackout_info.get('event', 'unknown')}"
+                    )
+                    continue
+
+                # Get current account state
+                state = executor.get_account_state()
+
+                # Check if we can take more positions
+                # AGGRESSIVE: 10 positions max (Guardian protects DD)
+                if state.open_positions >= 10:
+                    continue
+
+                # Check if we already have a position in this symbol
+                # Symbols come with .x suffix (from GFT MT5), strip for The5ers
+                if executor.account_type == "GFT":
+                    symbol_with_suffix = sig.symbol  # Already has .x
+                else:
+                    symbol_with_suffix = sig.symbol.replace('.x', '')  # Strip .x for The5ers
+                existing = [
+                    p for p in executor.get_open_positions()
+                    if sig.symbol in p.symbol
+                ]
+                if existing:
+                    continue
+
+                # 3. Correlation Check - Prevent highly correlated positions
+                if CORRELATION_MANAGER_AVAILABLE and self.correlation_manager:
+                    try:
+                        existing_positions = executor.get_open_positions()
+                        if existing_positions:
+                            # Build correlation position for new trade
+                            new_corr_pos = CorrelationPosition(
+                                symbol=sig.symbol.replace('.x', ''),
+                                direction=1 if sig.action == 'long' else -1,
+                                size=1.0,  # Placeholder
+                                entry_price=current_price,
+                                current_price=current_price,
+                                entry_time=datetime.now()
+                            )
+
+                            # Build existing positions for correlation check
+                            existing_corr = []
+                            for pos in existing_positions:
+                                dir_val = 1 if (hasattr(pos.direction, 'value') and pos.direction.value == 'long') or str(pos.direction).lower() == 'long' else -1
+                                existing_corr.append(CorrelationPosition(
+                                    symbol=pos.symbol.replace('.x', ''),
+                                    direction=dir_val,
+                                    size=pos.size,
+                                    entry_price=pos.entry_price,
+                                    current_price=current_price,
+                                    entry_time=pos.entry_time
+                                ))
+
+                            # Check correlation limit
+                            is_allowed, corr_reason = self.correlation_manager.check_correlation_limit(
+                                new_corr_pos, existing_corr
+                            )
+                            if not is_allowed:
+                                self.logger.info(f"[{name}] Correlation block: {corr_reason}")
+                                continue
+                    except Exception as e:
+                        self.logger.debug(f"Correlation check error: {e}")
+
+                # Calculate SL/TP using config multipliers
+                atr = sig.atr if sig.atr > 0 else current_price * 0.01
+
+                # Minimum distances - 1:1 R:R with 10-pip floor
+                # 10-pip floor ensures spread (1.6 pips) < 30% of TP (16%)
+                symbol_upper = sig.symbol.upper()
+                if 'JPY' in symbol_upper:
+                    min_sl_dist = 0.10   # 10 pips SL minimum for JPY
+                    min_tp_dist = 0.10   # 10 pips TP minimum for JPY
+                else:
+                    min_sl_dist = 0.0010  # 10 pips SL minimum
+                    min_tp_dist = 0.0010  # 10 pips TP minimum
+
+                # SL = 1.0 ATR (or 10 pip min), TP = 1.0 ATR (or 10 pip min) = 1:1 R:R
+                sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_sl_dist)
+                tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_tp_dist)
+
+                if sig.action == "long":
+                    stop_loss = current_price - sl_distance
+                    take_profit = current_price + tp_distance
+                else:
+                    stop_loss = current_price + sl_distance
+                    take_profit = current_price - tp_distance
+
+                # Calculate stop distance for compliance check
+                stop_distance = abs(current_price - stop_loss)
+                stop_distance_pct = (stop_distance / current_price) * 100
+
+                # Get compliant position size (checks DD limits, prop firm rules)
+                size_result, rejection = self.position_sizer.calculate_with_compliance(
+                    account_balance=state.balance,
+                    account_equity=state.equity,
+                    stop_distance_pct=stop_distance_pct,
+                    signal_confidence=sig.confidence,
+                    account_type=executor.account_type,
+                    current_dd_pct=state.current_dd_pct,
+                    symbol=sig.symbol
+                )
+
+                if rejection:
+                    self.logger.warning(f"[{name}] Position rejected: {rejection}")
+                    continue
+
+                # Get dollar risk from compliance check
+                dollar_risk = size_result.get('risk_amount', 0)
+                if dollar_risk <= 0:
+                    continue
+
+                # Apply filter pipeline position scalar (Kelly, disagreement, volatility)
+                dollar_risk *= position_scalar
+
+                # Calculate position size in LOTS using correct pip value math
+                position_size = self._calculate_lots_from_risk(
+                    symbol=sig.symbol,
+                    dollar_risk=dollar_risk,
+                    entry_price=current_price,
+                    stop_price=stop_loss
+                )
+
+                if position_size <= 0:
+                    continue
+
+                # Record ML prediction for calibration (before trade opens)
+                if MODEL_CALIBRATOR_AVAILABLE and self.model_calibrator:
+                    try:
+                        # Get ML predictions from signal if available
+                        model_preds = getattr(sig, 'ml_predictions', {})
+                        model_confs = getattr(sig, 'ml_confidences', {})
+                        ml_direction = getattr(sig, 'ml_direction', sig.direction)
+                        ml_confidence = getattr(sig, 'ml_confidence', sig.confidence)
+                        regime = getattr(sig, 'ml_regime', getattr(sig, 'regime', 'unknown'))
+                        if hasattr(regime, 'value'):
+                            regime = regime.value
+
+                        self.model_calibrator.record_prediction(
+                            symbol=sig.symbol,
+                            model_predictions=model_preds if model_preds else {'rule_based': sig.direction},
+                            model_confidences=model_confs if model_confs else {'rule_based': sig.confidence},
+                            ensemble_direction=ml_direction,
+                            ensemble_confidence=ml_confidence,
+                            regime=str(regime)
+                        )
+                    except Exception as e:
+                        self.logger.debug(f"Failed to record prediction: {e}")
+
+                # Execute trade
+                success, msg, position = executor.open_position(
+                    symbol=symbol_with_suffix,
+                    direction=sig.action,
+                    size=position_size,
+                    entry_price=current_price,
+                    stop_loss=stop_loss,
+                    take_profit=take_profit,
+                    signal_info={
+                        "confidence": sig.confidence,
+                        "strategies": sig.strategies_agreeing,
+                        "primary": sig.primary_strategy,
+                        "position_scalar": position_scalar,  # Track filter scaling
+                    },
+                    comment=sig.entry_reason
+                )
+
+                if success:
+                    self.total_trades += 1
+                    dec = get_price_decimals(symbol_with_suffix)
+                    scalar_info = f" (scaled {position_scalar:.2f})" if position_scalar < 1.0 else ""
+                    self.logger.info(
+                        f"[{name}] TRADE OPENED: {sig.action.upper()} {symbol_with_suffix} "
+                        f"size={position_size:.4f}{scalar_info} @ {current_price:.{dec}f} "
+                        f"SL={stop_loss:.{dec}f} TP={take_profit:.{dec}f}"
+                    )
+                    # Send Telegram notification
+                    self.telegram.send_trade_opened(
+                        name, symbol_with_suffix, sig.action,
+                        position_size, current_price, stop_loss, take_profit,
+                        risk_amount=size_result.get('risk_amount', 0),
+                        risk_pct=size_result.get('risk_pct', 0)
+                    )
+
+                    # Log signal for XGBoost training data
+                    if SIGNAL_LOGGER_AVAILABLE and self.signal_logger and signal_features:
+                        try:
+                            import uuid
+                            trade_id = f"{symbol_with_suffix}_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+                            spread_pct = (current_spread / tp_distance) if tp_distance > 0 else 0
+
+                            self.signal_logger.log_entry(
+                                symbol=symbol_with_suffix,
+                                direction=sig.direction,
+                                rsi=signal_features.get('rsi', 50),
+                                zscore=signal_features.get('zscore', 0),
+                                spread_pct=spread_pct,
+                                atr_pct=signal_features.get('atr_pct', 0),
+                                ema20_distance_pct=signal_features.get('ema20_distance_pct', 0),
+                                ema50_distance_pct=signal_features.get('ema50_distance_pct', 0),
+                                volume_ratio=signal_features.get('volume_ratio', 1),
+                                momentum_10=signal_features.get('momentum_10', 0),
+                                entry_price=current_price,
+                                sl_price=stop_loss,
+                                tp_price=take_profit,
+                                trade_id=trade_id
+                            )
+                            # Store trade_id with position for outcome logging
+                            if position:
+                                position.trade_id = trade_id
+                            self.logger.debug(f"[SIGNAL_LOG] Logged entry: {trade_id}")
+                        except Exception as e:
+                            self.logger.debug(f"[SIGNAL_LOG] Failed to log entry: {e}")
+                else:
+                    self.logger.warning(f"[{name}] Trade blocked: {msg}")
+
+            except Exception as e:
+                self.logger.error(f"[{name}] Execution error: {e}", exc_info=True)
+
+    def _calculate_lots_from_risk(self, symbol: str, dollar_risk: float, entry_price: float, stop_price: float) -> float:
+        """
+        Calculate position size in LOTS to achieve target dollar risk.
+
+        This is the CORRECT way to size positions:
+        lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
 
         Args:
             symbol: Trading symbol
-            risk_amount: Dollar amount to risk
-            stop_distance: Stop distance in price units (e.g., 0.0005 for 5 pips)
-            price: Current price
+            dollar_risk: Target dollar risk (e.g., $500 for 1% of $50k)
+            entry_price: Entry price
+            stop_price: Stop loss price
 
         Returns:
-            Lot size (properly calculated, capped)
+            Position size in lots
         """
-        # Maximum lot sizes for $100k The5ers accounts with 1:100 leverage
-        # With 1x ATR stops (~7 pips), 12 lots = ~$1000 risk (1%)
-        MAX_FOREX_LOTS = 12.0  # Proper 1% risk on $100k with tight stops
-        MAX_METALS_LOTS = 2.0
-        MAX_INDEX_LOTS = 10.0
-        MAX_STOCK_LOTS = 200
+        symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
+        stop_distance = abs(entry_price - stop_price)
 
-        symbol_upper = symbol.upper().replace('.X', '')
+        if stop_distance <= 0:
+            return 0.01  # Minimum
 
-        if risk_amount <= 0 or stop_distance <= 0:
-            return 0.0
+        # Maximum lot sizes - allow proper risk-based sizing
+        # $500 risk / (20 pips * $10/pip) = 2.5 lots is normal
+        # Cap at 5 lots to prevent margin issues on $50k account
+        MAX_FOREX_LOTS = 5.0   # Allow proper risk-based sizing
+        MAX_METALS_LOTS = 1.0
+        MAX_INDEX_LOTS = 5.0
 
-        # US Stocks (1 share per "lot", $1 per share per $1 move)
-        stock_symbols = ['AAPL', 'NVDA', 'TSLA', 'JPM', 'MSFT', 'AMZN', 'META', 'NFLX',
-                         'AMD', 'INTC', 'BA', 'DIS', 'V', 'MA', 'PYPL', 'SQ', 'COIN', 'HOOD']
-        if any(stock in symbol_upper for stock in stock_symbols):
-            # shares = risk / stop_distance
-            shares = risk_amount / stop_distance
-            shares = min(shares, MAX_STOCK_LOTS)
-            return max(1.0, round(shares, 0))  # Whole shares only
+        # JPY pairs (pip = 0.01)
+        if symbol_upper.endswith('JPY') or 'JPY' in symbol_upper:
+            pip_size = 0.01
+            pips_to_stop = stop_distance / pip_size
+            # Pip value per lot = 100,000 * 0.01 / rate = 1000 / rate
+            pip_value_per_lot = 1000 / entry_price
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
 
-        # Gold XAU (100 oz per lot, $1 per oz per $1 move)
+        # USD quote pairs (EURUSD, GBPUSD, AUDUSD, NZDUSD) - pip value = $10/lot
+        if symbol_upper.startswith(('EUR', 'GBP', 'AUD', 'NZD')) and 'USD' in symbol_upper:
+            pip_size = 0.0001
+            pips_to_stop = stop_distance / pip_size
+            pip_value_per_lot = 10.0  # $10 per pip per standard lot
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
+
+        # USD base pairs (USDCAD, USDCHF) - pip value varies with quote rate
+        if symbol_upper.startswith('USD') and not symbol_upper.endswith('JPY'):
+            pip_size = 0.0001
+            pips_to_stop = stop_distance / pip_size
+            # Pip value = 100,000 * 0.0001 / rate = 10 / rate
+            pip_value_per_lot = 10.0 / entry_price
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
+
+        # Cross pairs (EURGBP, GBPCHF, etc.) - approximate with $10/pip
+        if any(ccy in symbol_upper for ccy in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF']):
+            pip_size = 0.0001
+            pips_to_stop = stop_distance / pip_size
+            pip_value_per_lot = 10.0  # Approximate
+            lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+            lots = min(lots, MAX_FOREX_LOTS)
+            return max(0.01, round(lots, 2))
+
+        # Gold (XAU) - $1 move per oz, 100 oz per lot
         if 'XAU' in symbol_upper:
-            # 1 lot = 100 oz, so $1 move = $100 per lot
-            # lots = risk / (stop_distance * 100)
-            lots = risk_amount / (stop_distance * 100)
+            # For gold, stop_distance is in $ per oz
+            # Risk per lot = stop_distance * 100
+            risk_per_lot = stop_distance * 100
+            lots = dollar_risk / risk_per_lot
             lots = min(lots, MAX_METALS_LOTS)
             return max(0.01, round(lots, 2))
 
-        # Silver XAG (5000 oz per lot)
+        # Silver (XAG) - $1 move per oz, 5000 oz per lot
         if 'XAG' in symbol_upper:
-            # 1 lot = 5000 oz, so $1 move = $5000 per lot
-            lots = risk_amount / (stop_distance * 5000)
+            risk_per_lot = stop_distance * 5000
+            lots = dollar_risk / risk_per_lot
             lots = min(lots, MAX_METALS_LOTS)
             return max(0.01, round(lots, 2))
 
-        # Oil/Energy (100 barrels per lot)
-        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'CRUDE', 'OIL', 'XTI', 'XBR']):
-            # 1 lot = 100 barrels, $1 move = $100 per lot
-            lots = risk_amount / (stop_distance * 100)
+        # Oil - $1 move per barrel, 100 barrels per lot
+        if any(oil in symbol_upper for oil in ['USOIL', 'WTI', 'BRENT', 'OIL', 'XTI', 'XBR']):
+            risk_per_lot = stop_distance * 100
+            lots = dollar_risk / risk_per_lot
             lots = min(lots, MAX_METALS_LOTS)
             return max(0.01, round(lots, 2))
 
-        # Indices - US30, NAS100, SPX500, UK100
-        if 'US30' in symbol_upper or 'DOW' in symbol_upper:
-            # US30: typically $1 per point per mini lot
-            lots = risk_amount / stop_distance
+        # Indices - $1 per point per lot (approximate)
+        if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DOW', 'USTEC']):
+            risk_per_lot = stop_distance * 1.0  # $1 per point
+            lots = dollar_risk / risk_per_lot
             lots = min(lots, MAX_INDEX_LOTS)
             return max(0.1, round(lots, 1))
 
-        if 'NAS' in symbol_upper or 'USTEC' in symbol_upper:
-            # NAS100: typically $1 per point per lot
-            lots = risk_amount / stop_distance
-            lots = min(lots, MAX_INDEX_LOTS)
-            return max(0.1, round(lots, 1))
+        # Default: use forex-like calculation
+        pip_size = 0.0001
+        pips_to_stop = stop_distance / pip_size
+        pip_value_per_lot = 10.0
+        lots = dollar_risk / (pips_to_stop * pip_value_per_lot)
+        return max(0.01, min(lots, MAX_FOREX_LOTS))
 
-        if 'SPX' in symbol_upper or 'US500' in symbol_upper:
-            # SPX500: typically $1 per point per lot
-            lots = risk_amount / stop_distance
-            lots = min(lots, MAX_INDEX_LOTS)
-            return max(0.1, round(lots, 1))
+    def _normalize_size(self, symbol: str, raw_size: float, price: float) -> float:
+        """
+        DEPRECATED: Old position sizing function.
+        Kept for backwards compatibility but should not be used.
+        Use _calculate_lots_from_risk instead.
+        """
+        # This function had incorrect math - keeping minimal version
+        symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
 
-        if 'UK' in symbol_upper or 'FTSE' in symbol_upper:
-            # UK100: ~$1.25 per point per lot (GBP conversion)
-            lots = risk_amount / (stop_distance * 1.25)
-            lots = min(lots, MAX_INDEX_LOTS)
-            return max(0.1, round(lots, 1))
+        MAX_FOREX_LOTS = 5.0
+        MAX_METALS_LOTS = 1.0
 
-        # Crypto
-        if 'BTC' in symbol_upper:
-            # 1 lot = 1 BTC, $1 move = $1 per lot
-            lots = risk_amount / stop_distance
-            return max(0.001, round(lots, 3))
+        # Simple fallback - just cap the raw_size as lots
+        if 'XAU' in symbol_upper or 'XAG' in symbol_upper:
+            return max(0.01, min(round(raw_size, 2), MAX_METALS_LOTS))
 
-        if 'ETH' in symbol_upper:
-            lots = risk_amount / stop_distance
-            return max(0.01, round(lots, 2))
+        return max(0.01, min(round(raw_size, 2), MAX_FOREX_LOTS))
 
-        # Forex pairs - CRITICAL: proper pip value calculation
-        # Standard lot = 100,000 units
-        # Pip = 0.0001 for most pairs, 0.01 for JPY pairs
+    def _maybe_log_status(self):
+        """Log status if interval has passed."""
+        now = datetime.now()
+        elapsed = (now - self.last_status_log).total_seconds()
 
-        is_jpy = 'JPY' in symbol_upper
-        pip_size = 0.01 if is_jpy else 0.0001
-        stop_pips = stop_distance / pip_size
+        if elapsed >= STATUS_LOG_INTERVAL_SECONDS:
+            self._log_status()
+            self.last_status_log = now
 
-        # Pip value depends on quote currency
-        # JPY pairs: pip_value = 1000 / rate (e.g., USDJPY at 158 = $6.33/pip/lot)
-        # USD quote pairs: pip_value = $10 per lot
-        # USD base pairs: pip_value = 10 / rate
+    def _maybe_send_telegram_status(self):
+        """Send Telegram status if interval has passed."""
+        now = datetime.now()
+        elapsed = (now - self.last_telegram_status).total_seconds()
 
-        if is_jpy:
-            # JPY pairs (USDJPY, EURJPY, GBPJPY, etc.)
-            # pip_value = 100,000 * 0.01 / rate = 1000 / rate
-            pip_value_per_lot = 1000.0 / price
-        elif symbol_upper.startswith(('EUR', 'GBP', 'AUD', 'NZD')) and 'USD' in symbol_upper:
-            # USD quote pairs (EURUSD, GBPUSD, AUDUSD, NZDUSD)
-            pip_value_per_lot = 10.0
-        elif symbol_upper.startswith('USD'):
-            # USD base pairs (USDCAD, USDCHF)
-            pip_value_per_lot = 10.0 / price
-        else:
-            # Cross pairs (EURGBP, etc.) - approximate
-            pip_value_per_lot = 10.0
+        if elapsed >= TELEGRAM_STATUS_INTERVAL_SECONDS:
+            states = {name: exec.get_account_state() for name, exec in self.executors.items()}
+            runtime = str(now - self.start_time).split('.')[0]
+            self.telegram.send_status(states, runtime)
+            self.last_telegram_status = now
 
-        # lots = risk / (stop_pips * pip_value_per_lot)
-        lots = risk_amount / (stop_pips * pip_value_per_lot)
-        lots = min(lots, MAX_FOREX_LOTS)
-        return max(0.01, round(lots, 2))
-
-    def _write_status_files(self):
-        """Write status files for each account (enables cross-account /status command)."""
-        try:
-            for name, executor in self.executors.items():
-                state = executor.get_account_state()
-                pnl = state.realized_pnl + state.unrealized_pnl
-
-                # Get open positions
-                positions = []
-                for pos in executor.get_open_positions():
-                    direction_str = pos.direction.value.upper() if hasattr(pos.direction, 'value') else str(pos.direction).upper()
-                    positions.append({
-                        'symbol': pos.symbol,
-                        'direction': direction_str,
-                        'entry_price': pos.entry_price,
-                        'stop_loss': pos.stop_loss,
-                        'take_profit': pos.take_profit,
-                        'unrealized_pnl': pos.unrealized_pnl
-                    })
-
-                status_data = {
-                    'account': name,
-                    'account_type': self.account_types.get(name, 'UNKNOWN'),
-                    'equity': state.equity,
-                    'balance': state.balance,
-                    'pnl': pnl,
-                    'realized_pnl': state.realized_pnl,
-                    'unrealized_pnl': state.unrealized_pnl,
-                    'current_dd_pct': state.current_dd_pct,
-                    'open_positions': state.open_positions,
-                    'positions': positions,
-                    'signals': self.total_signals,
-                    'trades': self.total_trades,
-                    'runtime': str(datetime.now() - self.start_time).split('.')[0],
-                    'updated': datetime.now().isoformat()
-                }
-
-                status_file = f"logs/account_status_{name}.json"
-                with open(status_file, 'w') as f:
-                    json.dump(status_data, f, indent=2)
-        except Exception as e:
-            self.logger.debug(f"Error writing status file: {e}")
-
-    def _generate_final_report(self):
-        """Generate final report."""
-        self.logger.info("\n")
-        self.logger.info("=" * 60)
-        self.logger.info("  FINAL LIVE TRADING REPORT")
-        self.logger.info("=" * 60)
-
-        runtime = datetime.now() - self.start_time if self.start_time else timedelta(0)
-        self.logger.info(f"  Runtime:        {runtime}")
-        self.logger.info(f"  Total Trades:   {self.total_trades}")
+    def _log_status(self):
+        """Log current account status."""
+        self.logger.info("-" * 60)
+        self.logger.info("  ACCOUNT STATUS")
+        self.logger.info("-" * 60)
 
         total_equity = 0
-        total_initial = 0
         total_pnl = 0
 
         for name, executor in self.executors.items():
             state = executor.get_account_state()
             total_equity += state.equity
-            total_initial += state.initial_balance
-            total_pnl += (state.equity - state.initial_balance)
+            total_pnl += state.realized_pnl + state.unrealized_pnl
 
-            self.logger.info(f"\n  [{name}] ({executor.account_type})")
-            self.logger.info(f"  Balance:   ${state.balance:,.2f}")
-            self.logger.info(f"  Equity:    ${state.equity:,.2f}")
-            self.logger.info(f"  P&L:       ${state.equity - state.initial_balance:+,.2f}")
-            self.logger.info(f"  Max DD:    {state.max_dd_pct:.2f}%")
+            self.logger.info(
+                f"  {name:12} | Equity: ${state.equity:>10,.2f} | "
+                f"P&L: ${state.realized_pnl + state.unrealized_pnl:>+8,.2f} | "
+                f"DD: {state.current_dd_pct:>5.2f}% | "
+                f"Pos: {state.open_positions}"
+            )
 
-        self.logger.info("\n" + "=" * 60)
-        self.logger.info(f"  TOTAL EQUITY: ${total_equity:,.2f}")
-        self.logger.info(f"  TOTAL P&L:    ${total_pnl:+,.2f}")
-        self.logger.info("=" * 60)
+            # Compliance warning removed - was spamming Telegram at 4% DD
 
-        # Save report
+        self.logger.info("-" * 60)
+        self.logger.info(
+            f"  TOTAL        | Equity: ${total_equity:>10,.2f} | "
+            f"P&L: ${total_pnl:>+8,.2f}"
+        )
+        self.logger.info(
+            f"  Signals: {self.total_signals} (actionable) | "
+            f"Neutral: {self.neutral_signals} | "
+            f"Filtered: {self.filtered_signals} | "
+            f"Trades: {self.total_trades} | "
+            f"Runtime: {datetime.now() - self.start_time}"
+        )
+        # Log filter reasons if any
+        if self.filter_reasons:
+            filter_str = ", ".join(f"{k}:{v}" for k, v in self.filter_reasons.items())
+            self.logger.info(f"  Filter breakdown: {filter_str}")
+        self.logger.info("-" * 60)
+
+    def _maybe_save_daily_report(self):
+        """Save daily report at configured hour."""
+        now = datetime.now()
+
+        # Check if we've passed the report hour and haven't saved today
+        if now.hour >= DAILY_REPORT_HOUR and now.date() > self.last_daily_report:
+            self._save_daily_report()
+            self.last_daily_report = now.date()
+
+    def _maybe_save_state(self):
+        """Periodically save state to prevent position loss on crash."""
+        now = datetime.now()
+        elapsed = (now - self.last_state_save).total_seconds()
+
+        if elapsed >= STATE_SAVE_INTERVAL_SECONDS:
+            for name, executor in self.executors.items():
+                executor._save_state()
+            self.last_state_save = now
+            self.logger.debug(f"[STATE] Periodic state save completed for {len(self.executors)} accounts")
+
+    def _save_daily_report(self):
+        """Save daily trading report."""
+        os.makedirs(LOGS_DIR, exist_ok=True)
+
         report = {
             "date": datetime.now().isoformat(),
-            "mode": "LIVE",
-            "runtime_seconds": runtime.total_seconds(),
+            "runtime_hours": (datetime.now() - self.start_time).total_seconds() / 3600,
+            "total_signals": self.total_signals,
+            "neutral_signals": self.neutral_signals,
             "total_trades": self.total_trades,
-            "accounts": {
-                name: {
-                    "balance": executor.get_account_state().balance,
-                    "equity": executor.get_account_state().equity,
-                    "pnl": executor.get_account_state().equity - executor.get_account_state().initial_balance,
-                }
-                for name, executor in self.executors.items()
-            },
-            "total_equity": total_equity,
-            "total_pnl": total_pnl,
+            "accounts": {}
         }
 
-        report_file = f"logs/live_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-        with open(report_file, 'w') as f:
-            json.dump(report, f, indent=2)
-        self.logger.info(f"[REPORT] Saved: {report_file}")
+        for name, executor in self.executors.items():
+            state = executor.get_account_state()
+            report["accounts"][name] = {
+                "account_type": executor.account_type,
+                "initial_balance": state.initial_balance,
+                "balance": state.balance,
+                "equity": state.equity,
+                "realized_pnl": state.realized_pnl,
+                "unrealized_pnl": state.unrealized_pnl,
+                "total_pnl": state.realized_pnl + state.unrealized_pnl,
+                "pnl_pct": ((state.equity - state.initial_balance) / state.initial_balance) * 100,
+                "current_dd_pct": state.current_dd_pct,
+                "max_dd_pct": state.max_dd_pct,
+                "total_trades": state.total_trades,
+                "win_rate": state.win_rate,
+                "profit_factor": state.profit_factor,
+                "open_positions": state.open_positions,
+            }
 
-    def stop(self):
-        """Stop live trading."""
-        self.running = False
-        self._generate_final_report()
+        # Calculate totals
+        total_initial = sum(r["initial_balance"] for r in report["accounts"].values())
+        total_equity = sum(r["equity"] for r in report["accounts"].values())
+        total_pnl = sum(r["total_pnl"] for r in report["accounts"].values())
+
+        report["summary"] = {
+            "total_initial_balance": total_initial,
+            "total_equity": total_equity,
+            "total_pnl": total_pnl,
+            "total_pnl_pct": (total_pnl / total_initial) * 100 if total_initial > 0 else 0,
+        }
+
+        # Save report
+        report_file = os.path.join(
+            LOGS_DIR,
+            f"daily_report_{datetime.now().strftime('%Y%m%d')}.json"
+        )
+
+        with open(report_file, 'w') as f:
+            json.dump(report, f, indent=2, default=str)
+
+        self.logger.info(f"[REPORT] Daily report saved: {report_file}")
+
+    def _generate_final_report(self):
+        """Generate and display final report."""
+        self.logger.info("\n")
+        self.logger.info("=" * 60)
+        self.logger.info("  FINAL PAPER TRADING REPORT")
+        self.logger.info("=" * 60)
+
+        runtime = datetime.now() - self.start_time
+        self.logger.info(f"  Start Time:     {self.start_time.strftime('%Y-%m-%d %H:%M:%S')}")
+        self.logger.info(f"  End Time:       {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        self.logger.info(f"  Runtime:        {runtime}")
+        self.logger.info(f"  Total Signals:  {self.total_signals} (actionable)")
+        self.logger.info(f"  Neutral Signals: {self.neutral_signals}")
+        self.logger.info(f"  Filtered:       {self.filtered_signals}")
+        self.logger.info(f"  Total Trades:   {self.total_trades}")
+
+        # Log filter breakdown
+        if self.filter_reasons:
+            self.logger.info("\n  FILTER BREAKDOWN:")
+            for reason, count in sorted(self.filter_reasons.items(), key=lambda x: -x[1]):
+                self.logger.info(f"    {reason}: {count}")
+
+        self.logger.info("=" * 60)
+
+        total_initial = 0
+        total_equity = 0
+        total_realized = 0
+        total_unrealized = 0
+
+        # Build summary for Telegram
+        summary = {
+            "runtime": str(runtime).split('.')[0],
+            "total_signals": self.total_signals,
+            "total_trades": self.total_trades,
+            "accounts": {},
+            "total_pnl": 0,
+        }
+
+        for name, executor in self.executors.items():
+            state = executor.get_account_state()
+
+            total_initial += state.initial_balance
+            total_equity += state.equity
+            total_realized += state.realized_pnl
+            total_unrealized += state.unrealized_pnl
+
+            pnl = state.realized_pnl + state.unrealized_pnl
+            pnl_pct = (pnl / state.initial_balance) * 100
+
+            summary["accounts"][name] = {"total_pnl": pnl}
+
+            self.logger.info(f"\n  [{name}] ({executor.account_type})")
+            self.logger.info(f"  {'-' * 40}")
+            self.logger.info(f"  Initial Balance:  ${state.initial_balance:>10,.2f}")
+            self.logger.info(f"  Current Balance:  ${state.balance:>10,.2f}")
+            self.logger.info(f"  Current Equity:   ${state.equity:>10,.2f}")
+            self.logger.info(f"  Realized P&L:     ${state.realized_pnl:>+10,.2f}")
+            self.logger.info(f"  Unrealized P&L:   ${state.unrealized_pnl:>+10,.2f}")
+            self.logger.info(f"  Total P&L:        ${pnl:>+10,.2f} ({pnl_pct:+.2f}%)")
+            self.logger.info(f"  Max Drawdown:     {state.max_dd_pct:>10.2f}%")
+            self.logger.info(f"  Total Trades:     {state.total_trades:>10}")
+            self.logger.info(f"  Win Rate:         {state.win_rate:>10.1f}%")
+            self.logger.info(f"  Profit Factor:    {state.profit_factor:>10.2f}")
+            self.logger.info(f"  Open Positions:   {state.open_positions:>10}")
+
+            # Print trade history (last 5)
+            history = executor.get_trade_history()
+            if history:
+                self.logger.info(f"\n  Recent Trades (last 5):")
+                for trade in history[-5:]:
+                    self.logger.info(
+                        f"    {trade.symbol} {trade.direction.upper()} "
+                        f"${trade.realized_pnl:+.2f} ({trade.status})"
+                    )
+
+        # Summary
+        total_pnl = total_realized + total_unrealized
+        total_pnl_pct = (total_pnl / total_initial) * 100 if total_initial > 0 else 0
+        summary["total_pnl"] = total_pnl
+
+        self.logger.info("\n" + "=" * 60)
+        self.logger.info("  COMBINED SUMMARY")
+        self.logger.info("=" * 60)
+        self.logger.info(f"  Total Initial:    ${total_initial:>10,.2f}")
+        self.logger.info(f"  Total Equity:     ${total_equity:>10,.2f}")
+        self.logger.info(f"  Total P&L:        ${total_pnl:>+10,.2f} ({total_pnl_pct:+.2f}%)")
+        self.logger.info(f"  Realized P&L:     ${total_realized:>+10,.2f}")
+        self.logger.info(f"  Unrealized P&L:   ${total_unrealized:>+10,.2f}")
+        self.logger.info("=" * 60)
+
+        # Save final report
+        self._save_daily_report()
+
+        # Send Telegram shutdown notification
+        self.telegram.send_shutdown(summary)
 
         # Stop continuous learner
-        if CONTINUOUS_LEARNING_AVAILABLE and hasattr(self, 'continuous_learner') and self.continuous_learner:
+        if CONTINUOUS_LEARNING_AVAILABLE and self.continuous_learner:
             self.logger.info("[LEARNING] Stopping continuous learner...")
             try:
                 self.continuous_learner.stop()
                 if self.experience_buffer:
                     exp_count = len(self.experience_buffer) if hasattr(self.experience_buffer, '__len__') else 'N/A'
-                    self.logger.info(f"[LEARNING] Experience buffer size: {exp_count}")
+                    self.logger.info(f"[LEARNING] Experiences recorded: {exp_count}")
             except Exception as e:
-                self.logger.warning(f"[LEARNING] Error stopping: {e}")
+                self.logger.warning(f"[LEARNING] Shutdown error: {e}")
 
-        if self.telegram:
-            self.telegram.send("🔴 <b>LIVE TRADING STOPPED</b>")
+        # Disconnect MT5 if connected
+        if self.mt5_connector:
+            self.logger.info("[MT5] Disconnecting from MetaTrader 5...")
+            self.mt5_connector.disconnect()
 
-        # Disconnect all MT5 connectors
-        for name, connector in self.mt5_connectors.items():
-            self.logger.info(f"[MT5] Disconnecting {name}...")
-            connector.disconnect()
+        self.logger.info("\n[END] Paper trading session complete")
 
+
+# ============================================================================
+# MAIN ENTRY POINT
+# ============================================================================
 
 def main():
     """Main entry point."""
-    runner = None
+    print("\n" + "=" * 60)
+    print("  SOVEREIGN V5 - PAPER TRADING")
+    print("  Press Ctrl+C to stop")
+    print("=" * 60 + "\n")
 
-    def signal_handler(signum, frame):
-        print("\n[SHUTDOWN] Stopping live trading...")
-        if runner:
-            runner.stop()
-        sys.exit(0)
-
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
-
-    try:
-        runner = LiveTradingRunner()
-        runner.run()
-    except KeyboardInterrupt:
-        print("\n[SHUTDOWN] Interrupted")
-        if runner:
-            runner.stop()
-    except Exception as e:
-        logging.error(f"Live trading error: {e}", exc_info=True)
-        if runner:
-            runner.stop()
-        raise
+    runner = PaperTradingRunner()
+    runner.run()
 
 
 if __name__ == "__main__":
