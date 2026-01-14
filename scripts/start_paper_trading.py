@@ -201,7 +201,7 @@ FOREX_SYMBOLS = [
     "GBPJPY.",   # Biggest mover (high volatility)
     "AUDUSD.",   # Commodity currency
     "USDCAD.",   # Oil correlated
-    "USDCHF.",   # Safe haven
+    # "USDCHF.",   # DISABLED - wide spreads relative to ATR
     "EURJPY.",   # Good trending
     # "EURGBP.",   # DISABLED - 30% win rate, -$577 net loss in paper testing
     "NZDUSD.",   # Commodity currency
@@ -507,16 +507,15 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - FAVORABLE 2:1 R:R
-# SL = 1.0 ATR (tight stop), TP = 2.0 ATR (room for spread + profit)
-# 2:1 R:R is profitable at just 35% win rate
-# Wider TP also passes spread filter (spread < 30% of TP)
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tight risk)
-TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (accounts for spread, 2:1 R:R)
+# Risk Management - 1:1 R:R with minimum pip floor
+# SL = 1.0 ATR, TP = 1.0 ATR (both min 10 pips)
+# 10-pip floor ensures spread < 30% of TP (e.g., 1.6 pip spread = 16%)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL
+TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP
 TRAILING_STOP_ATR = 0.5       # Trailing stop at 0.5 ATR once in profit
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
-# FAVORABLE SETUP: 2:1 R:R is sustainable with just 35% win rate
+# 1:1 R:R with 10-pip floor is sustainable at 55% win rate
 
 # Time-based exit - DISABLED
 TIME_EXIT_ENABLED = False
@@ -2231,16 +2230,17 @@ class PaperTradingRunner:
                 # Calculate SL/TP using config multipliers
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
 
-                # Minimum distances - 2:1 R:R (TP min = 2x SL min)
+                # Minimum distances - 1:1 R:R with 10-pip floor
+                # 10-pip floor ensures spread (1.6 pips) < 30% of TP (16%)
                 symbol_upper = sig.symbol.upper()
                 if 'JPY' in symbol_upper:
                     min_sl_dist = 0.10   # 10 pips SL minimum for JPY
-                    min_tp_dist = 0.20   # 20 pips TP minimum for JPY (2:1 R:R)
+                    min_tp_dist = 0.10   # 10 pips TP minimum for JPY
                 else:
                     min_sl_dist = 0.0010  # 10 pips SL minimum
-                    min_tp_dist = 0.0020  # 20 pips TP minimum (2:1 R:R)
+                    min_tp_dist = 0.0010  # 10 pips TP minimum
 
-                # SL = 1.0 ATR (or 10 pip min), TP = 2.0 ATR (or 20 pip min) = 2:1 R:R
+                # SL = 1.0 ATR (or 10 pip min), TP = 1.0 ATR (or 10 pip min) = 1:1 R:R
                 sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_sl_dist)
                 tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_tp_dist)
 
