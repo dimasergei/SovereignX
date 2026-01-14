@@ -1399,12 +1399,12 @@ class PaperTradingRunner:
         else:
             self.logger.warning("[MARKET] All markets closed - no trading until markets reopen")
 
-        # Log current trading session (session filter ENABLED)
+        # Log current trading session (session filter TEMPORARILY DISABLED for testing)
         is_good_session, session_reason = is_good_trading_session()
         if is_good_session:
             self.logger.info(f"[SESSION] ✓ {session_reason}")
         else:
-            self.logger.warning(f"[SESSION] ✗ {session_reason} - BLOCKING TRADES")
+            self.logger.warning(f"[SESSION] {session_reason} (FILTER DISABLED FOR TESTING)")
 
         # Refresh news calendar
         self.news_calendar.refresh()
@@ -2177,11 +2177,12 @@ class PaperTradingRunner:
 
         for name, executor in self.executors.items():
             try:
-                # Session filter - block trades during low-volatility/high-spread periods
-                is_good_session, session_reason = is_good_trading_session()
-                if not is_good_session:
-                    self.logger.debug(f"[{name}] Session filter: {session_reason}")
-                    continue
+                # Session filter TEMPORARILY DISABLED for ML model testing
+                # TODO: Re-enable after verifying models generate actionable signals
+                # is_good_session, session_reason = is_good_trading_session()
+                # if not is_good_session:
+                #     self.logger.debug(f"[{name}] Session filter: {session_reason}")
+                #     continue
 
                 # Check news blackout
                 if self.news_calendar.is_blackout_period(executor.account_type):
