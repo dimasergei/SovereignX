@@ -220,13 +220,15 @@ class MultiAlphaEngine:
 
     def _mean_reversion_strategy(self, df: pd.DataFrame, symbol: str = None) -> Optional[AlphaSignal]:
         """
-        Mean reversion strategy with ASSET-AWARE BIAS.
+        Mean reversion strategy - DISABLED FOR SCALPING.
 
-        CRYPTO: Stricter requirements - deeper oversold (z < -2.0), RSI < 30,
-        and bullish candle confirmation. Crypto is too volatile for normal MR.
-
-        FOREX/COMMODITIES: Standard z < -1.5 threshold with trend check.
+        Mean reversion was causing losses by going against momentum.
+        Only trend-following signals are used now.
         """
+        # DISABLED: Mean reversion keeps catching falling knives
+        # Only use trend-following for scalping
+        return None
+
         close = df['close'].values
         high = df['high'].values
         low = df['low'].values
