@@ -132,7 +132,7 @@ class SpreadFilter:
         spread_multiplier_threshold: float = 2.0,
         max_absolute_spread: Optional[float] = None,
         window_size: int = 100,
-        max_spread_pct_of_tp: float = 0.30,  # Reject if spread > 30% of TP
+        max_spread_pct_of_tp: float = 0.50,  # TODO: Revert to 0.30 after testing - temporarily raised for dead zone testing
         min_actual_rr: float = 0.7           # Reject if R:R after spread < 0.7
     ):
         """
@@ -142,7 +142,7 @@ class SpreadFilter:
             spread_multiplier_threshold: Skip if spread > this * avg_spread
             max_absolute_spread: Maximum absolute spread (in price units)
             window_size: Number of ticks for moving average
-            max_spread_pct_of_tp: Max spread as % of TP distance (0.30 = 30%)
+            max_spread_pct_of_tp: Max spread as % of TP distance (0.50 = 50% for testing)
             min_actual_rr: Minimum R:R after subtracting spread from TP
         """
         self.spread_multiplier_threshold = spread_multiplier_threshold
