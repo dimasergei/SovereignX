@@ -509,11 +509,16 @@ DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
 # Risk Management - SCALPING: Wide SL, Tight TP, Trailing Stop
 STOP_LOSS_ATR_MULT = 2.0      # 2.0 ATR for SL (wide - avoid noise stopouts)
-TAKE_PROFIT_ATR_MULT = 0.75   # 0.75 ATR for TP (TIGHT - quick profits)
+TAKE_PROFIT_ATR_MULT = 0.5    # 0.5 ATR for TP (VERY TIGHT - quick profits)
 TRAILING_STOP_ATR = 0.5       # Trailing stop at 0.5 ATR once in profit
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # SCALP SETUP: Wide SL (avoid noise), Tight TP (quick wins), Trailing stop (lock profits)
+
+# Time-based profit exit - close if profitable after X seconds
+TIME_EXIT_ENABLED = True
+TIME_EXIT_SECONDS = 120       # Check after 2 minutes
+TIME_EXIT_MIN_PROFIT = 10.0   # Close if profit >= $10
 
 # Paths
 LOGS_DIR = "logs"
@@ -1555,6 +1560,40 @@ class PaperTradingRunner:
                     if base_symbol != symbol:
                         prices[base_symbol] = price_data
 
+                # TIME-BASED PROFIT EXIT: Close profitable positions after X seconds
+                if TIME_EXIT_ENABLED:
+                    try:
+                        import MetaTrader5 as mt5
+                        mt5_positions = mt5.positions_get()
+                        if mt5_positions:
+                            now = datetime.now()
+                            for mt5_pos in mt5_positions:
+                                # Check if position is old enough and profitable enough
+                                open_time = datetime.fromtimestamp(mt5_pos.time)
+                                age_seconds = (now - open_time).total_seconds()
+                                profit = mt5_pos.profit
+
+                                if age_seconds >= TIME_EXIT_SECONDS and profit >= TIME_EXIT_MIN_PROFIT:
+                                    # Close this position - take the profit!
+                                    close_type = mt5.ORDER_TYPE_SELL if mt5_pos.type == mt5.POSITION_TYPE_BUY else mt5.ORDER_TYPE_BUY
+                                    request = {
+                                        "action": mt5.TRADE_ACTION_DEAL,
+                                        "symbol": mt5_pos.symbol,
+                                        "volume": mt5_pos.volume,
+                                        "type": close_type,
+                                        "position": mt5_pos.ticket,
+                                        "magic": 123456,
+                                        "comment": "TIME_EXIT"
+                                    }
+                                    result = mt5.order_send(request)
+                                    if result and result.retcode == mt5.TRADE_RETCODE_DONE:
+                                        self.logger.info(
+                                            f"[{name}] TIME EXIT: {mt5_pos.symbol} closed after {age_seconds:.0f}s "
+                                            f"with profit ${profit:.2f}"
+                                        )
+                    except Exception as e:
+                        self.logger.debug(f"Time exit check error: {e}")
+
                 closed = executor.update_positions(prices)
 
                 for pos in closed:
@@ -2160,16 +2199,16 @@ class PaperTradingRunner:
                 # Calculate SL/TP using config multipliers
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
 
-                # Minimum distances - SL wide, TP tight for scalping
+                # Minimum distances - SL wide, TP VERY tight for scalping
                 symbol_upper = sig.symbol.upper()
                 if 'JPY' in symbol_upper:
-                    min_sl_dist = 0.15   # 15 pips SL minimum for JPY
-                    min_tp_dist = 0.05   # 5 pips TP minimum (TIGHT for quick profit)
+                    min_sl_dist = 0.10   # 10 pips SL minimum for JPY
+                    min_tp_dist = 0.03   # 3 pips TP minimum (VERY TIGHT)
                 else:
-                    min_sl_dist = 0.0015  # 15 pips SL minimum
-                    min_tp_dist = 0.0005  # 5 pips TP minimum (TIGHT for quick profit)
+                    min_sl_dist = 0.0010  # 10 pips SL minimum
+                    min_tp_dist = 0.0003  # 3 pips TP minimum (VERY TIGHT)
 
-                # SL = wide (2.0 ATR or 15 pip min), TP = tight (0.75 ATR or 5 pip min)
+                # SL = wide (2.0 ATR or 10 pip min), TP = very tight (0.5 ATR or 3 pip min)
                 sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_sl_dist)
                 tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_tp_dist)
 
