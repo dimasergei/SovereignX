@@ -627,6 +627,14 @@ class MT5Connector:
         # Different brokers/symbols support different filling modes
         filling_mode = self._get_filling_mode(symbol_info)
 
+        # Sanitize comment for MT5 (max 31 chars, string only, no special chars)
+        if comment:
+            # Convert to string and remove non-ASCII chars
+            safe_comment = ''.join(c for c in str(comment) if c.isalnum() or c in '_ -')
+            safe_comment = safe_comment[:31]  # MT5 limit
+        else:
+            safe_comment = "SV5"
+
         # Build order request
         request = {
             "action": mt5.TRADE_ACTION_DEAL,
@@ -636,7 +644,7 @@ class MT5Connector:
             "price": price,
             "deviation": deviation,
             "magic": magic,
-            "comment": comment,
+            "comment": safe_comment,
             "type_time": mt5.ORDER_TIME_GTC,
             "type_filling": filling_mode,
         }
@@ -726,6 +734,9 @@ class MT5Connector:
             symbol_info = mt5.symbol_info(position.symbol)
             filling_mode = self._get_filling_mode(symbol_info) if symbol_info else mt5.ORDER_FILLING_FOK
 
+            # Sanitize comment for MT5 (max 31 chars)
+            safe_comment = ''.join(c for c in str(comment) if c.isalnum() or c in '_ -')[:31] if comment else "Close"
+
             request = {
                 "action": mt5.TRADE_ACTION_DEAL,
                 "symbol": position.symbol,
@@ -735,7 +746,7 @@ class MT5Connector:
                 "price": price,
                 "deviation": deviation,
                 "magic": position.magic,
-                "comment": comment,
+                "comment": safe_comment,
                 "type_time": mt5.ORDER_TIME_GTC,
                 "type_filling": filling_mode,
             }
