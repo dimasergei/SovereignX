@@ -120,7 +120,7 @@ class SpreadFilter:
     Enhanced with spread-aware R:R calculation:
     - Rejects if spread > 30% of TP distance (spread eating profits)
     - Calculates actual R:R after spread cost
-    - Rejects if actual R:R < 0.8
+    - Rejects if actual R:R < 0.7 (still profitable at 55%+ WR)
 
     Also tracks rolling average and rejects:
     - Current spread > 2x average spread
@@ -133,7 +133,7 @@ class SpreadFilter:
         max_absolute_spread: Optional[float] = None,
         window_size: int = 100,
         max_spread_pct_of_tp: float = 0.30,  # Reject if spread > 30% of TP
-        min_actual_rr: float = 0.8           # Reject if R:R after spread < 0.8
+        min_actual_rr: float = 0.7           # Reject if R:R after spread < 0.7
     ):
         """
         Initialize spread filter.
