@@ -132,6 +132,14 @@ except ImportError as e:
     SIGNAL_LOGGER_AVAILABLE = False
     logging.warning(f"Signal logger not available: {e}")
 
+# XGBoost Signal Filter (trained on backtest data)
+try:
+    from signals.xgboost_filter import get_xgboost_filter, XGBoostFilter
+    XGBOOST_FILTER_AVAILABLE = True
+except ImportError as e:
+    XGBOOST_FILTER_AVAILABLE = False
+    logging.warning(f"XGBoost filter not available: {e}")
+
 # Market Calibrator (lossless parameter derivation)
 try:
     from core.lossless.calibrator import MarketCalibrator
@@ -1287,6 +1295,15 @@ class PaperTradingRunner:
             self.signal_logger = get_signal_logger()
             self.logger.info(f"[SIGNAL_LOGGER] Logging to {self.signal_logger.log_path}")
 
+        # XGBoost Signal Filter - trained on backtest data (78.4% CV accuracy)
+        self.xgboost_filter = None
+        if XGBOOST_FILTER_AVAILABLE:
+            self.xgboost_filter = get_xgboost_filter()
+            if self.xgboost_filter.is_ready:
+                self.logger.info(f"[XGBOOST] Filter loaded: threshold={self.xgboost_filter.threshold}")
+            else:
+                self.logger.warning("[XGBOOST] Filter not ready - model not found")
+
         # Track filtered/blocked signals for analysis
         self.filtered_signals = 0
         self.filter_reasons: Dict[str, int] = {}
@@ -1914,6 +1931,15 @@ class PaperTradingRunner:
 
                 # Compute features for XGBoost logging (while df is available)
                 signal_features = self._compute_signal_features(df, symbol)
+
+                # XGBoost filter - only trade when model predicts high win probability
+                if XGBOOST_FILTER_AVAILABLE and self.xgboost_filter and self.xgboost_filter.is_ready:
+                    should_trade, proba, reason = self.xgboost_filter.should_trade(signal_features)
+                    if not should_trade:
+                        self.filtered_signals += 1
+                        self.filter_reasons['xgboost_filter'] = self.filter_reasons.get('xgboost_filter', 0) + 1
+                        self.logger.info(f"[XGBOOST] {symbol} blocked: {reason}")
+                        continue
 
                 # Try to execute on each account
                 self._execute_signal(sig, signal_features)
