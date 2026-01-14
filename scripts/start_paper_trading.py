@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """
-Sovereign V5 Paper Trading Runner.
+Sovereign V5 LIVE Trading Runner - GFT Account
 
-Runs paper trading simulation across 4 prop firm accounts:
-- GFT_1, GFT_2, GFT_3: $10,000 each (GFT Instant GOAT rules)
-- THE5ERS_1: $5,000 (The5ers High Stakes rules)
+⚠️  LIVE TRADING - REAL MONEY AT RISK ⚠️
 
-Elite Portfolio: XAUUSD, XAGUSD, NAS100, UK100, SPX500, EURUSD
+Configuration:
+- Account: GFT_1 ($10,000)
+- Strategy: Mean Reversion ONLY
+- Symbols: EURUSD, GBPUSD, AUDUSD, USDCAD (4 pairs, backtest-optimized)
+- Sessions: Asian (11 PM - 4 AM) + London (4 AM - 8 AM) EST
+- Filters: XGBoost (78.4% CV), Spread (30%), Session
 
-Features:
-- Real-time signal generation and paper execution
-- Telegram notifications for trades and status
-- Compliance checking (GFT/The5ers rules)
-- Daily reports saved to logs/
+Risk Management:
+- 0.5% risk per trade
+- 1:1 R:R (1 ATR SL/TP, 10 pip floor)
+- Daily DD limit: 3% (no buffer)
+- Total DD limit: 6% (no buffer)
+- Per-trade floating: 1.5% guardian (2% hard breach)
 
 Usage:
     python scripts/start_paper_trading.py
@@ -184,47 +188,47 @@ from config import demo_account  # Forex.com Canada demo for paper trading
 TELEGRAM_BOT_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# MT5 Configuration - Forex.com Canada Demo (for paper trading)
-# GFT/THE5ERS MT5 instances are reserved for LIVE trading only
-USE_MT5_DATA = True  # Set to False to use synthetic data
-MT5_LOGIN = 22127300
-MT5_PASSWORD = "04092124Dd$"
-MT5_SERVER = "FOREX.comCA-Demo 531"
-MT5_PATH = r"C:\Program Files\FOREX.com CA MT5 Terminal\terminal64.exe"
+# MT5 Configuration - GFT LIVE ACCOUNT
+# LIVE TRADING ENABLED - Real money at risk
+USE_MT5_DATA = True
+MT5_LOGIN = gft_account_1.MT5_LOGIN          # 314329147
+MT5_PASSWORD = gft_account_1.MT5_PASSWORD    # GFT credentials
+MT5_SERVER = gft_account_1.MT5_SERVER        # GoatFunded-Server
+MT5_PATH = gft_account_1.MT5_PATH            # GFT MT5 terminal path
 
-# Account configurations - DEMO ONLY for paper trading
-# GFT/THE5ERS accounts are reserved for LIVE trading
+# Account configurations - LIVE TRADING ON GFT_1
+# Mean reversion only, 4 symbols, Asian+London sessions, XGBoost filter
 ACCOUNTS = [
     {
-        "name": "DEMO_1",
-        "initial_balance": 50000.0,  # CAD
-        "account_type": "DEMO",
-        "config": demo_account,
+        "name": "GFT_1",
+        "initial_balance": 10000.0,  # USD
+        "account_type": "GFT",
+        "config": gft_account_1,
     },
 ]
 
 # =============================================================================
-# TRADING SYMBOLS - Forex.com Canada (NO suffix)
+# TRADING SYMBOLS - GFT uses ".x" suffix (e.g., EURUSD.x)
 # =============================================================================
 
 # METALS
 METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
 
-# FOREX ONLY - Forex.com Canada uses "." suffix (e.g., EURUSD.)
+# FOREX ONLY - GFT MT5 uses ".x" suffix
 # BACKTEST OPTIMIZED: Only pairs with >50% win rate in backtest
 # Removed: USDJPY (45%), NZDUSD (42.9%), USDCHF (42.9%), EURJPY (41.9%), GBPJPY
 FOREX_SYMBOLS = [
-    "EURUSD.",   # 52.4% WR - Most liquid, tightest spreads
-    "GBPUSD.",   # 52.4% WR - Good volatility
-    "AUDUSD.",   # 70.8% WR - Best performer
-    "USDCAD.",   # 69.2% WR - Second best performer
+    "EURUSD.x",   # 52.4% WR - Most liquid, tightest spreads
+    "GBPUSD.x",   # 52.4% WR - Good volatility
+    "AUDUSD.x",   # 70.8% WR - Best performer
+    "USDCAD.x",   # 69.2% WR - Second best performer
     # DISABLED based on backtest (<46% WR):
-    # "USDJPY.",   # 45.0% WR
-    # "GBPJPY.",   # Not tested, high volatility risk
-    # "NZDUSD.",   # 42.9% WR
-    # "USDCHF.",   # 42.9% WR
-    # "EURJPY.",   # 41.9% WR
-    # "EURGBP.",   # Previously disabled - 30% WR
+    # "USDJPY.x",   # 45.0% WR
+    # "GBPJPY.x",   # Not tested, high volatility risk
+    # "NZDUSD.x",   # 42.9% WR
+    # "USDCHF.x",   # 42.9% WR
+    # "EURJPY.x",   # 41.9% WR
+    # "EURGBP.x",   # Previously disabled - 30% WR
 ]
 
 # INDICES
