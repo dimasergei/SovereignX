@@ -1550,13 +1550,138 @@ def main():
     logger.info("Then download models.zip from RunPod")
 
 
+def create_features_from_raw_ohlcv(raw_data_path: Path) -> Path:
+    """
+    Load raw OHLCV data and generate features using EnhancedFeatureEngineer.
+
+    Args:
+        raw_data_path: Path to pickle file with raw OHLCV data
+
+    Returns:
+        Path to the generated features file (training_data_69f.pkl)
+    """
+    logger.info(f"Loading raw OHLCV from {raw_data_path}...")
+
+    with open(raw_data_path, 'rb') as f:
+        raw_data = pickle.load(f)
+
+    # Extract metadata if present
+    metadata = raw_data.pop('metadata', {})
+    logger.info(f"Metadata: {metadata}")
+
+    # Initialize EnhancedFeatureEngineer (same as live trading)
+    engineer = EnhancedFeatureEngineer(
+        fast_period=8,
+        slow_period=21,
+        signal_period=9,
+        atr_period=14,
+        wavelet='db4',
+        wavelet_levels=5,
+    )
+
+    all_features = []
+    all_labels = []
+    feature_names = None
+
+    for symbol, df in raw_data.items():
+        if not isinstance(df, pd.DataFrame):
+            continue
+
+        logger.info(f"Processing {symbol} ({len(df)} bars)...")
+
+        try:
+            # Ensure lowercase column names
+            df.columns = [c.lower() for c in df.columns]
+
+            # Generate features using EnhancedFeatureEngineer
+            df_features = engineer.engineer_features(df.copy(), include_wavelet=True)
+
+            # Get feature names
+            current_names = engineer.get_feature_names()
+            if feature_names is None:
+                feature_names = current_names
+                logger.info(f"  Generated {len(feature_names)} features")
+
+            # Extract features matrix
+            features = df_features[feature_names].values
+
+            # Generate labels (forward returns)
+            close_prices = df_features['close'].values
+            labels = np.zeros(len(close_prices), dtype=np.float32)
+            labels[:-1] = (close_prices[1:] - close_prices[:-1]) / (close_prices[:-1] + 1e-10)
+
+            # Remove NaN/Inf
+            valid_mask = ~(np.isnan(features).any(axis=1) | np.isinf(features).any(axis=1))
+            features = features[valid_mask]
+            labels = labels[valid_mask]
+
+            all_features.append(features.astype(np.float32))
+            all_labels.append(labels)
+
+            logger.info(f"  {symbol}: {len(features)} samples, returns [{labels.min():.6f}, {labels.max():.6f}]")
+
+        except Exception as e:
+            logger.error(f"  Failed to process {symbol}: {e}")
+            continue
+
+    if not all_features:
+        raise ValueError("No features generated from raw data")
+
+    # Concatenate all data
+    X = np.concatenate(all_features, axis=0)
+    y = np.concatenate(all_labels, axis=0)
+
+    logger.info(f"\nTotal: {len(X)} samples, {X.shape[1]} features")
+
+    # Train/test split (80/20 temporal)
+    split_idx = int(len(X) * 0.8)
+    train_data = {'features': X[:split_idx], 'labels': y[:split_idx]}
+    test_data = {'features': X[split_idx:], 'labels': y[split_idx:]}
+
+    # Save as training_data_69f.pkl
+    output_data = {
+        'train': train_data,
+        'test': test_data,
+        'feature_names': feature_names,
+        'metadata': {
+            'source': str(raw_data_path),
+            'created_at': pd.Timestamp.now().isoformat(),
+            'feature_count': len(feature_names),
+            'total_samples': len(X),
+        }
+    }
+
+    output_path = DATA_PATH
+    with open(output_path, 'wb') as f:
+        pickle.dump(output_data, f)
+
+    logger.info(f"Saved features to {output_path}")
+
+    return output_path
+
+
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='Train Sovereign V5 ML models on GPU')
     parser.add_argument('--data', type=str, default=None,
                        help='Path to training data pickle (default: training_data_69f.pkl)')
+    parser.add_argument('--raw-data', type=str, default=None,
+                       help='Path to raw OHLCV pickle (generates features before training)')
     args = parser.parse_args()
 
+    # Handle raw OHLCV data - generate features first
+    if args.raw_data:
+        raw_path = Path(args.raw_data)
+        if not raw_path.is_absolute():
+            raw_path = PROJECT_ROOT / args.raw_data
+        if raw_path.exists():
+            logger.info(f"Raw OHLCV data provided: {raw_path}")
+            create_features_from_raw_ohlcv(raw_path)
+        else:
+            logger.error(f"Raw data file not found: {raw_path}")
+            sys.exit(1)
+
+    # Handle pre-processed data path
     if args.data:
         DATA_PATH = Path(args.data)
         if not DATA_PATH.is_absolute():
