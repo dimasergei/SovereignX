@@ -25,8 +25,10 @@ import pandas as pd
 from strategies.multi_alpha_engine import MultiAlphaEngine, CombinedSignal
 from config.trading_params import get_params
 
-# Debug mode - set via environment variable
-DEBUG_SIGNALS = os.environ.get('DEBUG_SIGNALS', '0') == '1'
+# Debug mode - check dynamically since env var may be set after import
+import sys
+def _is_debug_signals():
+    return os.environ.get('DEBUG_SIGNALS', '0') == '1'
 
 # ML Signal Adapter - optional, gracefully degrades if models not trained
 try:
@@ -282,8 +284,8 @@ class SignalGenerator:
             else:
                 self._debug_neutral_reasons["multi_alpha_neutral"] += 1
 
-            # Debug logging every 50 evaluations
-            if DEBUG_SIGNALS and self._debug_total_evals % 50 == 0:
+            # Debug logging every 50 evaluations (and first eval)
+            if _is_debug_signals() and (self._debug_total_evals == 1 or self._debug_total_evals % 50 == 0):
                 self._print_debug_summary(symbol, combined, None)
 
             return TradingSignal(
@@ -335,9 +337,9 @@ class SignalGenerator:
         if signal.action != "neutral":
             self._debug_neutral_reasons["actionable"] += 1
 
-        # Debug logging every 50 evaluations or on actionable signals
-        if DEBUG_SIGNALS:
-            if self._debug_total_evals % 50 == 0 or signal.action != "neutral":
+        # Debug logging every 50 evaluations, first eval, or on actionable signals
+        if _is_debug_signals():
+            if self._debug_total_evals == 1 or self._debug_total_evals % 50 == 0 or signal.action != "neutral":
                 self._print_debug_summary(symbol, combined, signal)
 
         return signal
@@ -385,6 +387,7 @@ class SignalGenerator:
             print(f"  {reason:<30}: {count:>5} ({pct:>5.1f}%)")
 
         print("=" * 70 + "\n")
+        sys.stdout.flush()  # Ensure output appears immediately
 
     def get_debug_stats(self) -> Dict[str, Any]:
         """Get debug statistics for signal generation."""
