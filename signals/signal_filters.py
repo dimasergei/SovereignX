@@ -195,11 +195,13 @@ class SpreadFilter:
         """
         result = FilterResult(filter_name="spread_filter")
 
-        # TODO: Re-enable spread filter after testing trade execution
-        # TEMPORARILY DISABLED: All spread checks bypassed for testing
+        # TODO: Re-enable spread filter after overnight Asian session validation
+        # TEMPORARILY DISABLED: All spread checks bypassed for overnight testing
+        # Re-enable once morning review confirms trade execution pipeline works
+        # Recommended: Set max_spread_pct_of_tp back to 0.30 (30%)
         result.passed = True
         result.position_scalar = 1.0
-        result.reason = "Spread filter DISABLED for testing"
+        result.reason = "Spread filter DISABLED for overnight testing"
         return result
 
         # Update spread history
