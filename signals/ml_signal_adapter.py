@@ -24,6 +24,10 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
+# Debug mode - set via environment variable or constructor
+import os
+DEBUG_ML_PREDICTIONS = os.environ.get('DEBUG_ML_PREDICTIONS', '0') == '1'
+
 PROJECT_ROOT = Path(__file__).parent.parent
 MODEL_PATH = PROJECT_ROOT / 'models'
 
@@ -501,6 +505,18 @@ class MLSignalAdapter:
         self._safeguards = None
         self._mamba_context = None
 
+        # Debug tracking
+        self._debug_mode = DEBUG_ML_PREDICTIONS
+        self._debug_signal_count = 0
+        self._debug_last_signals = []  # Store last 5 signals for debugging
+        self._debug_rejection_counts = {
+            'low_confidence': 0,
+            'low_agreement': 0,
+            'weak_direction': 0,
+            'passed': 0,
+        }
+        self._debug_confidence_history = []  # Track all confidence scores
+
         if load_models:
             self._load_models()
 
@@ -703,6 +719,29 @@ class MLSignalAdapter:
                         features = features[:, :expected_features]
                     elif len(features.shape) == 3:
                         features = features[:, :, :expected_features]
+
+            # Debug: Log feature statistics before/after normalization
+            if self._debug_mode:
+                # Get raw stats
+                if len(features.shape) == 1:
+                    raw_min, raw_max, raw_mean = features.min(), features.max(), features.mean()
+                elif len(features.shape) == 2:
+                    raw_min, raw_max, raw_mean = features.min(), features.max(), features.mean()
+                else:
+                    raw_min, raw_max, raw_mean = features.min(), features.max(), features.mean()
+
+                normalized = (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
+
+                if len(normalized.shape) == 1:
+                    norm_min, norm_max, norm_mean = normalized.min(), normalized.max(), normalized.mean()
+                else:
+                    norm_min, norm_max, norm_mean = normalized.min(), normalized.max(), normalized.mean()
+
+                print(f"\n[DEBUG FEATURES] Shape: {features.shape}")
+                print(f"  Raw   -> min: {raw_min:.4f}, max: {raw_max:.4f}, mean: {raw_mean:.4f}")
+                print(f"  Norm  -> min: {norm_min:.4f}, max: {norm_max:.4f}, mean: {norm_mean:.4f}")
+
+                return normalized
 
             return (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
         return features
@@ -924,6 +963,92 @@ class MLSignalAdapter:
                 weights=meta_weights,
             )
 
+            # =========== DEBUG OUTPUT ===========
+            if self._debug_mode:
+                self._debug_signal_count += 1
+                self._debug_confidence_history.append(final_confidence)
+
+                # Store this signal for debug buffer
+                debug_entry = {
+                    'count': self._debug_signal_count,
+                    'symbol': symbol,
+                    'predictions': predictions.copy(),
+                    'confidences': confidences.copy(),
+                    'final_direction': final_direction,
+                    'final_confidence': final_confidence,
+                    'agreement': agreement,
+                    'regime': regime_name,
+                    'feature_shape': features_tensor.shape,
+                }
+                self._debug_last_signals.append(debug_entry)
+                if len(self._debug_last_signals) > 5:
+                    self._debug_last_signals.pop(0)
+
+                # Determine rejection reason
+                rejection_reasons = []
+                if final_confidence < self.confidence_threshold:
+                    rejection_reasons.append(f"conf {final_confidence:.3f} < {self.confidence_threshold}")
+                    self._debug_rejection_counts['low_confidence'] += 1
+                if agreement < 0.4:
+                    rejection_reasons.append(f"agreement {agreement:.2f} < 0.4")
+                    self._debug_rejection_counts['low_agreement'] += 1
+                if abs(final_direction) < 0.15:
+                    rejection_reasons.append(f"|direction| {abs(final_direction):.3f} < 0.15")
+                    self._debug_rejection_counts['weak_direction'] += 1
+                if not rejection_reasons:
+                    self._debug_rejection_counts['passed'] += 1
+
+                # Print every 10th signal or all for first 20
+                if self._debug_signal_count <= 20 or self._debug_signal_count % 10 == 0:
+                    print(f"\n{'='*60}")
+                    print(f"[DEBUG SIGNAL #{self._debug_signal_count}] {symbol}")
+                    print(f"{'='*60}")
+                    print(f"Feature tensor shape: {features_tensor.shape}")
+                    print(f"\nModel Predictions:")
+                    print(f"  {'Model':<12} {'Direction':>10} {'Confidence':>12}")
+                    print(f"  {'-'*36}")
+                    for model_name in ['hirevae', 'mamba', 'dt', 'ppo']:
+                        if model_name in predictions:
+                            dir_val = predictions[model_name]
+                            conf_val = confidences.get(model_name, 0.0)
+                            dir_str = f"{dir_val:+.3f}"
+                            conf_str = f"{conf_val:.3f}"
+                            print(f"  {model_name:<12} {dir_str:>10} {conf_str:>12}")
+                        else:
+                            print(f"  {model_name:<12} {'N/A':>10} {'N/A':>12}")
+
+                    print(f"\nMeta-Learner Weights: {meta_weights}")
+                    print(f"\nFinal Values:")
+                    print(f"  Direction:   {final_direction:+.4f}")
+                    print(f"  Confidence:  {final_confidence:.4f}")
+                    print(f"  Agreement:   {agreement:.4f} (directional models only)")
+                    print(f"  Regime:      {regime_name} (conf: {regime_conf:.3f})")
+
+                    if rejection_reasons:
+                        print(f"\n  ❌ WOULD BE REJECTED: {', '.join(rejection_reasons)}")
+                    else:
+                        print(f"\n  ✅ PASSES ALL FILTERS")
+
+                    # Every 50 signals, print summary stats
+                    if self._debug_signal_count % 50 == 0:
+                        print(f"\n{'='*60}")
+                        print(f"[DEBUG SUMMARY - After {self._debug_signal_count} signals]")
+                        print(f"{'='*60}")
+                        total = sum(self._debug_rejection_counts.values())
+                        for reason, count in self._debug_rejection_counts.items():
+                            pct = (count / total * 100) if total > 0 else 0
+                            print(f"  {reason:<20}: {count:>5} ({pct:>5.1f}%)")
+
+                        if self._debug_confidence_history:
+                            confs = np.array(self._debug_confidence_history[-100:])
+                            print(f"\nConfidence Stats (last 100):")
+                            print(f"  Min: {confs.min():.4f}, Max: {confs.max():.4f}")
+                            print(f"  Mean: {confs.mean():.4f}, Std: {confs.std():.4f}")
+                            print(f"  Median: {np.median(confs):.4f}")
+                            pct_above_thresh = (confs >= self.confidence_threshold).mean() * 100
+                            print(f"  Above threshold ({self.confidence_threshold}): {pct_above_thresh:.1f}%")
+            # =========== END DEBUG ===========
+
             # Cache result
             self._prediction_cache[cache_key] = result
 
@@ -1047,6 +1172,84 @@ class MLSignalAdapter:
     def clear_cache(self):
         """Clear prediction cache."""
         self._prediction_cache = {}
+
+    # =========================================================================
+    # DEBUG METHODS
+    # =========================================================================
+
+    def enable_debug(self, enabled: bool = True):
+        """Enable or disable debug mode programmatically."""
+        self._debug_mode = enabled
+        if enabled:
+            print(f"[ML DEBUG] Debug mode ENABLED - will log model predictions")
+            print(f"[ML DEBUG] Confidence threshold: {self.confidence_threshold}")
+        else:
+            print(f"[ML DEBUG] Debug mode DISABLED")
+
+    def get_debug_stats(self) -> Dict[str, Any]:
+        """Get debug statistics summary."""
+        stats = {
+            'signal_count': self._debug_signal_count,
+            'rejection_counts': self._debug_rejection_counts.copy(),
+            'last_signals': self._debug_last_signals[-5:] if self._debug_last_signals else [],
+        }
+
+        if self._debug_confidence_history:
+            confs = np.array(self._debug_confidence_history)
+            stats['confidence_stats'] = {
+                'min': float(confs.min()),
+                'max': float(confs.max()),
+                'mean': float(confs.mean()),
+                'std': float(confs.std()),
+                'median': float(np.median(confs)),
+                'pct_above_threshold': float((confs >= self.confidence_threshold).mean() * 100),
+            }
+
+        return stats
+
+    def print_debug_summary(self):
+        """Print a summary of debug statistics."""
+        stats = self.get_debug_stats()
+
+        print(f"\n{'='*60}")
+        print(f"[ML DEBUG SUMMARY]")
+        print(f"{'='*60}")
+        print(f"Total signals processed: {stats['signal_count']}")
+
+        if stats['rejection_counts']:
+            print(f"\nRejection Breakdown:")
+            total = sum(stats['rejection_counts'].values())
+            for reason, count in stats['rejection_counts'].items():
+                pct = (count / total * 100) if total > 0 else 0
+                status = "✅" if reason == 'passed' else "❌"
+                print(f"  {status} {reason:<20}: {count:>5} ({pct:>5.1f}%)")
+
+        if 'confidence_stats' in stats:
+            cs = stats['confidence_stats']
+            print(f"\nConfidence Distribution:")
+            print(f"  Min: {cs['min']:.4f}, Max: {cs['max']:.4f}")
+            print(f"  Mean: {cs['mean']:.4f} ± {cs['std']:.4f}")
+            print(f"  Median: {cs['median']:.4f}")
+            print(f"  Above threshold ({self.confidence_threshold}): {cs['pct_above_threshold']:.1f}%")
+
+        if stats['last_signals']:
+            print(f"\nLast 5 Signals:")
+            for sig in stats['last_signals']:
+                dir_str = f"{sig['final_direction']:+.3f}"
+                print(f"  #{sig['count']} {sig['symbol']}: dir={dir_str}, conf={sig['final_confidence']:.3f}, agr={sig['agreement']:.2f}")
+
+    def reset_debug_stats(self):
+        """Reset debug statistics."""
+        self._debug_signal_count = 0
+        self._debug_last_signals = []
+        self._debug_rejection_counts = {
+            'low_confidence': 0,
+            'low_agreement': 0,
+            'weak_direction': 0,
+            'passed': 0,
+        }
+        self._debug_confidence_history = []
+        print("[ML DEBUG] Statistics reset")
 
     # =========================================================================
     # ONLINE LEARNING
