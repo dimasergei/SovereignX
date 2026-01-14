@@ -43,6 +43,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
+# Import EnhancedFeatureEngineer for consistent feature engineering
+# This ensures training uses the SAME features as inference
+from data.enhanced_feature_engineer import EnhancedFeatureEngineer
+
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,
@@ -710,163 +714,78 @@ def generate_synthetic_data(symbols: List[str], bars_per_symbol: int = 17520) ->
 
 def add_features(data: Dict) -> Tuple[np.ndarray, np.ndarray]:
     """
-    Add 52 features matching the specification:
-    - Price: returns, log_returns, ranges, shadows, body_size, price_position
-    - Momentum: EMA (8,13,21,55), ratios, MACD, RSI, ROC, momentum
-    - Volatility: ATR, Bollinger Bands, rolling vol (10,20,50), vol_ratio
-    - Volume: volume_ma, volume_ratio
-    - Statistical: skew, kurtosis
-    - Wavelets: db4 level 5 decomposition with std features
+    Generate 69 features using EnhancedFeatureEngineer for consistency with inference.
+
+    This ensures training and inference use IDENTICAL feature engineering:
+    - Price features (8): returns, log_returns, ranges, shadows, body_size, price_position
+    - Momentum features (13): EMA ratios, MACD (normalized), RSI, ROC, momentum (percentage)
+    - Volatility features (12): ATR (normalized), Bollinger Bands, rolling vol
+    - Volume features (6): volume_sma, volume_ratio, OBV (normalized), vpt
+    - Wavelet features (23): db4 level 5 decomposition (approx + 5 detail levels)
+    - Microstructure features (3): spread_normalized, gk_vol, parkinson_vol
+    - Statistical features (4): skew, kurtosis, autocorr_1, autocorr_5
+
+    IMPORTANT: All features are now BOUNDED (no raw price differences, no cumulative sums).
     """
     all_features = []
     all_labels = []
 
+    # Initialize feature engineer with default parameters
+    engineer = EnhancedFeatureEngineer(
+        fast_period=8,
+        slow_period=21,
+        signal_period=9,
+        atr_period=14,
+        wavelet='db4',
+        wavelet_levels=5,
+    )
+
     for symbol, d in data.items():
+        # Convert dict to DataFrame for EnhancedFeatureEngineer
+        df = pd.DataFrame({
+            'open': d['open'],
+            'high': d['high'],
+            'low': d['low'],
+            'close': d['close'],
+            'volume': d['volume'],
+        })
+
+        # Generate features using the SAME engineer used in inference
+        # include_wavelet=True if enough data (>256 bars), else False
+        include_wavelet = len(df) >= 256
+        df_features = engineer.engineer_features(df, include_wavelet=include_wavelet)
+
+        # Get feature columns (exclude OHLCV)
+        exclude_cols = {'open', 'high', 'low', 'close', 'volume', 'tick_volume', 'time', 'spread', 'real_volume'}
+        feature_cols = [c for c in df_features.columns if c not in exclude_cols]
+
+        # Extract features as numpy array
+        features = df_features[feature_cols].values
+
+        # Labels: future returns (1-bar ahead)
         close = d['close']
-        high = d['high']
-        low = d['low']
-        open_p = d['open']
-        volume = d['volume']
-
-        n = len(close)
-        features = np.zeros((n, 52))
-
-        # 1. Price features (7)
-        features[:, 0] = np.concatenate([[0], np.diff(close) / (close[:-1] + 1e-10)])  # returns
-        features[:, 1] = np.concatenate([[0], np.log(close[1:] / (close[:-1] + 1e-10))])  # log_returns
-        features[:, 2] = (high - low) / (close + 1e-10)  # range
-        features[:, 3] = (high - np.maximum(open_p, close)) / (high - low + 1e-10)  # upper_shadow
-        features[:, 4] = (np.minimum(open_p, close) - low) / (high - low + 1e-10)  # lower_shadow
-        features[:, 5] = np.abs(close - open_p) / (high - low + 1e-10)  # body_size
-        features[:, 6] = (close - low) / (high - low + 1e-10)  # price_position
-
-        # 2. EMA features (8)
-        def ema(x, span):
-            alpha = 2 / (span + 1)
-            result = np.zeros(len(x))
-            result[0] = x[0]
-            for i in range(1, len(x)):
-                result[i] = alpha * x[i] + (1 - alpha) * result[i-1]
-            return result
-
-        ema8 = ema(close, 8)
-        ema13 = ema(close, 13)
-        ema21 = ema(close, 21)
-        ema55 = ema(close, 55)
-
-        features[:, 7] = ema8 / close - 1
-        features[:, 8] = ema13 / close - 1
-        features[:, 9] = ema21 / close - 1
-        features[:, 10] = ema55 / close - 1
-        features[:, 11] = ema8 / (ema13 + 1e-10) - 1
-        features[:, 12] = ema13 / (ema21 + 1e-10) - 1
-        features[:, 13] = ema21 / (ema55 + 1e-10) - 1
-        features[:, 14] = np.gradient(ema21)  # ema_slope
-
-        # 3. Momentum (6)
-        ema12 = ema(close, 12)
-        ema26 = ema(close, 26)
-        macd = ema12 - ema26
-        macd_signal = ema(macd, 9)
-
-        features[:, 15] = macd / (close + 1e-10)
-        features[:, 16] = macd_signal / (close + 1e-10)
-        features[:, 17] = (macd - macd_signal) / (close + 1e-10)  # macd_hist
-
-        # RSI
-        delta = np.diff(close, prepend=close[0])
-        gain = np.where(delta > 0, delta, 0)
-        loss = np.where(delta < 0, -delta, 0)
-        avg_gain = ema(gain, 14)
-        avg_loss = ema(loss, 14)
-        rs = avg_gain / (avg_loss + 1e-10)
-        features[:, 18] = 100 - (100 / (1 + rs))  # RSI
-
-        features[:, 19] = np.concatenate([[0]*10, (close[10:] / close[:-10]) - 1])  # ROC
-        features[:, 20] = np.concatenate([[0]*10, close[10:] - close[:-10]])  # momentum
-
-        # 4. Volatility (9)
-        tr = np.maximum.reduce([
-            high - low,
-            np.abs(high - np.roll(close, 1)),
-            np.abs(low - np.roll(close, 1))
-        ])
-        tr[0] = high[0] - low[0]
-        atr = ema(tr, 14)
-        features[:, 21] = atr / (close + 1e-10)
-
-        # Bollinger Bands
-        sma20 = np.convolve(close, np.ones(20)/20, mode='same')
-        std20 = np.array([close[max(0,i-20):i].std() if i > 0 else 0 for i in range(n)])
-        features[:, 22] = (sma20 + 2*std20 - close) / (close + 1e-10)  # bb_upper
-        features[:, 23] = sma20 / close - 1  # bb_middle
-        features[:, 24] = (sma20 - 2*std20 - close) / (close + 1e-10)  # bb_lower
-        features[:, 25] = 4 * std20 / (close + 1e-10)  # bb_width
-
-        # Rolling volatility
-        for i, window in enumerate([10, 20, 50]):
-            vol = np.array([features[max(0,j-window):j, 0].std() if j > 0 else 0 for j in range(n)])
-            features[:, 26+i] = vol
-
-        features[:, 29] = features[:, 27] / (features[:, 28] + 1e-10)  # vol_ratio
-
-        # 5. Volume (2)
-        vol_ma = np.convolve(volume, np.ones(20)/20, mode='same')
-        features[:, 30] = vol_ma / (vol_ma.mean() + 1e-10)
-        features[:, 31] = volume / (vol_ma + 1e-10)
-
-        # 6. Statistical (2)
-        window = 20
-        for i in range(n):
-            if i >= window:
-                win_ret = features[i-window:i, 0]
-                features[i, 32] = ((win_ret - win_ret.mean())**3).mean() / (win_ret.std()**3 + 1e-10)  # skew
-                features[i, 33] = ((win_ret - win_ret.mean())**4).mean() / (win_ret.std()**4 + 1e-10)  # kurtosis
-
-        # 7. Wavelet features (18) - simplified db4 decomposition simulation
-        # We simulate wavelet features since pywt may not be available
-        for i in range(6):  # 6 levels
-            # Simulated wavelet coefficient std
-            scale = 2 ** i
-            smoothed = np.convolve(close, np.ones(scale)/scale, mode='same')
-            detail = close - smoothed
-            features[:, 34+i] = np.array([detail[max(0,j-20):j].std() if j > 0 else 0 for j in range(n)])
-
-        for i in range(6):  # 6 levels mean
-            scale = 2 ** i
-            smoothed = np.convolve(close, np.ones(scale)/scale, mode='same')
-            detail = close - smoothed
-            features[:, 40+i] = np.array([detail[max(0,j-20):j].mean() if j > 0 else 0 for j in range(n)])
-
-        # Energy ratio and entropy
-        total_energy = np.sum(features[:, 34:40]**2, axis=1)
-        features[:, 46] = features[:, 34]**2 / (total_energy + 1e-10)  # energy_ratio
-        probs = np.abs(features[:, 34:40]) / (np.sum(np.abs(features[:, 34:40]), axis=1, keepdims=True) + 1e-10)
-        features[:, 47] = -np.sum(probs * np.log(probs + 1e-10), axis=1)  # entropy
-
-        # Fill remaining features with derived ones
-        features[:, 48] = features[:, 0] * features[:, 18] / 100  # returns * RSI
-        features[:, 49] = features[:, 21] * features[:, 6]  # ATR * price_position
-        features[:, 50] = features[:, 15] * features[:, 31]  # MACD * volume_ratio
-        features[:, 51] = np.gradient(features[:, 18])  # RSI momentum
-
-        # Labels: future returns
         labels = np.concatenate([np.diff(close) / (close[:-1] + 1e-10), [0]])
 
-        # Remove NaN/Inf
-        features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+        # Align labels with features (dropna in engineer_features may have removed rows)
+        # The features start after warmup period due to rolling calculations
+        n_features = len(features)
+        n_original = len(close)
+        start_idx = n_original - n_features
+        labels = labels[start_idx:]
 
-        # Skip first 60 bars (warmup period)
-        features = features[60:]
-        labels = labels[60:]
+        # Remove NaN/Inf from features
+        features = np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
 
         all_features.append(features)
         all_labels.append(labels)
 
+        logger.debug(f"  {symbol}: {len(features)} samples, {features.shape[1]} features")
+
     X = np.concatenate(all_features, axis=0).astype(np.float32)
     y = np.concatenate(all_labels, axis=0).astype(np.float32)
 
-    logger.info(f"Total samples: {len(X)}, Features: {X.shape[1]}")
+    logger.info(f"Total samples: {len(X):,}, Features: {X.shape[1]}")
+    logger.info(f"Feature names: {feature_cols[:5]}... (showing first 5)")
 
     return X, y
 
