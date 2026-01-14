@@ -2099,8 +2099,19 @@ class PaperTradingRunner:
             try:
                 # Calculate expected SL/TP distances for spread-aware R:R filter
                 atr_for_filter = sig.atr if sig.atr > 0 else current_price * 0.01
-                expected_sl_dist = atr_for_filter * STOP_LOSS_ATR_MULT
-                expected_tp_dist = atr_for_filter * TAKE_PROFIT_ATR_MULT
+
+                # CRITICAL: Apply 10-pip floor BEFORE spread filter
+                # Without this, spread filter sees raw ATR (~2 pips) instead of floored (10 pips)
+                symbol_upper = sig.symbol.upper()
+                if 'JPY' in symbol_upper:
+                    min_sl_floor = 0.10   # 10 pips for JPY
+                    min_tp_floor = 0.10
+                else:
+                    min_sl_floor = 0.0010  # 10 pips for others
+                    min_tp_floor = 0.0010
+
+                expected_sl_dist = max(atr_for_filter * STOP_LOSS_ATR_MULT, min_sl_floor)
+                expected_tp_dist = max(atr_for_filter * TAKE_PROFIT_ATR_MULT, min_tp_floor)
 
                 # Build market data for filters (including R:R info for spread filter)
                 market_data = MarketData(
