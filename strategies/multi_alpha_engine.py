@@ -105,30 +105,36 @@ class MultiAlphaEngine:
 
         close = df['close'].values
 
-        # Run all strategies - pass symbol for crypto detection
-        trend_signal = self._trend_strategy(df, symbol=symbol)
-        if trend_signal:
-            signals.append(trend_signal)
-            self.signal_counts[StrategyType.TREND] += 1
+        # ====================================================================
+        # CLEAN MEAN REVERSION VALIDATION MODE
+        # Only MEAN_REVERSION active - other strategies disabled for XGBoost data collection
+        # ====================================================================
 
-        # Mean reversion RE-ENABLED with strict momentum confirmation
+        # DISABLED: TREND strategy (uncomment to re-enable)
+        # trend_signal = self._trend_strategy(df, symbol=symbol)
+        # if trend_signal:
+        #     signals.append(trend_signal)
+        #     self.signal_counts[StrategyType.TREND] += 1
+
+        # Mean reversion - ONLY ACTIVE STRATEGY
         mr_signal = self._mean_reversion_strategy(df, symbol=symbol)
         if mr_signal:
             signals.append(mr_signal)
             self.signal_counts[StrategyType.MEAN_REVERSION] += 1
 
-        # Breakout RE-ENABLED for scalping
-        breakout_signal = self._breakout_strategy(df, symbol=symbol)
-        if breakout_signal:
-            signals.append(breakout_signal)
-            self.signal_counts[StrategyType.BREAKOUT] += 1
+        # DISABLED: BREAKOUT strategy (uncomment to re-enable)
+        # breakout_signal = self._breakout_strategy(df, symbol=symbol)
+        # if breakout_signal:
+        #     signals.append(breakout_signal)
+        #     self.signal_counts[StrategyType.BREAKOUT] += 1
 
-        leadlag_signal = None
-        if related_data:
-            leadlag_signal = self._lead_lag_strategy(df, symbol, related_data)
-            if leadlag_signal:
-                signals.append(leadlag_signal)
-                self.signal_counts[StrategyType.LEAD_LAG] += 1
+        # DISABLED: LEAD_LAG strategy (uncomment to re-enable)
+        # leadlag_signal = None
+        # if related_data:
+        #     leadlag_signal = self._lead_lag_strategy(df, symbol, related_data)
+        #     if leadlag_signal:
+        #         signals.append(leadlag_signal)
+        #         self.signal_counts[StrategyType.LEAD_LAG] += 1
 
         # Combine signals
         return self._combine_signals(signals, df)

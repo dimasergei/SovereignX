@@ -123,6 +123,14 @@ except ImportError as e:
     FOREX_ALT_AVAILABLE = False
     logging.warning(f"Forex alternative data not available: {e}")
 
+# Signal Logger for XGBoost Training Data Collection
+try:
+    from signals.signal_logger import get_signal_logger, SignalLogger
+    SIGNAL_LOGGER_AVAILABLE = True
+except ImportError as e:
+    SIGNAL_LOGGER_AVAILABLE = False
+    logging.warning(f"Signal logger not available: {e}")
+
 # Market Calibrator (lossless parameter derivation)
 try:
     from core.lossless.calibrator import MarketCalibrator
@@ -1149,18 +1157,16 @@ class PaperTradingRunner:
                 self.logger.info("[CONFIG] USE_MT5_DATA=False - using synthetic data")
             self.data_fetcher = PaperDataFetcher()
 
-        # Initialize SignalGenerator - MATCHED TO LIVE TRADING (1:1)
-        # ML ENABLED - trained on 9 forex pairs with 69 features, 76% accuracy
-        # Uses 4-model ensemble: HireVAE, TransformerMamba, DecisionTransformer, MetaLearner
+        # Initialize SignalGenerator - MEAN REVERSION VALIDATION MODE
+        # ML DISABLED - collecting clean signal data for XGBoost training
+        # Signal path: mean_reversion → filters → execution → outcome logging
         try:
             self.signal_generator = SignalGenerator(
-                use_ml=True,                    # ML ENABLED - trained on 9 forex pairs
-                ml_mode='filter',               # ML filters rule-based signals
+                use_ml=False,                   # ML DISABLED for clean MR validation
                 min_confidence=0.40,            # Balanced for signal generation
-                ml_confidence_threshold=0.50,   # ML confidence threshold
-                use_enhanced_features=True      # Wavelet decomposition enabled
+                use_enhanced_features=False     # Simpler features for MR
             )
-            self.logger.info("[ML] Signal Generator initialized with 4-model ensemble (filter mode)")
+            self.logger.info("[MR-VALIDATION] Signal Generator: ML disabled, mean reversion only")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
             self.signal_generator = SignalGenerator(min_confidence=0.40)
@@ -1272,6 +1278,12 @@ class PaperTradingRunner:
                 window_size=100,     # Rolling window for recent performance
             )
             self.logger.info("[CALIBRATOR] Model calibrator initialized")
+
+        # Signal Logger - XGBoost training data collection
+        self.signal_logger = None
+        if SIGNAL_LOGGER_AVAILABLE:
+            self.signal_logger = get_signal_logger()
+            self.logger.info(f"[SIGNAL_LOGGER] Logging to {self.signal_logger.log_path}")
 
         # Track filtered/blocked signals for analysis
         self.filtered_signals = 0
@@ -1658,6 +1670,20 @@ class PaperTradingRunner:
                                 )
                                 if result.get('total_records', 0) % 10 == 0:
                                     self.logger.info(f"[CALIBRATOR] {result.get('total_records')} trades recorded")
+
+                            # Log outcome for XGBoost training data
+                            if SIGNAL_LOGGER_AVAILABLE and self.signal_logger:
+                                trade_id = getattr(pos, 'trade_id', None)
+                                if trade_id:
+                                    # Determine outcome from close_reason
+                                    if 'TP' in close_reason.upper() or 'PROFIT' in close_reason.upper():
+                                        outcome = 'TP'
+                                    elif 'SL' in close_reason.upper() or 'STOP' in close_reason.upper():
+                                        outcome = 'SL'
+                                    else:
+                                        outcome = 'TIMEOUT'
+                                    self.signal_logger.log_outcome(trade_id, outcome)
+                                    self.logger.debug(f"[SIGNAL_LOG] Logged outcome: {trade_id} -> {outcome}")
                         except Exception as e:
                             self.logger.debug(f"Failed to record experience: {e}")
 
@@ -1884,8 +1910,11 @@ class PaperTradingRunner:
                     f"reason={sig.entry_reason}{confluence_str}"
                 )
 
+                # Compute features for XGBoost logging (while df is available)
+                signal_features = self._compute_signal_features(df, symbol)
+
                 # Try to execute on each account
-                self._execute_signal(sig)
+                self._execute_signal(sig, signal_features)
 
             except Exception as e:
                 self.logger.warning(f"Signal scan error for {symbol}: {e}")
@@ -2033,7 +2062,85 @@ class PaperTradingRunner:
         except Exception as e:
             self.logger.error(f"[THE5ERS_1] Crypto execution error: {e}", exc_info=True)
 
-    def _execute_signal(self, sig: TradingSignal):
+    def _compute_signal_features(self, df: pd.DataFrame, symbol: str) -> dict:
+        """
+        Compute features for XGBoost training data logging.
+
+        Args:
+            df: OHLCV DataFrame
+            symbol: Trading symbol
+
+        Returns:
+            Dict with computed features
+        """
+        import numpy as np
+
+        close = df['close'].values
+        high = df['high'].values
+        low = df['low'].values
+        volume = df['volume'].values if 'volume' in df.columns else np.ones(len(close))
+
+        # RSI (14-period)
+        delta = np.diff(close)
+        gains = np.where(delta > 0, delta, 0)
+        losses = np.where(delta < 0, -delta, 0)
+        avg_gain = np.mean(gains[-14:]) if len(gains) >= 14 else 0.001
+        avg_loss = np.mean(losses[-14:]) if len(losses) >= 14 else 0.001
+        rs = avg_gain / (avg_loss + 1e-10)
+        rsi = 100 - (100 / (1 + rs))
+
+        # Z-score (20-period)
+        mean_20 = np.mean(close[-20:]) if len(close) >= 20 else close[-1]
+        std_20 = np.std(close[-20:]) if len(close) >= 20 else 0.001
+        zscore = (close[-1] - mean_20) / (std_20 + 1e-10)
+
+        # EMA calculations
+        def ema(data, period):
+            alpha = 2 / (period + 1)
+            result = data[0]
+            for val in data[1:]:
+                result = alpha * val + (1 - alpha) * result
+            return result
+
+        ema20 = ema(close[-20:], 20) if len(close) >= 20 else close[-1]
+        ema50 = ema(close[-50:], 50) if len(close) >= 50 else close[-1]
+
+        ema20_distance_pct = ((close[-1] - ema20) / ema20) * 100
+        ema50_distance_pct = ((close[-1] - ema50) / ema50) * 100
+
+        # ATR (14-period)
+        tr_list = []
+        for i in range(-14, 0):
+            if i == -14:
+                tr = high[i] - low[i]
+            else:
+                tr = max(
+                    high[i] - low[i],
+                    abs(high[i] - close[i - 1]),
+                    abs(low[i] - close[i - 1])
+                )
+            tr_list.append(tr)
+        atr = np.mean(tr_list)
+        atr_pct = (atr / close[-1]) * 100
+
+        # Volume ratio
+        vol_avg_20 = np.mean(volume[-20:]) if len(volume) >= 20 else volume[-1]
+        volume_ratio = volume[-1] / (vol_avg_20 + 1e-10)
+
+        # Momentum (10-bar)
+        momentum_10 = ((close[-1] - close[-10]) / close[-10]) * 100 if len(close) >= 10 else 0
+
+        return {
+            'rsi': rsi,
+            'zscore': zscore,
+            'ema20_distance_pct': ema20_distance_pct,
+            'ema50_distance_pct': ema50_distance_pct,
+            'atr_pct': atr_pct,
+            'volume_ratio': volume_ratio,
+            'momentum_10': momentum_10
+        }
+
+    def _execute_signal(self, sig: TradingSignal, signal_features: dict = None):
         """Execute signal on all eligible accounts with advanced filtering."""
         # ====================================================================
         # GLOBAL FILTERS (apply once before iterating accounts)
@@ -2370,6 +2477,36 @@ class PaperTradingRunner:
                         risk_amount=size_result.get('risk_amount', 0),
                         risk_pct=size_result.get('risk_pct', 0)
                     )
+
+                    # Log signal for XGBoost training data
+                    if SIGNAL_LOGGER_AVAILABLE and self.signal_logger and signal_features:
+                        try:
+                            import uuid
+                            trade_id = f"{symbol_with_suffix}_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+                            spread_pct = (current_spread / tp_distance) if tp_distance > 0 else 0
+
+                            self.signal_logger.log_entry(
+                                symbol=symbol_with_suffix,
+                                direction=sig.direction,
+                                rsi=signal_features.get('rsi', 50),
+                                zscore=signal_features.get('zscore', 0),
+                                spread_pct=spread_pct,
+                                atr_pct=signal_features.get('atr_pct', 0),
+                                ema20_distance_pct=signal_features.get('ema20_distance_pct', 0),
+                                ema50_distance_pct=signal_features.get('ema50_distance_pct', 0),
+                                volume_ratio=signal_features.get('volume_ratio', 1),
+                                momentum_10=signal_features.get('momentum_10', 0),
+                                entry_price=current_price,
+                                sl_price=stop_loss,
+                                tp_price=take_profit,
+                                trade_id=trade_id
+                            )
+                            # Store trade_id with position for outcome logging
+                            if position:
+                                position.trade_id = trade_id
+                            self.logger.debug(f"[SIGNAL_LOG] Logged entry: {trade_id}")
+                        except Exception as e:
+                            self.logger.debug(f"[SIGNAL_LOG] Failed to log entry: {e}")
                 else:
                     self.logger.warning(f"[{name}] Trade blocked: {msg}")
 
