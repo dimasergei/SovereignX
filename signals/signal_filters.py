@@ -195,6 +195,13 @@ class SpreadFilter:
         """
         result = FilterResult(filter_name="spread_filter")
 
+        # TODO: Re-enable spread filter after testing trade execution
+        # TEMPORARILY DISABLED: All spread checks bypassed for testing
+        result.passed = True
+        result.position_scalar = 1.0
+        result.reason = "Spread filter DISABLED for testing"
+        return result
+
         # Update spread history
         self.update_spread(symbol, current_spread)
 
