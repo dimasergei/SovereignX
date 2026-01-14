@@ -2157,20 +2157,21 @@ class PaperTradingRunner:
                     except Exception as e:
                         self.logger.debug(f"Correlation check error: {e}")
 
-                # Calculate SL/TP using config multipliers (1.5:1 R:R)
+                # Calculate SL/TP using config multipliers
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
 
-                # Minimum stop distance to avoid broker "Invalid stops" rejection
-                # Most brokers require at least 10 pips distance
+                # Minimum distances - SL wide, TP tight for scalping
                 symbol_upper = sig.symbol.upper()
                 if 'JPY' in symbol_upper:
-                    min_stop_dist = 0.10  # 10 pips for JPY (pip = 0.01)
+                    min_sl_dist = 0.15   # 15 pips SL minimum for JPY
+                    min_tp_dist = 0.05   # 5 pips TP minimum (TIGHT for quick profit)
                 else:
-                    min_stop_dist = 0.0010  # 10 pips for others (pip = 0.0001)
+                    min_sl_dist = 0.0015  # 15 pips SL minimum
+                    min_tp_dist = 0.0005  # 5 pips TP minimum (TIGHT for quick profit)
 
-                # Use larger of ATR-based or minimum distance
-                sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_stop_dist)
-                tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_stop_dist * 1.5)
+                # SL = wide (2.0 ATR or 15 pip min), TP = tight (0.75 ATR or 5 pip min)
+                sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_sl_dist)
+                tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_tp_dist)
 
                 if sig.action == "long":
                     stop_loss = current_price - sl_distance
