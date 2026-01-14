@@ -620,7 +620,7 @@ class TelegramNotifier:
         total_balance = sum(a['initial_balance'] for a in accounts)
 
         msg = (
-            "🚀 <b>SOVEREIGN V5 - PAPER TRADING STARTED</b>\n\n"
+            "🚀 <b>SOVEREIGN V5 - LIVE TRADING STARTED</b>\n\n"
             f"📊 <b>Accounts:</b>\n"
         )
         for acc in accounts:
@@ -636,7 +636,7 @@ class TelegramNotifier:
     def send_shutdown(self, summary: Dict):
         """Send shutdown notification with summary."""
         msg = (
-            "🛑 <b>SOVEREIGN V5 - PAPER TRADING STOPPED</b>\n\n"
+            "🛑 <b>SOVEREIGN V5 - LIVE TRADING STOPPED</b>\n\n"
             f"⏱ <b>Runtime:</b> {summary.get('runtime', 'N/A')}\n"
             f"📊 <b>Signals:</b> {summary.get('total_signals', 0)}\n"
             f"📈 <b>Trades:</b> {summary.get('total_trades', 0)}\n\n"
@@ -1080,7 +1080,7 @@ def setup_logging():
     """Configure logging for paper trading with explicit console output."""
     os.makedirs(LOGS_DIR, exist_ok=True)
 
-    log_file = os.path.join(LOGS_DIR, f"paper_trading_{datetime.now().strftime('%Y%m%d')}.log")
+    log_file = os.path.join(LOGS_DIR, f"live_trading_{datetime.now().strftime('%Y%m%d')}.log")
 
     # Create formatter
     formatter = logging.Formatter(
@@ -1124,7 +1124,7 @@ def setup_logging():
 
 
 # ============================================================================
-# PAPER TRADING ENGINE
+# LIVE TRADING ENGINE
 # ============================================================================
 
 class PaperTradingRunner:
@@ -1136,7 +1136,7 @@ class PaperTradingRunner:
         """Initialize paper trading runner."""
         self.logger = setup_logging()
         self.logger.info("=" * 60)
-        self.logger.info("  SOVEREIGN V5 - PAPER TRADING MODE")
+        self.logger.info("  SOVEREIGN V5 - LIVE TRADING MODE")
         self.logger.info("=" * 60)
 
         # Initialize MT5 connection if available and enabled
@@ -1410,7 +1410,7 @@ class PaperTradingRunner:
 
     def run(self):
         """Main paper trading loop."""
-        self.logger.info("[START] Paper trading started")
+        self.logger.info("[START] Live trading started")
         self.logger.info(f"[CONFIG] Scan interval: {SCAN_INTERVAL_SECONDS}s")
         self.logger.info(f"[CONFIG] Status log interval: {STATUS_LOG_INTERVAL_SECONDS}s")
         self.logger.info(f"[CONFIG] Telegram status interval: {TELEGRAM_STATUS_INTERVAL_SECONDS}s")
@@ -2814,7 +2814,7 @@ class PaperTradingRunner:
         """Generate and display final report."""
         self.logger.info("\n")
         self.logger.info("=" * 60)
-        self.logger.info("  FINAL PAPER TRADING REPORT")
+        self.logger.info("  FINAL LIVE TRADING REPORT")
         self.logger.info("=" * 60)
 
         runtime = datetime.now() - self.start_time
@@ -2922,7 +2922,7 @@ class PaperTradingRunner:
             self.logger.info("[MT5] Disconnecting from MetaTrader 5...")
             self.mt5_connector.disconnect()
 
-        self.logger.info("\n[END] Paper trading session complete")
+        self.logger.info("\n[END] Live trading session complete")
 
 
 # ============================================================================
@@ -2932,7 +2932,7 @@ class PaperTradingRunner:
 def main():
     """Main entry point."""
     print("\n" + "=" * 60)
-    print("  SOVEREIGN V5 - PAPER TRADING")
+    print("  SOVEREIGN V5 - LIVE TRADING")
     print("  Press Ctrl+C to stop")
     print("=" * 60 + "\n")
 
