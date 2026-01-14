@@ -19,7 +19,7 @@ FIRM = "DEMO"
 ACCOUNT_TYPE = "DEMO"  # No prop firm rules - pure demo
 
 # Telegram Alerts (use same bot as other accounts)
-TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
+TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # =============================================================================

@@ -15,7 +15,7 @@ FIRM = "GFT"
 ACCOUNT_TYPE = "GFT"
 
 # Telegram Alerts
-TELEGRAM_TOKEN = "8318370597:AAEnDKHywGj28r63eoVhfJwsevDU1ldWnzk"
+TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # Forex Only - Max leverage (30:1), tightest spreads, best liquidity
