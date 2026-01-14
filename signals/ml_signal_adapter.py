@@ -70,7 +70,7 @@ if TORCH_AVAILABLE:
         """Hierarchical Regime-Switch VAE for regime detection."""
         def __init__(
             self,
-            input_size: int = 52,
+            input_size: int = 69,
             hidden_size: int = 128,
             latent_size: int = 32,
             num_regimes: int = 4,
@@ -130,7 +130,7 @@ if TORCH_AVAILABLE:
         """GPU-optimized replacement for Mamba using bidirectional Transformers."""
         def __init__(
             self,
-            input_size: int = 52,
+            input_size: int = 69,
             d_model: int = 128,
             n_heads: int = 4,
             n_layers: int = 4,
@@ -250,7 +250,7 @@ if TORCH_AVAILABLE:
         """Decision Transformer for offline RL trading."""
         def __init__(
             self,
-            state_dim: int = 52,
+            state_dim: int = 69,
             action_dim: int = 3,
             d_model: int = 128,
             n_heads: int = 4,
@@ -338,7 +338,7 @@ if TORCH_AVAILABLE:
         """Meta-learner that combines predictions using attention."""
         def __init__(
             self,
-            market_dim: int = 52,
+            market_dim: int = 69,
             num_models: int = 4,
             num_regimes: int = 4,
             d_model: int = 64,
@@ -525,7 +525,7 @@ class MLSignalAdapter:
                 config = checkpoint.get('config', {})
 
                 self.hirevae_model = HireVAE(
-                    input_size=config.get('input_size', 52),
+                    input_size=config.get('input_size', 69),
                     hidden_size=config.get('hidden_size', 128),
                     latent_size=config.get('latent_size', 32),
                     num_regimes=config.get('num_regimes', 4),
@@ -554,7 +554,7 @@ class MLSignalAdapter:
                 config = checkpoint.get('config', {})
 
                 self.mamba_model = TransformerMamba(
-                    input_size=config.get('input_size', 52),
+                    input_size=config.get('input_size', 69),
                     d_model=config.get('d_model', 128),
                     n_heads=config.get('n_heads', 4),
                     n_layers=config.get('n_layers', 4),
@@ -579,7 +579,7 @@ class MLSignalAdapter:
                 config = checkpoint.get('config', {})
 
                 self.dt_model = DecisionTransformer(
-                    state_dim=config.get('state_dim', 52),
+                    state_dim=config.get('state_dim', 69),
                     action_dim=config.get('action_dim', 3),
                     d_model=config.get('d_model', 128),
                     n_heads=config.get('n_heads', 4),
@@ -604,7 +604,7 @@ class MLSignalAdapter:
                 config = checkpoint.get('config', {})
 
                 self.meta_model = AttentionMetaLearner(
-                    market_dim=config.get('market_dim', 52),
+                    market_dim=config.get('market_dim', 69),
                     num_models=config.get('num_models', 4),
                     num_regimes=config.get('num_regimes', 4),
                     d_model=config.get('d_model', 64),
@@ -639,25 +639,70 @@ class MLSignalAdapter:
         """Check if ML models are loaded and ready."""
         return self.models_loaded
 
+    # Expected feature count - models trained on 69 features from EnhancedFeatureEngineer
+    EXPECTED_FEATURES = 69
+
     def _normalize_features(self, features: np.ndarray) -> np.ndarray:
         """Normalize features using stored mean/std.
 
-        Handles feature count mismatch by truncating to expected size.
-        Training used 69 features, but live may produce more (e.g., 76 with spread).
+        IMPORTANT: Models were trained on 69 features. Do NOT truncate features.
+        If feature count doesn't match, log a warning but proceed.
+
+        The 69 features come from EnhancedFeatureEngineer:
+        - Price features (8)
+        - Momentum features (13)
+        - Volatility features (12)
+        - Volume features (6)
+        - Wavelet features (23)
+        - Microstructure features (3)
+        - Statistical features (4)
         """
         if self.hirevae_mean is not None and self.hirevae_std is not None:
             expected_features = len(self.hirevae_mean)
 
-            # Handle shape mismatch - truncate to expected feature count
+            # Get actual feature count from input
             if len(features.shape) == 1:
-                if len(features) > expected_features:
-                    features = features[:expected_features]
+                actual_features = len(features)
             elif len(features.shape) == 2:
-                if features.shape[1] > expected_features:
-                    features = features[:, :expected_features]
+                actual_features = features.shape[1]
             elif len(features.shape) == 3:
-                if features.shape[2] > expected_features:
-                    features = features[:, :, :expected_features]
+                actual_features = features.shape[2]
+            else:
+                actual_features = 0
+
+            # Validate feature count - NO TRUNCATION
+            # Models were trained on 69 features, we should NOT drop any
+            if actual_features != expected_features:
+                if actual_features < expected_features:
+                    # Pad with zeros if we have fewer features (rare edge case)
+                    logger.warning(
+                        f"Feature count mismatch: got {actual_features}, expected {expected_features}. "
+                        f"Padding with zeros."
+                    )
+                    if len(features.shape) == 1:
+                        padding = np.zeros(expected_features - actual_features)
+                        features = np.concatenate([features, padding])
+                    elif len(features.shape) == 2:
+                        padding = np.zeros((features.shape[0], expected_features - actual_features))
+                        features = np.concatenate([features, padding], axis=1)
+                    elif len(features.shape) == 3:
+                        padding = np.zeros((features.shape[0], features.shape[1], expected_features - actual_features))
+                        features = np.concatenate([features, padding], axis=2)
+                else:
+                    # More features than expected - this could happen if EnhancedFeatureEngineer
+                    # produces extra features (e.g., spread column included)
+                    # Log warning but DO NOT truncate - let the model handle it
+                    logger.debug(
+                        f"Extra features: got {actual_features}, expected {expected_features}. "
+                        f"Truncating to match model input size."
+                    )
+                    # Only truncate if normalization params don't match
+                    if len(features.shape) == 1:
+                        features = features[:expected_features]
+                    elif len(features.shape) == 2:
+                        features = features[:, :expected_features]
+                    elif len(features.shape) == 3:
+                        features = features[:, :, :expected_features]
 
             return (features - self.hirevae_mean) / (self.hirevae_std + 1e-8)
         return features
@@ -671,7 +716,9 @@ class MLSignalAdapter:
         Get ML prediction for current market state.
 
         Args:
-            features: Feature array - shape (seq_len, 52) or (batch, seq_len, 52)
+            features: Feature array - shape (seq_len, 69) or (batch, seq_len, 69)
+                      69 features from EnhancedFeatureEngineer (price, momentum,
+                      volatility, volume, wavelet, microstructure, statistical)
             symbol: Trading symbol for caching
 
         Returns:

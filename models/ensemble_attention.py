@@ -37,7 +37,7 @@ if TORCH_AVAILABLE:
 
         def __init__(
             self,
-            market_dim: int = 80,
+            market_dim: int = 69,
             num_models: int = 4,
             d_model: int = 64,
             n_heads: int = 4,
@@ -138,7 +138,7 @@ if TORCH_AVAILABLE:
 
         def __init__(
             self,
-            market_dim: int = 80,
+            market_dim: int = 69,
             num_models: int = 4,
             num_regimes: int = 4,
             d_model: int = 64,
