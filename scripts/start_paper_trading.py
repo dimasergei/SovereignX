@@ -515,11 +515,8 @@ SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # SCALP SETUP: Wide SL (avoid noise), Tight TP (quick wins), Trailing stop (lock profits)
 
-# Time-based exit - don't let positions sit forever
-TIME_EXIT_ENABLED = True
-TIME_EXIT_SECONDS = 120       # After 2 min, close if any profit
-TIME_EXIT_MIN_PROFIT = 0.0    # Close if ANY profit ($0+)
-MAX_POSITION_SECONDS = 600    # After 10 min, close regardless (cut losers)
+# Time-based exit - DISABLED
+TIME_EXIT_ENABLED = False
 
 # Paths
 LOGS_DIR = "logs"
