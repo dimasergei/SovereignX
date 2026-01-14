@@ -2047,19 +2047,20 @@ class PaperTradingRunner:
         if current_price <= 0:
             return
 
-        # 0. Session Filter - Block Dead Zone (12 PM - 5 PM EST)
-        # Low liquidity, wide spreads, choppy price action = stopouts
+        # 0. Session Filter - Block low-vol hours (12 PM - 11 PM EST)
+        # Only trade London (3-11 AM) and early US (8-11 AM) sessions
         from datetime import datetime
         import pytz
         try:
             est_tz = pytz.timezone('America/New_York')
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
-            # Dead Zone: 12 PM - 5 PM EST (hours 12-16 inclusive)
-            if 12 <= hour_est <= 16:
+            # Block: 12 PM - 10:59 PM EST (hours 12-22)
+            # Allow: 11 PM - 11:59 AM EST (hours 23, 0-11) = London + US open
+            if 12 <= hour_est <= 22:
                 self.filtered_signals += 1
-                self.filter_reasons['dead_zone'] = self.filter_reasons.get('dead_zone', 0) + 1
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead Zone ({hour_est}:00 EST)")
+                self.filter_reasons['session_filter'] = self.filter_reasons.get('session_filter', 0) + 1
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Low-vol session ({hour_est}:00 EST)")
                 return
         except Exception:
             pass  # Continue if timezone check fails
