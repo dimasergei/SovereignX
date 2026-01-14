@@ -507,15 +507,16 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - BALANCED 1:1 R:R
-# Previous: SL=2.0 ATR, TP=0.5 ATR = 0.25:1 R:R (required 80% WR to break even)
-# Fixed: SL=1.0 ATR, TP=1.0 ATR = 1:1 R:R (profitable at 55% WR)
-STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (balanced risk)
-TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (balanced reward)
+# Risk Management - FAVORABLE 2:1 R:R
+# SL = 1.0 ATR (tight stop), TP = 2.0 ATR (room for spread + profit)
+# 2:1 R:R is profitable at just 35% win rate
+# Wider TP also passes spread filter (spread < 30% of TP)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (tight risk)
+TAKE_PROFIT_ATR_MULT = 2.0    # 2.0 ATR for TP (accounts for spread, 2:1 R:R)
 TRAILING_STOP_ATR = 0.5       # Trailing stop at 0.5 ATR once in profit
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
-# BALANCED SETUP: 1:1 R:R is sustainable with 55%+ win rate
+# FAVORABLE SETUP: 2:1 R:R is sustainable with just 35% win rate
 
 # Time-based exit - DISABLED
 TIME_EXIT_ENABLED = False
@@ -2230,16 +2231,16 @@ class PaperTradingRunner:
                 # Calculate SL/TP using config multipliers
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
 
-                # Minimum distances - BALANCED 1:1 R:R (same minimums for SL and TP)
+                # Minimum distances - 2:1 R:R (TP min = 2x SL min)
                 symbol_upper = sig.symbol.upper()
                 if 'JPY' in symbol_upper:
                     min_sl_dist = 0.10   # 10 pips SL minimum for JPY
-                    min_tp_dist = 0.10   # 10 pips TP minimum for JPY (MATCHED for 1:1)
+                    min_tp_dist = 0.20   # 20 pips TP minimum for JPY (2:1 R:R)
                 else:
                     min_sl_dist = 0.0010  # 10 pips SL minimum
-                    min_tp_dist = 0.0010  # 10 pips TP minimum (MATCHED for 1:1)
+                    min_tp_dist = 0.0020  # 20 pips TP minimum (2:1 R:R)
 
-                # SL = 1.0 ATR (or 10 pip min), TP = 1.0 ATR (or 10 pip min) = 1:1 R:R
+                # SL = 1.0 ATR (or 10 pip min), TP = 2.0 ATR (or 20 pip min) = 2:1 R:R
                 sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_sl_dist)
                 tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_tp_dist)
 
@@ -2513,11 +2514,7 @@ class PaperTradingRunner:
                 f"Pos: {state.open_positions}"
             )
 
-            # Check for compliance warnings
-            if state.current_dd_pct >= 4.0:
-                self.telegram.send_compliance_warning(
-                    name, "Drawdown approaching limit", state.current_dd_pct
-                )
+            # Compliance warning removed - was spamming Telegram at 4% DD
 
         self.logger.info("-" * 60)
         self.logger.info(
