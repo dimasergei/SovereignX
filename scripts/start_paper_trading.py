@@ -2047,11 +2047,11 @@ class PaperTradingRunner:
         if current_price <= 0:
             return
 
-        # 0. CONSERVATIVE SESSION FILTER - PRIME SESSIONS ONLY
-        # Only trade during optimal conditions (5 hours/day total):
-        # - 3:00 AM - 5:00 AM EST (London open - best spreads)
-        # - 8:00 AM - 11:00 AM EST (NY open + London overlap - highest volume)
-        # Block everything else (11 AM - 3 AM next day)
+        # 0. SESSION FILTER - Block dead zone (12 PM - 11 PM EST)
+        # BLOCKED: 12:00 PM - 10:59 PM EST (lunch lull + rollover + dead zone)
+        # ALLOWED: 11:00 PM - 11:59 AM EST (Asia, London, NY morning)
+        # Total: 13 hours of trading during active sessions
+        # Spread filter remains enabled as backup for bad spreads
         from datetime import datetime
         import pytz
         try:
@@ -2059,29 +2059,11 @@ class PaperTradingRunner:
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
 
-            # Prime sessions - best spreads, cleanest price action
-            PRIME_SESSIONS = [(3, 5), (8, 11)]  # 3-5 AM, 8-11 AM EST
-
-            def is_prime_session(hour):
-                for start, end in PRIME_SESSIONS:
-                    if start <= hour < end:
-                        return True
-                return False
-
-            # Calculate next prime window for logging
-            def next_prime_window(hour):
-                if hour < 3:
-                    return "3 AM"
-                elif hour < 8:
-                    return "8 AM"
-                else:
-                    return "3 AM (tomorrow)"
-
-            if not is_prime_session(hour_est):
+            # Block 12 PM - 10:59 PM EST (hours 12-22)
+            if 12 <= hour_est <= 22:
                 self.filtered_signals += 1
                 self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
-                next_window = next_prime_window(hour_est)
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Outside prime session (hour={hour_est} EST, next window={next_window})")
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
                 return
 
         except Exception as e:
