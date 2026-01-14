@@ -1252,32 +1252,36 @@ class PaperTradingRunner:
             self.regime_detector = VolatilityRegimeFilter()
             self.logger.info("[REGIME] Volatility regime filter initialized")
 
+        # DISABLED FOR CLEAN MEAN REVERSION VALIDATION
         # Continuous Learning - MATCHED TO LIVE TRADING (1:1)
+        # Uncomment to re-enable after XGBoost data collection
         self.experience_buffer = None
         self.continuous_learner = None
-        if CONTINUOUS_LEARNING_AVAILABLE:
-            self.experience_buffer = ExperienceBuffer(
-                max_size=20000,              # Matches live (was 10000)
-                save_path="storage/experiences"
-            )
-            self.continuous_learner = ContinuousLearner(
-                experience_buffer=self.experience_buffer,
-                models_path="storage/models",
-                min_experiences_for_update=50,   # Matches live (was 100)
-                update_interval_hours=2.0,       # Matches live (was 4.0)
-                enabled=True
-            )
-            self.continuous_learner.start()
-            self.logger.info("[LEARNING] Continuous learner started (matches live)")
+        # if CONTINUOUS_LEARNING_AVAILABLE:
+        #     self.experience_buffer = ExperienceBuffer(
+        #         max_size=20000,              # Matches live (was 10000)
+        #         save_path="storage/experiences"
+        #     )
+        #     self.continuous_learner = ContinuousLearner(
+        #         experience_buffer=self.experience_buffer,
+        #         models_path="storage/models",
+        #         min_experiences_for_update=50,   # Matches live (was 100)
+        #         update_interval_hours=2.0,       # Matches live (was 4.0)
+        #         enabled=True
+        #     )
+        #     self.continuous_learner.start()
+        #     self.logger.info("[LEARNING] Continuous learner started (matches live)")
 
+        # DISABLED FOR CLEAN MEAN REVERSION VALIDATION
         # Model Calibrator - tracks ML performance and calibrates confidence
+        # Uncomment to re-enable after XGBoost data collection
         self.model_calibrator = None
-        if MODEL_CALIBRATOR_AVAILABLE:
-            self.model_calibrator = ModelCalibrator(
-                min_samples=20,      # Need 20 trades before calibration kicks in
-                window_size=100,     # Rolling window for recent performance
-            )
-            self.logger.info("[CALIBRATOR] Model calibrator initialized")
+        # if MODEL_CALIBRATOR_AVAILABLE:
+        #     self.model_calibrator = ModelCalibrator(
+        #         min_samples=20,      # Need 20 trades before calibration kicks in
+        #         window_size=100,     # Rolling window for recent performance
+        #     )
+        #     self.logger.info("[CALIBRATOR] Model calibrator initialized")
 
         # Signal Logger - XGBoost training data collection
         self.signal_logger = None
