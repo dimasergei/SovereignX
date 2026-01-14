@@ -1151,14 +1151,14 @@ class PaperTradingRunner:
             self.signal_generator = SignalGenerator(
                 use_ml=True,                    # ML ENABLED - trained on 9 forex pairs
                 ml_mode='filter',               # ML filters rule-based signals
-                min_confidence=0.50,            # Higher confidence - fewer but better signals
-                ml_confidence_threshold=0.55,   # ML must be confident to pass
+                min_confidence=0.40,            # Balanced for signal generation
+                ml_confidence_threshold=0.50,   # ML confidence threshold
                 use_enhanced_features=True      # Wavelet decomposition enabled
             )
             self.logger.info("[ML] Signal Generator initialized with 4-model ensemble (filter mode)")
         except Exception as e:
             self.logger.warning(f"[ML] Signal generator init failed: {e}, using basic")
-            self.signal_generator = SignalGenerator(min_confidence=0.50)
+            self.signal_generator = SignalGenerator(min_confidence=0.40)
 
         self.position_sizer = PositionSizer()
         self.news_calendar = get_news_calendar()
