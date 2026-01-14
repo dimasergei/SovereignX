@@ -15,6 +15,7 @@ Target: 150-200 trades/year per symbol with 52% win rate and 2:1 R:R
 """
 
 import logging
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, Any, Optional, List
@@ -23,6 +24,9 @@ import pandas as pd
 
 from strategies.multi_alpha_engine import MultiAlphaEngine, CombinedSignal
 from config.trading_params import get_params
+
+# Debug mode - set via environment variable
+DEBUG_SIGNALS = os.environ.get('DEBUG_SIGNALS', '0') == '1'
 
 # ML Signal Adapter - optional, gracefully degrades if models not trained
 try:
@@ -169,6 +173,18 @@ class SignalGenerator:
             "neutral": 0
         }
 
+        # Debug tracking - detailed breakdown of why signals are neutral
+        self._debug_total_evals = 0
+        self._debug_neutral_reasons = {
+            "multi_alpha_neutral": 0,
+            "multi_alpha_low_direction": 0,
+            "multi_alpha_low_confidence": 0,
+            "ml_veto": 0,
+            "actionable": 0,
+        }
+        self._debug_direction_history = []
+        self._debug_confidence_history = []
+
         # Enhanced Feature Engineer - optional, uses wavelet decomposition
         self.feature_engineer = None
         self.use_enhanced_features = use_enhanced_features
@@ -221,6 +237,7 @@ class SignalGenerator:
         """
         # Get asset-specific parameters
         params = get_params(symbol)
+        self._debug_total_evals += 1
 
         if len(df) < 50:
             return TradingSignal(
@@ -246,10 +263,29 @@ class SignalGenerator:
         current_price = close[-1]
         atr = self._calculate_atr(high, low, close, 14)
 
+        # Debug tracking: store direction and confidence for analysis
+        self._debug_direction_history.append(combined.direction)
+        self._debug_confidence_history.append(combined.confidence)
+        if len(self._debug_direction_history) > 200:
+            self._debug_direction_history = self._debug_direction_history[-200:]
+            self._debug_confidence_history = self._debug_confidence_history[-200:]
+
         # Track signal counts
         self.signal_counts[combined.action] += 1
 
         if combined.action == "neutral":
+            # Debug: determine WHY it's neutral
+            if abs(combined.direction) < 0.15:
+                self._debug_neutral_reasons["multi_alpha_low_direction"] += 1
+            elif combined.confidence < 0.40:
+                self._debug_neutral_reasons["multi_alpha_low_confidence"] += 1
+            else:
+                self._debug_neutral_reasons["multi_alpha_neutral"] += 1
+
+            # Debug logging every 50 evaluations
+            if DEBUG_SIGNALS and self._debug_total_evals % 50 == 0:
+                self._print_debug_summary(symbol, combined, None)
+
             return TradingSignal(
                 symbol=symbol,
                 action="neutral",
@@ -277,6 +313,8 @@ class SignalGenerator:
             contributing_models=combined.strategies_agreeing
         )
 
+        original_action = signal.action
+
         # Apply ML filtering if available and enabled
         if self.ml_adapter is not None and self.ml_adapter.is_ready():
             try:
@@ -289,10 +327,92 @@ class SignalGenerator:
                     if signal.action == "neutral" and combined.action != "neutral":
                         self.signal_counts["neutral"] += 1
                         self.signal_counts[combined.action] -= 1
+                        self._debug_neutral_reasons["ml_veto"] += 1
             except Exception as e:
                 logger.debug(f"ML filtering failed: {e}")
 
+        # Track actionable signals
+        if signal.action != "neutral":
+            self._debug_neutral_reasons["actionable"] += 1
+
+        # Debug logging every 50 evaluations or on actionable signals
+        if DEBUG_SIGNALS:
+            if self._debug_total_evals % 50 == 0 or signal.action != "neutral":
+                self._print_debug_summary(symbol, combined, signal)
+
         return signal
+
+    def _print_debug_summary(self, symbol: str, combined: CombinedSignal, signal: Optional[TradingSignal]):
+        """Print debug summary of signal generation."""
+        print("\n" + "=" * 70)
+        print(f"SIGNAL DEBUG - Eval #{self._debug_total_evals} - {symbol}")
+        print("=" * 70)
+
+        # Multi-alpha output
+        print(f"\nMulti-Alpha Output:")
+        print(f"  Action:     {combined.action}")
+        print(f"  Direction:  {combined.direction:+.4f} (threshold: ±0.15)")
+        print(f"  Confidence: {combined.confidence:.4f} (threshold: 0.40)")
+        print(f"  Strategies: {combined.strategies_agreeing}")
+        print(f"  Entry:      {combined.entry_reason}")
+
+        # ML adapter info
+        if signal is not None and hasattr(signal, 'ml_confidence'):
+            print(f"\nML Adapter Output:")
+            print(f"  ML Direction:   {getattr(signal, 'ml_direction', 'N/A')}")
+            print(f"  ML Confidence:  {getattr(signal, 'ml_confidence', 'N/A')}")
+            print(f"  ML Regime:      {getattr(signal, 'ml_regime', 'N/A')}")
+            print(f"  ML Agreement:   {getattr(signal, 'ml_agreement', 'N/A')}")
+
+        # Final result
+        final_action = signal.action if signal else combined.action
+        print(f"\nFinal Result: {final_action.upper()}")
+
+        # Summary statistics
+        print(f"\n--- Cumulative Stats (last {len(self._debug_direction_history)} evals) ---")
+        if self._debug_direction_history:
+            dirs = np.array(self._debug_direction_history)
+            confs = np.array(self._debug_confidence_history)
+            print(f"  Direction:  min={dirs.min():+.3f}, max={dirs.max():+.3f}, mean={dirs.mean():+.3f}")
+            print(f"  Confidence: min={confs.min():.3f}, max={confs.max():.3f}, mean={confs.mean():.3f}")
+            print(f"  |Dir| >= 0.15: {(np.abs(dirs) >= 0.15).sum()}/{len(dirs)} ({100*(np.abs(dirs) >= 0.15).mean():.1f}%)")
+            print(f"  Conf >= 0.40:  {(confs >= 0.40).sum()}/{len(confs)} ({100*(confs >= 0.40).mean():.1f}%)")
+
+        print(f"\n--- Neutral Reason Breakdown ---")
+        total = sum(self._debug_neutral_reasons.values())
+        for reason, count in self._debug_neutral_reasons.items():
+            pct = (count / total * 100) if total > 0 else 0
+            print(f"  {reason:<30}: {count:>5} ({pct:>5.1f}%)")
+
+        print("=" * 70 + "\n")
+
+    def get_debug_stats(self) -> Dict[str, Any]:
+        """Get debug statistics for signal generation."""
+        stats = {
+            "total_evaluations": self._debug_total_evals,
+            "neutral_reasons": self._debug_neutral_reasons.copy(),
+            "signal_counts": self.signal_counts.copy(),
+        }
+
+        if self._debug_direction_history:
+            dirs = np.array(self._debug_direction_history)
+            confs = np.array(self._debug_confidence_history)
+            stats["direction_stats"] = {
+                "min": float(dirs.min()),
+                "max": float(dirs.max()),
+                "mean": float(dirs.mean()),
+                "std": float(dirs.std()),
+                "pct_above_threshold": float((np.abs(dirs) >= 0.15).mean() * 100),
+            }
+            stats["confidence_stats"] = {
+                "min": float(confs.min()),
+                "max": float(confs.max()),
+                "mean": float(confs.mean()),
+                "std": float(confs.std()),
+                "pct_above_threshold": float((confs >= 0.40).mean() * 100),
+            }
+
+        return stats
 
     def _prepare_ml_features(self, df: pd.DataFrame) -> Optional[np.ndarray]:
         """
