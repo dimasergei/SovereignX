@@ -67,8 +67,8 @@ class PositionSizer:
 
     def __init__(
         self,
-        base_risk_pct: float = 1.0,   # PAPER TRADING DEFAULT: 1% base
-        max_risk_pct: float = 2.0,    # PAPER TRADING DEFAULT: 2% max
+        base_risk_pct: float = 0.5,   # 0.5% base - stay under 2% floating breach
+        max_risk_pct: float = 1.0,    # 1% max - conservative for GFT
         min_risk_pct: float = 0.3,    # Min 0.3%
         max_positions: int = 10,      # PAPER TRADING DEFAULT: 10 max
         max_total_risk: float = 10.0, # Allow total exposure
