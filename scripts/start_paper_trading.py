@@ -132,6 +132,14 @@ except ImportError as e:
     SIGNAL_LOGGER_AVAILABLE = False
     logging.warning(f"Signal logger not available: {e}")
 
+# XGBoost Signal Filter (trained on backtest data)
+try:
+    from signals.xgboost_filter import get_xgboost_filter, XGBoostFilter
+    XGBOOST_FILTER_AVAILABLE = True
+except ImportError as e:
+    XGBOOST_FILTER_AVAILABLE = False
+    logging.warning(f"XGBoost filter not available: {e}")
+
 # Market Calibrator (lossless parameter derivation)
 try:
     from core.lossless.calibrator import MarketCalibrator
@@ -203,17 +211,20 @@ ACCOUNTS = [
 METALS_SYMBOLS = ["XAUUSD.x", "XAGUSD.x"]
 
 # FOREX ONLY - Forex.com Canada uses "." suffix (e.g., EURUSD.)
+# BACKTEST OPTIMIZED: Only pairs with >50% win rate in backtest
+# Removed: USDJPY (45%), NZDUSD (42.9%), USDCHF (42.9%), EURJPY (41.9%), GBPJPY
 FOREX_SYMBOLS = [
-    "EURUSD.",   # Most liquid, tightest spreads
-    "GBPUSD.",   # Good volatility
-    "USDJPY.",   # Session mover
-    "GBPJPY.",   # Biggest mover (high volatility)
-    "AUDUSD.",   # Commodity currency
-    "USDCAD.",   # Oil correlated
-    # "USDCHF.",   # DISABLED - wide spreads relative to ATR
-    "EURJPY.",   # Good trending
-    # "EURGBP.",   # DISABLED - 30% win rate, -$577 net loss in paper testing
-    "NZDUSD.",   # Commodity currency
+    "EURUSD.",   # 52.4% WR - Most liquid, tightest spreads
+    "GBPUSD.",   # 52.4% WR - Good volatility
+    "AUDUSD.",   # 70.8% WR - Best performer
+    "USDCAD.",   # 69.2% WR - Second best performer
+    # DISABLED based on backtest (<46% WR):
+    # "USDJPY.",   # 45.0% WR
+    # "GBPJPY.",   # Not tested, high volatility risk
+    # "NZDUSD.",   # 42.9% WR
+    # "USDCHF.",   # 42.9% WR
+    # "EURJPY.",   # 41.9% WR
+    # "EURGBP.",   # Previously disabled - 30% WR
 ]
 
 # INDICES
@@ -450,25 +461,22 @@ def is_market_open(symbol: str, current_time: datetime = None) -> Tuple[bool, st
 
 
 # ============================================================================
-# SESSION FILTER - Only trade during high-volatility hours (EST timezone)
+# SESSION FILTER - BACKTEST OPTIMIZED (EST timezone)
 # ============================================================================
 def is_good_trading_session() -> Tuple[bool, str]:
     """
     Check if current time is in a good trading session.
 
     IMPORTANT: All times are in EST (US Eastern).
+    BACKTEST OPTIMIZED based on mean reversion win rates.
 
-    Good sessions (EST):
-    - London Open: 3:00 AM - 5:00 AM (HIGH volatility)
-    - London: 5:00 AM - 8:00 AM (Medium-High)
-    - London/NY Overlap: 8:00 AM - 11:00 AM (HIGHEST volatility)
-    - NY Morning: 11:00 AM - 12:00 PM (Medium)
-    - Asian Session: 11:00 PM - 2:00 AM (Medium for JPY)
+    ALLOWED sessions (EST):
+    - Asian Session: 11:00 PM - 4:00 AM (63.9% WR - BEST)
+    - London Session: 4:00 AM - 8:00 AM (55.4% WR - Good)
 
-    Bad sessions to AVOID:
-    - Dead Zone: 12:00 PM - 5:00 PM (choppy, ranging)
-    - Rollover: 5:00 PM - 7:00 PM (spreads widen)
-    - Early Asian: 7:00 PM - 11:00 PM (low volatility)
+    BLOCKED sessions (EST):
+    - NY Morning: 8:00 AM - 12:00 PM (32.6% WR - LOSING EDGE)
+    - Dead Zone: 12:00 PM - 11:00 PM (Low liquidity, spreads)
 
     Returns:
         (is_good, reason): Tuple of boolean and description
@@ -482,25 +490,22 @@ def is_good_trading_session() -> Tuple[bool, str]:
         utc_hour = datetime.utcnow().hour
         hour = (utc_hour - 5) % 24
 
-    # Good sessions
-    if 3 <= hour < 5:
-        return True, "London Open - HIGH volatility"
-    elif 5 <= hour < 8:
-        return True, "London Session - Medium-High volatility"
-    elif 8 <= hour < 11:
-        return True, "London/NY Overlap - HIGHEST volatility"
-    elif 11 <= hour < 12:
-        return True, "NY Morning - Medium volatility"
-    elif 23 <= hour or hour < 2:
-        return True, "Asian Session - Medium volatility (JPY)"
+    # ALLOWED: Asian Session (11 PM - 4 AM) - 63.9% WR
+    if 23 <= hour or hour < 4:
+        return True, "Asian Session (63.9% WR) - BEST session"
 
-    # Bad sessions - avoid trading
-    elif 12 <= hour < 17:
-        return False, "Dead Zone (12 PM - 5 PM) - choppy, avoid"
-    elif 17 <= hour < 19:
-        return False, "Rollover period (5 PM - 7 PM) - spreads wide"
-    elif 19 <= hour < 23:
-        return False, "Early Asian (7 PM - 11 PM) - low volatility"
+    # ALLOWED: London Session (4 AM - 8 AM) - 55.4% WR
+    elif 4 <= hour < 8:
+        return True, "London Session (55.4% WR) - Good"
+
+    # BLOCKED: NY Morning (8 AM - 12 PM) - 32.6% WR - LOSING EDGE
+    elif 8 <= hour < 12:
+        return False, "NY Morning (8 AM - 12 PM) - 32.6% WR - BLOCKED"
+
+    # BLOCKED: Dead Zone (12 PM - 11 PM)
+    elif 12 <= hour < 23:
+        return False, "Dead Zone (12 PM - 11 PM) - Low liquidity - BLOCKED"
+
     else:
         return False, "Unknown session"
 
@@ -1290,6 +1295,15 @@ class PaperTradingRunner:
             self.signal_logger = get_signal_logger()
             self.logger.info(f"[SIGNAL_LOGGER] Logging to {self.signal_logger.log_path}")
 
+        # XGBoost Signal Filter - trained on backtest data (78.4% CV accuracy)
+        self.xgboost_filter = None
+        if XGBOOST_FILTER_AVAILABLE:
+            self.xgboost_filter = get_xgboost_filter()
+            if self.xgboost_filter.is_ready:
+                self.logger.info(f"[XGBOOST] Filter loaded: threshold={self.xgboost_filter.threshold}")
+            else:
+                self.logger.warning("[XGBOOST] Filter not ready - model not found")
+
         # Track filtered/blocked signals for analysis
         self.filtered_signals = 0
         self.filter_reasons: Dict[str, int] = {}
@@ -1918,6 +1932,15 @@ class PaperTradingRunner:
                 # Compute features for XGBoost logging (while df is available)
                 signal_features = self._compute_signal_features(df, symbol)
 
+                # XGBoost filter - only trade when model predicts high win probability
+                if XGBOOST_FILTER_AVAILABLE and self.xgboost_filter and self.xgboost_filter.is_ready:
+                    should_trade, proba, reason = self.xgboost_filter.should_trade(signal_features)
+                    if not should_trade:
+                        self.filtered_signals += 1
+                        self.filter_reasons['xgboost_filter'] = self.filter_reasons.get('xgboost_filter', 0) + 1
+                        self.logger.info(f"[XGBOOST] {symbol} blocked: {reason}")
+                        continue
+
                 # Try to execute on each account
                 self._execute_signal(sig, signal_features)
 
@@ -2171,12 +2194,19 @@ class PaperTradingRunner:
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
 
-            # Block 12 PM - 10:59 PM EST (hours 12-22)
-            # Allows trading during: Asian (11 PM - 4 AM), London (3 AM - 11 AM), NY morning (8 AM - 12 PM)
-            if 12 <= hour_est <= 22:
+            # BACKTEST OPTIMIZED: Block 8 AM - 10:59 PM EST (hours 8-22)
+            # NY Morning (8 AM - 12 PM): 32.6% WR - losing edge, blocked
+            # Dead zone (12 PM - 11 PM): Low liquidity, blocked
+            # Allows trading during:
+            #   - Asian (11 PM - 4 AM EST): 63.9% WR
+            #   - London (4 AM - 8 AM EST): 55.4% WR
+            if 8 <= hour_est <= 22:
                 self.filtered_signals += 1
                 self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
+                if 8 <= hour_est < 12:
+                    self.logger.info(f"[FILTER] {sig.symbol} blocked: NY Morning (hour={hour_est} EST, 32.6% WR)")
+                else:
+                    self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
                 return
 
         except Exception as e:
