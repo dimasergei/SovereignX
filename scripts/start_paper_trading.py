@@ -2047,10 +2047,11 @@ class PaperTradingRunner:
         if current_price <= 0:
             return
 
-        # 0. GRANULAR SESSION FILTER (EST times)
-        # HIGH QUALITY: 3-5 AM (London open), 8-11 AM (NY open + London overlap)
-        # BLOCKED: 11 AM - 2 PM (lunch lull), 5 PM - 7 PM (rollover/dead zone)
-        # CONDITIONAL: Other hours - let spread filter decide
+        # 0. CONSERVATIVE SESSION FILTER - PRIME SESSIONS ONLY
+        # Only trade during optimal conditions (5 hours/day total):
+        # - 3:00 AM - 5:00 AM EST (London open - best spreads)
+        # - 8:00 AM - 11:00 AM EST (NY open + London overlap - highest volume)
+        # Block everything else (11 AM - 3 AM next day)
         from datetime import datetime
         import pytz
         try:
@@ -2058,32 +2059,30 @@ class PaperTradingRunner:
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
 
-            # Define session windows
-            HIGH_QUALITY = [(3, 5), (8, 11)]   # Prime trading hours
-            BLOCKED = [(11, 14), (17, 19)]     # Dead zones
+            # Prime sessions - best spreads, cleanest price action
+            PRIME_SESSIONS = [(3, 5), (8, 11)]  # 3-5 AM, 8-11 AM EST
 
-            def is_in_window(hour, windows):
-                for start, end in windows:
+            def is_prime_session(hour):
+                for start, end in PRIME_SESSIONS:
                     if start <= hour < end:
                         return True
                 return False
 
-            session_quality = "conditional"
-            if is_in_window(hour_est, HIGH_QUALITY):
-                session_quality = "prime"
-            elif is_in_window(hour_est, BLOCKED):
-                session_quality = "blocked"
+            # Calculate next prime window for logging
+            def next_prime_window(hour):
+                if hour < 3:
+                    return "3 AM"
+                elif hour < 8:
+                    return "8 AM"
+                else:
+                    return "3 AM (tomorrow)"
 
-            # Block trades during dead zones
-            if session_quality == "blocked":
+            if not is_prime_session(hour_est):
                 self.filtered_signals += 1
                 self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone ({hour_est}:00 EST)")
+                next_window = next_prime_window(hour_est)
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Outside prime session (hour={hour_est} EST, next window={next_window})")
                 return
-
-            # Conditional hours get logged but not blocked (spread filter will decide)
-            if session_quality == "conditional":
-                self.logger.debug(f"[SESSION] {sig.symbol}: Conditional hour ({hour_est}:00 EST) - spread filter active")
 
         except Exception as e:
             self.logger.debug(f"Session filter error: {e}")
