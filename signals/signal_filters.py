@@ -43,6 +43,8 @@ class MarketData:
     current_price: float = 0.0
     timestamp: datetime = field(default_factory=datetime.now)
     session: str = ""  # "london", "newyork", "asia", "overlap"
+    tp_distance: float = 0.0  # Take profit distance for R:R calculation
+    sl_distance: float = 0.0  # Stop loss distance for R:R calculation
 
 
 class DisagreementSizer:
@@ -115,18 +117,23 @@ class SpreadFilter:
     """
     Filter trades based on spread conditions.
 
-    Skips trades when:
+    Enhanced with spread-aware R:R calculation:
+    - Rejects if spread > 30% of TP distance (spread eating profits)
+    - Calculates actual R:R after spread cost
+    - Rejects if actual R:R < 0.8
+
+    Also tracks rolling average and rejects:
     - Current spread > 2x average spread
     - Spread exceeds absolute maximum
-
-    Maintains a rolling window of recent spreads to calculate average.
     """
 
     def __init__(
         self,
         spread_multiplier_threshold: float = 2.0,
         max_absolute_spread: Optional[float] = None,
-        window_size: int = 100
+        window_size: int = 100,
+        max_spread_pct_of_tp: float = 0.30,  # Reject if spread > 30% of TP
+        min_actual_rr: float = 0.8           # Reject if R:R after spread < 0.8
     ):
         """
         Initialize spread filter.
@@ -135,10 +142,14 @@ class SpreadFilter:
             spread_multiplier_threshold: Skip if spread > this * avg_spread
             max_absolute_spread: Maximum absolute spread (in price units)
             window_size: Number of ticks for moving average
+            max_spread_pct_of_tp: Max spread as % of TP distance (0.30 = 30%)
+            min_actual_rr: Minimum R:R after subtracting spread from TP
         """
         self.spread_multiplier_threshold = spread_multiplier_threshold
         self.max_absolute_spread = max_absolute_spread
         self.window_size = window_size
+        self.max_spread_pct_of_tp = max_spread_pct_of_tp
+        self.min_actual_rr = min_actual_rr
 
         # Track spreads per symbol
         self._spread_history: Dict[str, deque] = {}
@@ -165,15 +176,19 @@ class SpreadFilter:
         self,
         signal: Any,
         current_spread: float,
-        symbol: str
+        symbol: str,
+        tp_distance: float = 0.0,
+        sl_distance: float = 0.0
     ) -> FilterResult:
         """
-        Apply spread filter to signal.
+        Apply spread filter to signal with R:R awareness.
 
         Args:
             signal: TradingSignal object
             current_spread: Current market spread
             symbol: Trading symbol
+            tp_distance: Take profit distance from entry (optional for R:R check)
+            sl_distance: Stop loss distance from entry (optional for R:R check)
 
         Returns:
             FilterResult
@@ -186,14 +201,50 @@ class SpreadFilter:
         # Get average spread
         avg_spread = self.get_average_spread(symbol)
 
-        # Check absolute maximum
+        # ================================================================
+        # CHECK 1: Spread-aware R:R calculation (CRITICAL for scalping)
+        # ================================================================
+        if tp_distance > 0 and sl_distance > 0:
+            spread_pct_of_tp = current_spread / tp_distance
+
+            # Reject if spread > 30% of TP distance
+            if spread_pct_of_tp > self.max_spread_pct_of_tp:
+                result.passed = False
+                result.position_scalar = 0.0
+                result.reason = (
+                    f"Spread {current_spread:.5f} = {spread_pct_of_tp*100:.1f}% of TP "
+                    f"(max {self.max_spread_pct_of_tp*100:.0f}%)"
+                )
+                logger.info(f"SpreadFilter REJECT: {result.reason}")
+                return result
+
+            # Calculate actual R:R after spread cost
+            actual_tp = tp_distance - current_spread
+            actual_rr = actual_tp / sl_distance if sl_distance > 0 else 0
+
+            if actual_rr < self.min_actual_rr:
+                result.passed = False
+                result.position_scalar = 0.0
+                result.reason = (
+                    f"Actual R:R {actual_rr:.2f} < {self.min_actual_rr} "
+                    f"(spread {current_spread:.5f} eats TP)"
+                )
+                logger.info(f"SpreadFilter REJECT: {result.reason}")
+                return result
+
+        # ================================================================
+        # CHECK 2: Absolute maximum spread
+        # ================================================================
         if self.max_absolute_spread and current_spread > self.max_absolute_spread:
             result.passed = False
             result.position_scalar = 0.0
             result.reason = f"Spread {current_spread:.5f} exceeds max {self.max_absolute_spread:.5f}"
+            logger.info(f"SpreadFilter REJECT: {result.reason}")
             return result
 
-        # Check relative to average
+        # ================================================================
+        # CHECK 3: Relative to average (widened spreads = liquidity issues)
+        # ================================================================
         if avg_spread > 0:
             spread_ratio = current_spread / avg_spread
 
@@ -201,10 +252,16 @@ class SpreadFilter:
                 result.passed = False
                 result.position_scalar = 0.0
                 result.reason = f"Spread {current_spread:.5f} is {spread_ratio:.1f}x avg ({avg_spread:.5f})"
+                logger.info(f"SpreadFilter REJECT: {result.reason}")
             else:
                 result.passed = True
                 result.position_scalar = 1.0
-                result.reason = f"Spread OK ({spread_ratio:.1f}x avg)"
+                if tp_distance > 0:
+                    actual_tp = tp_distance - current_spread
+                    actual_rr = actual_tp / sl_distance if sl_distance > 0 else 0
+                    result.reason = f"Spread OK: {spread_ratio:.1f}x avg, actual R:R={actual_rr:.2f}"
+                else:
+                    result.reason = f"Spread OK ({spread_ratio:.1f}x avg)"
         else:
             # No average yet, let it pass
             result.passed = True
@@ -665,12 +722,14 @@ class SignalFilterPipeline:
                 should_skip = True
             combined_scalar *= result.position_scalar
 
-        # 2. Spread filter
+        # 2. Spread filter (with R:R awareness)
         if self.filters_enabled['spread'] and market_data:
             result = self.spread_filter.apply(
                 signal,
                 market_data.current_spread,
-                market_data.symbol
+                market_data.symbol,
+                tp_distance=market_data.tp_distance,
+                sl_distance=market_data.sl_distance
             )
             results['spread'] = result
             if not result.passed:

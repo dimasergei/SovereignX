@@ -507,13 +507,15 @@ TELEGRAM_STATUS_INTERVAL_SECONDS = 1800  # Telegram status every 30 minutes
 STATE_SAVE_INTERVAL_SECONDS = 300  # Periodic state save every 5 minutes
 DAILY_REPORT_HOUR = 17  # 5 PM for daily report
 
-# Risk Management - SCALPING: Wide SL, Tight TP, Trailing Stop
-STOP_LOSS_ATR_MULT = 2.0      # 2.0 ATR for SL (wide - avoid noise stopouts)
-TAKE_PROFIT_ATR_MULT = 0.5    # 0.5 ATR for TP (VERY TIGHT - quick profits)
+# Risk Management - BALANCED 1:1 R:R
+# Previous: SL=2.0 ATR, TP=0.5 ATR = 0.25:1 R:R (required 80% WR to break even)
+# Fixed: SL=1.0 ATR, TP=1.0 ATR = 1:1 R:R (profitable at 55% WR)
+STOP_LOSS_ATR_MULT = 1.0      # 1.0 ATR for SL (balanced risk)
+TAKE_PROFIT_ATR_MULT = 1.0    # 1.0 ATR for TP (balanced reward)
 TRAILING_STOP_ATR = 0.5       # Trailing stop at 0.5 ATR once in profit
 SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
-# SCALP SETUP: Wide SL (avoid noise), Tight TP (quick wins), Trailing stop (lock profits)
+# BALANCED SETUP: 1:1 R:R is sustainable with 55%+ win rate
 
 # Time-based exit - DISABLED
 TIME_EXIT_ENABLED = False
@@ -1180,18 +1182,19 @@ class PaperTradingRunner:
         # ====================================================================
 
         # Signal Filter Pipeline (Kelly, disagreement, spread, time, volatility)
-        # PAPER VALIDATION: Disabled restrictive filters to maximize trade frequency
-        # Guardian DD limits (4% total, 2% daily) protect against excessive risk
+        # CRITICAL FIX: Re-enabled spread filter and kelly sizing
+        # Spread filter prevents trades where spread eats profits
+        # Kelly sizing adjusts position based on edge
         self.signal_filter_pipeline = None
         if SIGNAL_FILTERS_AVAILABLE:
             self.signal_filter_pipeline = SignalFilterPipeline(
-                enable_disagreement=True,   # Keep: model consensus matters
-                enable_spread=False,        # Disabled: allow wider spreads
-                enable_time=False,          # Disabled: trade all sessions
+                enable_disagreement=True,   # Model consensus matters
+                enable_spread=True,         # ENABLED: Reject high-spread entries
+                enable_time=False,          # Session filter handled separately
                 enable_volatility=False,    # Disabled: trade all regimes
-                enable_kelly=False          # Disabled: full position sizing
+                enable_kelly=True           # ENABLED: Risk-adjusted sizing
             )
-            self.logger.info("[FILTERS] Signal filter pipeline initialized (disagreement only - paper validation mode)")
+            self.logger.info("[FILTERS] Signal filter pipeline initialized (disagreement + spread + kelly)")
 
         # Correlation Manager - MATCHED TO LIVE TRADING (1:1)
         self.correlation_manager = None
@@ -2044,23 +2047,46 @@ class PaperTradingRunner:
         if current_price <= 0:
             return
 
-        # 0. Session Filter - Block low-vol hours (12 PM - 11 PM EST)
-        # Only trade London (3-11 AM) and early US (8-11 AM) sessions
+        # 0. GRANULAR SESSION FILTER (EST times)
+        # HIGH QUALITY: 3-5 AM (London open), 8-11 AM (NY open + London overlap)
+        # BLOCKED: 11 AM - 2 PM (lunch lull), 5 PM - 7 PM (rollover/dead zone)
+        # CONDITIONAL: Other hours - let spread filter decide
         from datetime import datetime
         import pytz
         try:
             est_tz = pytz.timezone('America/New_York')
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
-            # Block: 12 PM - 10:59 PM EST (hours 12-22)
-            # Allow: 11 PM - 11:59 AM EST (hours 23, 0-11) = London + US open
-            if 12 <= hour_est <= 22:
+
+            # Define session windows
+            HIGH_QUALITY = [(3, 5), (8, 11)]   # Prime trading hours
+            BLOCKED = [(11, 14), (17, 19)]     # Dead zones
+
+            def is_in_window(hour, windows):
+                for start, end in windows:
+                    if start <= hour < end:
+                        return True
+                return False
+
+            session_quality = "conditional"
+            if is_in_window(hour_est, HIGH_QUALITY):
+                session_quality = "prime"
+            elif is_in_window(hour_est, BLOCKED):
+                session_quality = "blocked"
+
+            # Block trades during dead zones
+            if session_quality == "blocked":
                 self.filtered_signals += 1
-                self.filter_reasons['session_filter'] = self.filter_reasons.get('session_filter', 0) + 1
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Low-vol session ({hour_est}:00 EST)")
+                self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone ({hour_est}:00 EST)")
                 return
-        except Exception:
-            pass  # Continue if timezone check fails
+
+            # Conditional hours get logged but not blocked (spread filter will decide)
+            if session_quality == "conditional":
+                self.logger.debug(f"[SESSION] {sig.symbol}: Conditional hour ({hour_est}:00 EST) - spread filter active")
+
+        except Exception as e:
+            self.logger.debug(f"Session filter error: {e}")
 
         # 1. Order Flow Analysis - Check for adverse selection / liquidity issues
         if ORDER_FLOW_AVAILABLE and sig.symbol in self.order_flow_analyzers:
@@ -2090,13 +2116,20 @@ class PaperTradingRunner:
         position_scalar = 1.0
         if SIGNAL_FILTERS_AVAILABLE and self.signal_filter_pipeline:
             try:
-                # Build market data for filters
+                # Calculate expected SL/TP distances for spread-aware R:R filter
+                atr_for_filter = sig.atr if sig.atr > 0 else current_price * 0.01
+                expected_sl_dist = atr_for_filter * STOP_LOSS_ATR_MULT
+                expected_tp_dist = atr_for_filter * TAKE_PROFIT_ATR_MULT
+
+                # Build market data for filters (including R:R info for spread filter)
                 market_data = MarketData(
                     symbol=sig.symbol,
                     current_spread=current_spread,
                     average_spread=current_spread,  # Will use filter's internal avg
-                    atr=sig.atr if sig.atr > 0 else current_price * 0.01,
-                    current_price=current_price
+                    atr=atr_for_filter,
+                    current_price=current_price,
+                    tp_distance=expected_tp_dist,
+                    sl_distance=expected_sl_dist
                 )
 
                 # Apply filter pipeline
@@ -2115,11 +2148,19 @@ class PaperTradingRunner:
                         return
 
                 # Apply position scalar from filters (Kelly, disagreement, volatility)
-                # PAPER VALIDATION: Disabled scaling to maximize trade frequency
-                # Guardian DD limits (4% total, 2% daily) protect against excessive risk
-                # for result in filter_results.values():
-                #     position_scalar *= result.position_scalar
-                position_scalar = 1.0  # Full size for paper validation
+                # CRITICAL FIX: Re-enabled filter scaling
+                for result in filter_results.values():
+                    if result.position_scalar > 0:
+                        position_scalar *= result.position_scalar
+
+                # Also apply model agreement scaling
+                model_agreement = getattr(sig, 'model_agreement', 1.0)
+                if model_agreement < 0.6:
+                    position_scalar *= 0.5
+                    self.logger.debug(f"[SCALAR] {sig.symbol}: Low agreement {model_agreement:.2f} -> 0.5x size")
+                elif model_agreement < 0.8:
+                    position_scalar *= 0.75
+                    self.logger.debug(f"[SCALAR] {sig.symbol}: Med agreement {model_agreement:.2f} -> 0.75x size")
 
                 # Update signal with filter modifications
                 sig = filtered_sig
@@ -2208,16 +2249,16 @@ class PaperTradingRunner:
                 # Calculate SL/TP using config multipliers
                 atr = sig.atr if sig.atr > 0 else current_price * 0.01
 
-                # Minimum distances - SL wide, TP VERY tight for scalping
+                # Minimum distances - BALANCED 1:1 R:R (same minimums for SL and TP)
                 symbol_upper = sig.symbol.upper()
                 if 'JPY' in symbol_upper:
                     min_sl_dist = 0.10   # 10 pips SL minimum for JPY
-                    min_tp_dist = 0.03   # 3 pips TP minimum (VERY TIGHT)
+                    min_tp_dist = 0.10   # 10 pips TP minimum for JPY (MATCHED for 1:1)
                 else:
                     min_sl_dist = 0.0010  # 10 pips SL minimum
-                    min_tp_dist = 0.0003  # 3 pips TP minimum (VERY TIGHT)
+                    min_tp_dist = 0.0010  # 10 pips TP minimum (MATCHED for 1:1)
 
-                # SL = wide (2.0 ATR or 10 pip min), TP = very tight (0.5 ATR or 3 pip min)
+                # SL = 1.0 ATR (or 10 pip min), TP = 1.0 ATR (or 10 pip min) = 1:1 R:R
                 sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_sl_dist)
                 tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_tp_dist)
 

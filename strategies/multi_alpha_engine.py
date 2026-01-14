@@ -137,6 +137,11 @@ class MultiAlphaEngine:
         In a bull market (price > EMA50 with rising slope), only generate LONG signals.
         In a bear market (price < EMA50 with falling slope), only generate SHORT signals.
 
+        ENTRY CONFIRMATION: Require 2 of 3 confirms before entry:
+        1. Two consecutive candles confirming direction
+        2. RSI confirmation (RSI < 40 for long, RSI > 60 for short)
+        3. Volume spike (current volume > 1.5x 20-bar average)
+
         CRYPTO: NEVER generate short signals for crypto assets.
         """
         close = df['close'].values
@@ -161,9 +166,15 @@ class MultiAlphaEngine:
         macro_bullish = close[-1] > ema50 and ema50_slope > 0
         macro_bearish = close[-1] < ema50 and ema50_slope < 0
 
-        # Momentum (rate of change)
-        roc_10 = (close[-1] - close[-10]) / close[-10] * 100
-        roc_5 = (close[-1] - close[-5]) / close[-5] * 100
+        # RSI for confirmation
+        rsi = self._rsi(close, 14)
+
+        # Volume for confirmation
+        volume = df['volume'].values if 'volume' in df.columns else None
+        vol_spike = False
+        if volume is not None and len(volume) >= 20:
+            avg_vol = np.mean(volume[-20:])
+            vol_spike = volume[-1] > avg_vol * 1.5 if avg_vol > 0 else False
 
         # ATR for stops
         atr = self._atr(high, low, close, 14)
@@ -171,45 +182,94 @@ class MultiAlphaEngine:
         # LONG: Buy the DIP in an uptrend, not the breakout
         if macro_bullish and ema50_slope > 0.005:
             # PULLBACK ENTRY: Price pulled back near EMA20, now bouncing
-            # This buys AFTER a dip, not at the top
             near_ema20 = abs(close[-1] - ema20) / ema20 < 0.002  # Within 0.2% of EMA20
-            bouncing = close[-1] > close[-2] and close[-2] < close[-3]  # V-shape bounce
             above_ema50 = close[-1] > ema50  # Still in uptrend
+            pullback_zone = near_ema20 or close[-1] < ema20
 
-            if above_ema50 and (near_ema20 or close[-1] < ema20) and bouncing:
-                confidence = 0.70
-                return AlphaSignal(
-                    strategy=StrategyType.TREND,
-                    direction=1.0,
-                    confidence=confidence,
-                    expected_move=atr / close[-1] * 100 * 2.0,
-                    holding_period=5,
-                    stop_distance=1.5,
-                    entry_reason="pullback_long"
-                )
+            if above_ema50 and pullback_zone:
+                # ========================================================
+                # ENTRY CONFIRMATION: Require 2 of 3 confirms
+                # ========================================================
+                confirmations = 0
+                confirm_reasons = []
+
+                # Confirm 1: Two consecutive bullish candles (not just V-bounce)
+                two_bullish = close[-1] > close[-2] and close[-2] > close[-3]
+                if two_bullish:
+                    confirmations += 1
+                    confirm_reasons.append("2_candles")
+
+                # Confirm 2: RSI oversold (< 40 for pullback long)
+                rsi_oversold = rsi < 40
+                if rsi_oversold:
+                    confirmations += 1
+                    confirm_reasons.append(f"rsi_{rsi:.0f}")
+
+                # Confirm 3: Volume spike (1.5x average)
+                if vol_spike:
+                    confirmations += 1
+                    confirm_reasons.append("vol_spike")
+
+                # REQUIRE 2 of 3 confirmations
+                if confirmations >= 2:
+                    # Confidence based on confirmations
+                    confidence = 0.70 if confirmations == 2 else 0.85
+                    return AlphaSignal(
+                        strategy=StrategyType.TREND,
+                        direction=1.0,
+                        confidence=confidence,
+                        expected_move=atr / close[-1] * 100 * 2.0,
+                        holding_period=5,
+                        stop_distance=1.5,
+                        entry_reason=f"pullback_long_{'+'.join(confirm_reasons)}"
+                    )
+                # Skip if only 1 confirm (too weak)
 
         # SHORT: Sell the RALLY in a downtrend, not the breakdown
         elif macro_bearish and ema50_slope < -0.005 and not is_crypto:
             # PULLBACK ENTRY: Price rallied back near EMA20, now dropping
             near_ema20 = abs(close[-1] - ema20) / ema20 < 0.002  # Within 0.2% of EMA20
-            dropping = close[-1] < close[-2] and close[-2] > close[-3]  # Inverted V
             below_ema50 = close[-1] < ema50  # Still in downtrend
+            pullback_zone = near_ema20 or close[-1] > ema20
 
-            if below_ema50 and (near_ema20 or close[-1] > ema20) and dropping:
-                confidence = 0.70
-                return AlphaSignal(
-                    strategy=StrategyType.TREND,
-                    direction=-1.0,
-                    confidence=confidence,
-                    expected_move=atr / close[-1] * 100 * 2.0,
-                    holding_period=5,
-                    stop_distance=1.5,
-                    entry_reason="pullback_short"
-                )
-            # if close[-1] > ema20 and close[-1] < ema50 and roc_5 < 2:
-            #     if close[-1] < close[-2]:
-            #         confidence = 0.65
-            #         return AlphaSignal(...)
+            if below_ema50 and pullback_zone:
+                # ========================================================
+                # ENTRY CONFIRMATION: Require 2 of 3 confirms
+                # ========================================================
+                confirmations = 0
+                confirm_reasons = []
+
+                # Confirm 1: Two consecutive bearish candles
+                two_bearish = close[-1] < close[-2] and close[-2] < close[-3]
+                if two_bearish:
+                    confirmations += 1
+                    confirm_reasons.append("2_candles")
+
+                # Confirm 2: RSI overbought (> 60 for pullback short)
+                rsi_overbought = rsi > 60
+                if rsi_overbought:
+                    confirmations += 1
+                    confirm_reasons.append(f"rsi_{rsi:.0f}")
+
+                # Confirm 3: Volume spike (1.5x average)
+                if vol_spike:
+                    confirmations += 1
+                    confirm_reasons.append("vol_spike")
+
+                # REQUIRE 2 of 3 confirmations
+                if confirmations >= 2:
+                    # Confidence based on confirmations
+                    confidence = 0.70 if confirmations == 2 else 0.85
+                    return AlphaSignal(
+                        strategy=StrategyType.TREND,
+                        direction=-1.0,
+                        confidence=confidence,
+                        expected_move=atr / close[-1] * 100 * 2.0,
+                        holding_period=5,
+                        stop_distance=1.5,
+                        entry_reason=f"pullback_short_{'+'.join(confirm_reasons)}"
+                    )
+                # Skip if only 1 confirm (too weak)
 
         # NEUTRAL environment - no trend signal
         # Don't trade trend strategy in choppy/transitioning markets
