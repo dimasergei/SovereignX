@@ -168,43 +168,44 @@ class MultiAlphaEngine:
         # ATR for stops
         atr = self._atr(high, low, close, 14)
 
-        # LONG: Only in macro bullish environment
-        if macro_bullish and ema50_slope > 0.005:  # Very loose for signal generation
-            # Standard trend following: price > EMA20 > EMA50 with momentum
-            if close[-1] > ema20 > ema50 and roc_10 > 0.05:  # Very loose threshold
-                confidence = min(0.85, 0.60 + roc_10 / 4)
+        # LONG: Buy the DIP in an uptrend, not the breakout
+        if macro_bullish and ema50_slope > 0.005:
+            # PULLBACK ENTRY: Price pulled back near EMA20, now bouncing
+            # This buys AFTER a dip, not at the top
+            near_ema20 = abs(close[-1] - ema20) / ema20 < 0.002  # Within 0.2% of EMA20
+            bouncing = close[-1] > close[-2] and close[-2] < close[-3]  # V-shape bounce
+            above_ema50 = close[-1] > ema50  # Still in uptrend
+
+            if above_ema50 and (near_ema20 or close[-1] < ema20) and bouncing:
+                confidence = 0.70
                 return AlphaSignal(
                     strategy=StrategyType.TREND,
                     direction=1.0,
                     confidence=confidence,
-                    expected_move=atr / close[-1] * 100 * 3.0,
-                    holding_period=10,
+                    expected_move=atr / close[-1] * 100 * 2.0,
+                    holding_period=5,
                     stop_distance=1.5,
-                    entry_reason="trend_momentum_long"
+                    entry_reason="pullback_long"
                 )
 
-            # DISABLED: Pullback entries too risky - only momentum entries
-            # if close[-1] < ema20 and close[-1] > ema50 and roc_5 > -0.3:
-            #     if close[-1] > close[-2] and close[-2] > close[-3]:
-            #         confidence = 0.65
-            #         return AlphaSignal(...)
+        # SHORT: Sell the RALLY in a downtrend, not the breakdown
+        elif macro_bearish and ema50_slope < -0.005 and not is_crypto:
+            # PULLBACK ENTRY: Price rallied back near EMA20, now dropping
+            near_ema20 = abs(close[-1] - ema20) / ema20 < 0.002  # Within 0.2% of EMA20
+            dropping = close[-1] < close[-2] and close[-2] > close[-3]  # Inverted V
+            below_ema50 = close[-1] < ema50  # Still in downtrend
 
-        # SHORT: Only in macro bearish environment
-        # CRYPTO: NEVER SHORT - the edge is riding trends, not fading them
-        elif macro_bearish and ema50_slope < -0.005 and not is_crypto:  # Very loose
-            if close[-1] < ema20 < ema50 and roc_10 < -0.05:  # Very loose threshold
-                confidence = min(0.85, 0.60 + abs(roc_10) / 4)
+            if below_ema50 and (near_ema20 or close[-1] > ema20) and dropping:
+                confidence = 0.70
                 return AlphaSignal(
                     strategy=StrategyType.TREND,
                     direction=-1.0,
                     confidence=confidence,
-                    expected_move=atr / close[-1] * 100 * 3.0,
-                    holding_period=10,
+                    expected_move=atr / close[-1] * 100 * 2.0,
+                    holding_period=5,
                     stop_distance=1.5,
-                    entry_reason="trend_momentum_short"
+                    entry_reason="pullback_short"
                 )
-
-            # DISABLED: Rally entries too risky - only momentum entries
             # if close[-1] > ema20 and close[-1] < ema50 and roc_5 < 2:
             #     if close[-1] < close[-2]:
             #         confidence = 0.65

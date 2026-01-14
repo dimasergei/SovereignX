@@ -515,10 +515,8 @@ SIGNAL_COOLDOWN_SECONDS = 60  # 1 min cooldown - matches live
 RACE_CONDITION_SECONDS = 120  # 2 min race prevention - matches live
 # SCALP SETUP: Wide SL (avoid noise), Tight TP (quick wins), Trailing stop (lock profits)
 
-# Time-based profit exit - close if profitable after X seconds
-TIME_EXIT_ENABLED = True
-TIME_EXIT_SECONDS = 120       # Check after 2 minutes
-TIME_EXIT_MIN_PROFIT = 10.0   # Close if profit >= $10
+# Time-based exit - DISABLED
+TIME_EXIT_ENABLED = False
 
 # Paths
 LOGS_DIR = "logs"
@@ -1560,7 +1558,7 @@ class PaperTradingRunner:
                     if base_symbol != symbol:
                         prices[base_symbol] = price_data
 
-                # TIME-BASED PROFIT EXIT: Close profitable positions after X seconds
+                # TIME-BASED EXIT: Close positions based on age and profit
                 if TIME_EXIT_ENABLED:
                     try:
                         import MetaTrader5 as mt5
@@ -1568,13 +1566,24 @@ class PaperTradingRunner:
                         if mt5_positions:
                             now = datetime.now()
                             for mt5_pos in mt5_positions:
-                                # Check if position is old enough and profitable enough
                                 open_time = datetime.fromtimestamp(mt5_pos.time)
                                 age_seconds = (now - open_time).total_seconds()
                                 profit = mt5_pos.profit
 
+                                should_close = False
+                                close_reason = ""
+
+                                # Rule 1: After 2 min, close if ANY profit
                                 if age_seconds >= TIME_EXIT_SECONDS and profit >= TIME_EXIT_MIN_PROFIT:
-                                    # Close this position - take the profit!
+                                    should_close = True
+                                    close_reason = f"TIME_EXIT +${profit:.0f}"
+
+                                # Rule 2: After 10 min, close regardless (cut stuck positions)
+                                if age_seconds >= MAX_POSITION_SECONDS:
+                                    should_close = True
+                                    close_reason = f"MAX_TIME_EXIT {profit:+.0f}"
+
+                                if should_close:
                                     close_type = mt5.ORDER_TYPE_SELL if mt5_pos.type == mt5.POSITION_TYPE_BUY else mt5.ORDER_TYPE_BUY
                                     request = {
                                         "action": mt5.TRADE_ACTION_DEAL,
@@ -1583,13 +1592,12 @@ class PaperTradingRunner:
                                         "type": close_type,
                                         "position": mt5_pos.ticket,
                                         "magic": 123456,
-                                        "comment": "TIME_EXIT"
+                                        "comment": close_reason
                                     }
                                     result = mt5.order_send(request)
                                     if result and result.retcode == mt5.TRADE_RETCODE_DONE:
                                         self.logger.info(
-                                            f"[{name}] TIME EXIT: {mt5_pos.symbol} closed after {age_seconds:.0f}s "
-                                            f"with profit ${profit:.2f}"
+                                            f"[{name}] {close_reason}: {mt5_pos.symbol} closed after {age_seconds:.0f}s"
                                         )
                     except Exception as e:
                         self.logger.debug(f"Time exit check error: {e}")
@@ -2036,19 +2044,20 @@ class PaperTradingRunner:
         if current_price <= 0:
             return
 
-        # 0. Session Filter - Block Dead Zone (12 PM - 5 PM EST)
-        # Low liquidity, wide spreads, choppy price action = stopouts
+        # 0. Session Filter - Block low-vol hours (12 PM - 11 PM EST)
+        # Only trade London (3-11 AM) and early US (8-11 AM) sessions
         from datetime import datetime
         import pytz
         try:
             est_tz = pytz.timezone('America/New_York')
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
-            # Dead Zone: 12 PM - 5 PM EST (hours 12-16 inclusive)
-            if 12 <= hour_est <= 16:
+            # Block: 12 PM - 10:59 PM EST (hours 12-22)
+            # Allow: 11 PM - 11:59 AM EST (hours 23, 0-11) = London + US open
+            if 12 <= hour_est <= 22:
                 self.filtered_signals += 1
-                self.filter_reasons['dead_zone'] = self.filter_reasons.get('dead_zone', 0) + 1
-                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead Zone ({hour_est}:00 EST)")
+                self.filter_reasons['session_filter'] = self.filter_reasons.get('session_filter', 0) + 1
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Low-vol session ({hour_est}:00 EST)")
                 return
         except Exception:
             pass  # Continue if timezone check fails
