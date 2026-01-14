@@ -62,8 +62,8 @@ class DisagreementSizer:
 
     def __init__(
         self,
-        full_size_threshold: float = 0.8,
-        half_size_threshold: float = 0.5,
+        full_size_threshold: float = 0.70,
+        half_size_threshold: float = 0.40,
         min_size_scalar: float = 0.5
     ):
         """

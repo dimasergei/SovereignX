@@ -447,7 +447,7 @@ class MLSignalAdapter:
     - 'replace': ML generates signals directly
 
     Usage:
-        adapter = MLSignalAdapter(mode='filter', confidence_threshold=0.5)
+        adapter = MLSignalAdapter(mode='filter', confidence_threshold=0.35)
 
         # In signal generator:
         if adapter.is_ready():
@@ -459,7 +459,7 @@ class MLSignalAdapter:
     def __init__(
         self,
         mode: str = 'filter',
-        confidence_threshold: float = 0.5,
+        confidence_threshold: float = 0.35,
         load_models: bool = True,
         device: str = 'auto'
     ):
@@ -719,6 +719,12 @@ class MLSignalAdapter:
             directions = []
             conf_values = []
 
+            # Separate tracking for directional agreement (excludes HireVAE)
+            # HireVAE is a regime detector, not a directional predictor
+            # Only Mamba, DT, and Meta contribute to directional agreement
+            directional_directions = []
+            directional_confidences = []
+
             # 1. Get regime from HireVAE
             regime_idx = 0
             regime_name = "unknown"
@@ -769,6 +775,9 @@ class MLSignalAdapter:
                         confidences['mamba'] = mamba_conf
                         directions.append(mamba_dir)
                         conf_values.append(mamba_conf)
+                        # Mamba contributes to directional agreement
+                        directional_directions.append(mamba_dir)
+                        directional_confidences.append(mamba_conf)
 
                 except Exception as e:
                     logger.debug(f"Mamba prediction failed: {e}")
@@ -789,6 +798,9 @@ class MLSignalAdapter:
                     confidences['dt'] = dt_conf_val
                     directions.append(dt_dir)
                     conf_values.append(dt_conf_val)
+                    # DT contributes to directional agreement
+                    directional_directions.append(dt_dir)
+                    directional_confidences.append(dt_conf_val)
 
                 except Exception as e:
                     logger.debug(f"DT prediction failed: {e}")
@@ -835,12 +847,23 @@ class MLSignalAdapter:
                     final_direction = 0.0
                     final_confidence = 0.0
 
-            # Calculate model agreement
-            if len(directions) > 1:
-                signs = np.sign(directions)
+            # Calculate model agreement (using directional models only, excluding HireVAE)
+            # HireVAE is a regime detector with weak ±0.5 directions that
+            # cause artificial disagreement with stronger directional models.
+            # Only Mamba and DT contribute to directional agreement voting.
+            if len(directional_directions) > 1:
+                signs = np.sign(directional_directions)
                 agreement = float(np.mean(signs == np.sign(final_direction)))
+            elif len(directional_directions) == 1:
+                # Single directional model: agreement = 1.0 if direction matches
+                agreement = 1.0 if np.sign(directional_directions[0]) == np.sign(final_direction) else 0.0
             else:
-                agreement = 1.0 if directions else 0.0
+                # No directional models, fall back to all directions
+                if len(directions) > 1:
+                    signs = np.sign(directions)
+                    agreement = float(np.mean(signs == np.sign(final_direction)))
+                else:
+                    agreement = 1.0 if directions else 0.0
 
             result = MLPrediction(
                 direction=final_direction,
