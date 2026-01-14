@@ -1399,12 +1399,12 @@ class PaperTradingRunner:
         else:
             self.logger.warning("[MARKET] All markets closed - no trading until markets reopen")
 
-        # Log current trading session (session filter TEMPORARILY DISABLED for testing)
+        # Log current trading session
         is_good_session, session_reason = is_good_trading_session()
         if is_good_session:
             self.logger.info(f"[SESSION] ✓ {session_reason}")
         else:
-            self.logger.warning(f"[SESSION] {session_reason} (FILTER DISABLED FOR TESTING)")
+            self.logger.warning(f"[SESSION] ⚠ {session_reason} - trades blocked until 11 PM EST")
 
         # Refresh news calendar
         self.news_calendar.refresh()
@@ -2060,13 +2060,12 @@ class PaperTradingRunner:
             hour_est = now_est.hour
 
             # Block 12 PM - 10:59 PM EST (hours 12-22)
-            # DISABLED FOR TESTING - uncomment to re-enable session filter
-            # if 12 <= hour_est <= 22:
-            #     self.filtered_signals += 1
-            #     self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
-            #     self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
-            #     return
-            pass  # Session filter disabled for testing
+            # Allows trading during: Asian (11 PM - 4 AM), London (3 AM - 11 AM), NY morning (8 AM - 12 PM)
+            if 12 <= hour_est <= 22:
+                self.filtered_signals += 1
+                self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
+                return
 
         except Exception as e:
             self.logger.debug(f"Session filter error: {e}")
