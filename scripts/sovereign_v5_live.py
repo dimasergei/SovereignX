@@ -411,7 +411,7 @@ class MLEnsemble:
 
         try:
             # Get ML prediction using the adapter
-            prediction = self.adapter.predict(features)
+            prediction = self.adapter.get_ml_prediction(features, symbol)
 
             if prediction is None or prediction.error:
                 return None
