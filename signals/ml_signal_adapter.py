@@ -143,6 +143,9 @@ class MLSignalAdapter:
             features = (features - self.hirevae_norm['mean']) / self.hirevae_norm['std']
             features = np.clip(features, -10, 10)
 
+        # Handle any remaining NaN values
+        features = np.nan_to_num(features, nan=0.0)
+
         return features
 
     def predict(self, features: np.ndarray, timeframe: str = 'H1') -> Dict[str, Any]:

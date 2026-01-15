@@ -16,12 +16,18 @@ scikit-learn>=1.3.0
 # Mamba2 (real SSM)
 mamba-ssm>=2.0.0
 causal-conv1d>=1.2.0
+einops>=0.7.0
 
 # Distributed Training
 accelerate>=0.25.0
 
 # Feature Engineering
 scipy>=1.10.0
+PyWavelets>=1.4.0
+
+# Build Tools
+packaging
+ninja
 
 # Utilities
 tqdm>=4.65.0
