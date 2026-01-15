@@ -184,7 +184,7 @@ class EnhancedFeatureEngineer:
         ema12 = close.ewm(span=12).mean()
         ema26 = close.ewm(span=26).mean()
         macd_line = ((ema12 - ema26) / close * 100).clip(-3, 3)
-        macd_signal = macd_line.ewm(span=9).mean()
+        macd_signal = macd_line.ewm(span=9).mean().clip(-3, 3)
         features['macd'] = macd_line
         features['macd_signal'] = macd_signal
         features['macd_hist'] = (macd_line - macd_signal).clip(-2, 2)

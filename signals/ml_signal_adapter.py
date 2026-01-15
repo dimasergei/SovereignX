@@ -110,6 +110,41 @@ class MLSignalAdapter:
                 self.feature_cols = [line.strip() for line in f if line.strip()]
             logger.info(f'Loaded {len(self.feature_cols)} feature columns')
 
+    def normalize(self, features: np.ndarray, feature_cols: list = None) -> np.ndarray:
+        """
+        Normalize features with feature order verification.
+
+        Args:
+            features: (seq_len, num_features) or (batch, seq_len, num_features)
+            feature_cols: List of feature column names (must match training order)
+
+        Returns:
+            Normalized features array
+        """
+        # Verify feature order if columns provided
+        if feature_cols is not None and self.feature_cols is not None:
+            if len(feature_cols) != len(self.feature_cols):
+                raise ValueError(
+                    f'Feature count mismatch: got {len(feature_cols)}, '
+                    f'expected {len(self.feature_cols)}'
+                )
+            if feature_cols != self.feature_cols:
+                logger.warning('Feature order mismatch - reordering required')
+                # Create reordering index
+                col_to_idx = {col: i for i, col in enumerate(feature_cols)}
+                reorder_idx = [col_to_idx[col] for col in self.feature_cols]
+                if len(features.shape) == 2:
+                    features = features[:, reorder_idx]
+                else:
+                    features = features[:, :, reorder_idx]
+
+        # Apply normalization
+        if self.hirevae_norm is not None:
+            features = (features - self.hirevae_norm['mean']) / self.hirevae_norm['std']
+            features = np.clip(features, -10, 10)
+
+        return features
+
     def predict(self, features: np.ndarray, timeframe: str = 'H1') -> Dict[str, Any]:
         """
         Get prediction for specific timeframe.
@@ -124,10 +159,8 @@ class MLSignalAdapter:
         if not TORCH_AVAILABLE or self.mamba2 is None:
             return self._fallback_prediction()
 
-        # Normalize
-        if self.hirevae_norm is not None:
-            features = (features - self.hirevae_norm['mean']) / self.hirevae_norm['std']
-            features = np.clip(features, -10, 10)
+        # Normalize using the normalize() method
+        features = self.normalize(features)
 
         # Convert to tensor
         if len(features.shape) == 2:
