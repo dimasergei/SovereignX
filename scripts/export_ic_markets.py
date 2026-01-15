@@ -84,54 +84,71 @@ def request_data_chunked(
     total_days: int
 ) -> Tuple[Optional[pd.DataFrame], int]:
     """
-    Request data in chunks if needed.
+    Request data in chunks if needed. Stacks multiple chunks to get full history.
 
     Returns:
         (dataframe, total_bars)
     """
     end_date = datetime.now()
-    start_date = end_date - timedelta(days=total_days)
+    target_start = end_date - timedelta(days=total_days)
 
     # Try full request first
-    rates = mt5.copy_rates_range(ic_symbol, tf_enum, start_date, end_date)
+    rates = mt5.copy_rates_range(ic_symbol, tf_enum, target_start, end_date)
 
     if rates is not None and len(rates) > 100:
         df = pd.DataFrame(rates)
         df['time'] = pd.to_datetime(df['time'], unit='s')
         return df, len(df)
 
-    # Full request failed - try chunks
-    logger.info(f"    Full request failed for {ic_symbol} {tf_name}, trying chunks...")
+    # Full request failed - find a working chunk size first
+    logger.info(f"    Full request failed for {ic_symbol} {tf_name}, finding working chunk size...")
 
+    working_chunk = None
     for chunk_days in CHUNK_SIZES:
-        if chunk_days >= total_days:
-            continue
+        test_end = end_date
+        test_start = test_end - timedelta(days=chunk_days)
+        rates = mt5.copy_rates_range(ic_symbol, tf_enum, test_start, test_end)
+        if rates is not None and len(rates) > 100:
+            working_chunk = chunk_days
+            logger.info(f"    Found working chunk size: {chunk_days}d")
+            break
 
-        current_end = end_date
-        all_dfs = []
+    if working_chunk is None:
+        logger.warning(f"    No working chunk size found for {ic_symbol} {tf_name}")
+        return None, 0
 
-        while current_end > start_date:
-            current_start = max(current_end - timedelta(days=chunk_days), start_date)
+    # Calculate number of chunks needed
+    num_chunks = (total_days + working_chunk - 1) // working_chunk
+    logger.info(f"    Fetching {num_chunks} chunks to cover {total_days} days...")
 
-            rates = mt5.copy_rates_range(ic_symbol, tf_enum, current_start, current_end)
+    # Now get ALL chunks covering the full date range
+    all_dfs = []
+    current_end = end_date
+    chunk_num = 0
 
-            if rates is not None and len(rates) > 0:
-                # Convert to DataFrame immediately to preserve column structure
-                all_dfs.append(pd.DataFrame(rates))
+    while current_end > target_start:
+        chunk_num += 1
+        current_start = current_end - timedelta(days=working_chunk)
+        if current_start < target_start:
+            current_start = target_start
 
-            current_end = current_start
+        rates = mt5.copy_rates_range(ic_symbol, tf_enum, current_start, current_end)
 
-        if all_dfs:
-            # Concatenate DataFrames properly
-            df = pd.concat(all_dfs, ignore_index=True)
+        if rates is not None and len(rates) > 0:
+            all_dfs.append(pd.DataFrame(rates))
+            logger.info(f"    Chunk {chunk_num}/{num_chunks}: {len(rates):,} bars")
 
-            if len(df) > 100:
-                logger.info(f"    Chunk size {chunk_days}d: {len(df):,} bars")
-                # Convert time AFTER concatenation
-                df['time'] = pd.to_datetime(df['time'], unit='s')
-                # Remove duplicates and sort
-                df = df.drop_duplicates(subset=['time']).sort_values('time').reset_index(drop=True)
-                return df, len(df)
+        current_end = current_start  # Move window back
+
+    # Concatenate all chunks
+    if all_dfs:
+        df = pd.concat(all_dfs, ignore_index=True)
+        # Remove duplicates and sort (handle overlap between chunks)
+        df = df.drop_duplicates(subset=['time']).sort_values('time').reset_index(drop=True)
+        # Convert time AFTER dedup
+        df['time'] = pd.to_datetime(df['time'], unit='s')
+        logger.info(f"    Total after dedup: {len(df):,} bars")
+        return df, len(df)
 
     return None, 0
 
