@@ -875,7 +875,21 @@ class MLSignalAdapter:
                     with torch.no_grad():
                         # HireVAE expects (batch, features) - use last timestep
                         last_features = features_tensor[:, -1, :]
+
+                        # Debug: Print input to HireVAE
+                        if self._debug_mode:
+                            logger.info(f"[ML DEBUG] HireVAE input shape: {last_features.shape}")
+                            logger.info(f"[ML DEBUG] HireVAE input first 5: {last_features[0, :5].cpu().numpy()}")
+                            logger.info(f"[ML DEBUG] HireVAE input last 5: {last_features[0, -5:].cpu().numpy()}")
+
                         outputs = self.hirevae_model(last_features)
+
+                        # Debug: Print RAW outputs before any post-processing
+                        if self._debug_mode:
+                            logger.info(f"[ML DEBUG] HireVAE RAW outputs:")
+                            logger.info(f"  regime_probs: {outputs['regime_probs'][0].cpu().numpy()}")
+                            logger.info(f"  regime (argmax): {outputs['regime'][0].item()}")
+
                         regime_idx = outputs['regime'][0].item()
                         regime_name = self.REGIME_NAMES[regime_idx]
                         regime_conf = outputs['regime_probs'][0].max().item()
@@ -888,6 +902,9 @@ class MLSignalAdapter:
                             hirevae_dir = -0.5
                         else:
                             hirevae_dir = 0.0
+
+                        if self._debug_mode:
+                            logger.info(f"[ML DEBUG] HireVAE POST-PROCESSED: regime={regime_name}, dir={hirevae_dir}")
 
                         predictions['hirevae'] = hirevae_dir
                         confidences['hirevae'] = regime_conf
@@ -903,13 +920,34 @@ class MLSignalAdapter:
             if self.mamba_model is not None:
                 try:
                     with torch.no_grad():
+                        # Debug: Print input to Mamba
+                        if self._debug_mode:
+                            logger.info(f"[ML DEBUG] Mamba input shape: {features_tensor.shape}")
+                            logger.info(f"[ML DEBUG] Mamba input[0,0,:5]: {features_tensor[0, 0, :5].cpu().numpy()}")
+                            logger.info(f"[ML DEBUG] Mamba input[0,-1,:5]: {features_tensor[0, -1, :5].cpu().numpy()}")
+                            logger.info(f"[ML DEBUG] Mamba regime_tensor: {regime_tensor.cpu().numpy()}")
+
                         logits, conf = self.mamba_model(features_tensor, regime_tensor)
+
+                        # Debug: Print RAW outputs before any post-processing
+                        if self._debug_mode:
+                            logger.info(f"[ML DEBUG] Mamba RAW outputs:")
+                            logger.info(f"  logits: {logits[0].cpu().numpy()}")
+                            logger.info(f"  conf: {conf[0].item():.6f}")
+
                         probs = F.softmax(logits, dim=-1)
                         pred_class = torch.argmax(probs, dim=-1).item()
+
+                        if self._debug_mode:
+                            logger.info(f"  probs (softmax): {probs[0].cpu().numpy()}")
+                            logger.info(f"  pred_class: {pred_class}")
 
                         # Convert class to direction: 0=sell(-1), 1=hold(0), 2=buy(1)
                         mamba_dir = pred_class - 1  # 0->-1, 1->0, 2->1
                         mamba_conf = conf[0].item()
+
+                        if self._debug_mode:
+                            logger.info(f"[ML DEBUG] Mamba POST-PROCESSED: dir={mamba_dir}, conf={mamba_conf:.4f}")
 
                         predictions['mamba'] = float(mamba_dir)
                         confidences['mamba'] = mamba_conf
@@ -927,12 +965,28 @@ class MLSignalAdapter:
                 try:
                     # DT expects shorter sequences (max_length=20)
                     dt_features = features_tensor[:, -20:, :]
+
+                    # Debug: Print input to DT
+                    if self._debug_mode:
+                        logger.info(f"[ML DEBUG] DT input shape: {dt_features.shape}")
+                        logger.info(f"[ML DEBUG] DT input[0,0,:5]: {dt_features[0, 0, :5].cpu().numpy()}")
+                        logger.info(f"[ML DEBUG] DT input[0,-1,:5]: {dt_features[0, -1, :5].cpu().numpy()}")
+
                     action, dt_conf = self.dt_model.predict_action(dt_features, target_return=0.01)
+
+                    # Debug: Print RAW outputs
+                    if self._debug_mode:
+                        logger.info(f"[ML DEBUG] DT RAW outputs:")
+                        logger.info(f"  action: {action.cpu().numpy()}")
+                        logger.info(f"  conf: {dt_conf.cpu().numpy()}")
 
                     # Convert action to direction: 0=sell(-1), 1=hold(0), 2=buy(1)
                     dt_action = action[0].item()
                     dt_dir = dt_action - 1
                     dt_conf_val = dt_conf[0].item()
+
+                    if self._debug_mode:
+                        logger.info(f"[ML DEBUG] DT POST-PROCESSED: action={dt_action}, dir={dt_dir}, conf={dt_conf_val:.4f}")
 
                     predictions['dt'] = float(dt_dir)
                     confidences['dt'] = dt_conf_val
