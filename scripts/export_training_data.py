@@ -51,6 +51,55 @@ YEARS_OF_DATA = 2
 BARS_NEEDED = 4 * 24 * 365 * YEARS_OF_DATA  # ~70,080 bars for 2 years of M15
 
 
+def verify_feature_bounds(X: np.ndarray, feature_names: List[str], max_abs: float = 100, max_std: float = 50) -> bool:
+    """
+    Verify that all features are properly bounded.
+
+    Args:
+        X: Feature matrix (n_samples, n_features)
+        feature_names: List of feature names
+        max_abs: Maximum absolute value threshold
+        max_std: Maximum standard deviation threshold
+
+    Returns:
+        True if all features are within bounds, False otherwise
+    """
+    issues = []
+    warnings = []
+
+    for i, name in enumerate(feature_names):
+        values = X[:, i]
+        max_abs_val = np.abs(values).max()
+        std_val = np.std(values)
+        nan_count = np.isnan(values).sum()
+        inf_count = np.isinf(values).sum()
+
+        if max_abs_val > max_abs:
+            issues.append(f"  {name}: max_abs={max_abs_val:.2f} > {max_abs}")
+        if std_val > max_std:
+            warnings.append(f"  {name}: std={std_val:.2f} > {max_std}")
+        if nan_count > 0:
+            warnings.append(f"  {name}: {nan_count} NaN values")
+        if inf_count > 0:
+            issues.append(f"  {name}: {inf_count} Inf values")
+
+    if issues:
+        logger.error("FEATURE BOUND ISSUES:")
+        for issue in issues:
+            logger.error(issue)
+    else:
+        logger.info("  All features within bounds (max_abs < 100)")
+
+    if warnings:
+        logger.warning("FEATURE WARNINGS:")
+        for warning in warnings[:10]:
+            logger.warning(warning)
+        if len(warnings) > 10:
+            logger.warning(f"  ... and {len(warnings) - 10} more warnings")
+
+    return len(issues) == 0
+
+
 def fetch_mt5_data(symbols: List[str], bars: int) -> Optional[Dict[str, pd.DataFrame]]:
     """
     Fetch real OHLCV data from MetaTrader 5.
@@ -241,6 +290,13 @@ def export_training_data():
     # Concatenate all data
     X = np.concatenate(all_features, axis=0)
     y = np.concatenate(all_labels, axis=0)
+
+    # Verify feature bounds before saving
+    logger.info("\n[3.5/4] Verifying feature bounds...")
+    bounds_ok = verify_feature_bounds(X, feature_names)
+    if not bounds_ok:
+        logger.warning("Some features may have unbounded values!")
+        logger.warning("Consider running: python scripts/verify_feature_bounds.py")
 
     logger.info(f"\nTotal samples: {len(X)}")
     logger.info(f"Feature shape: {X.shape}")

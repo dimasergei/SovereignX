@@ -1,0 +1,51 @@
+# Sovereign V5 - Training Requirements
+# =====================================
+# Install with: pip install -r requirements_training.txt
+#
+# For GPU training (recommended):
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+#   pip install -r requirements_training.txt
+#
+# For Mamba2 (optional, requires CUDA):
+#   pip install mamba-ssm>=2.0.0 causal-conv1d>=1.2.0
+
+# Core ML Framework
+torch>=2.0.0
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Neural Network Components
+einops>=0.7.0                  # Tensor operations for Mamba
+
+# Feature Engineering
+pywavelets>=1.4.0             # Wavelet decomposition (db4)
+scipy>=1.10.0                  # Signal processing
+
+# Visualization (optional, for debugging)
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Training Utilities
+tqdm>=4.65.0                   # Progress bars
+
+# Optional: Mamba2 (requires CUDA 11.8+ and proper GPU setup)
+# Uncomment to install official mamba-ssm library:
+# mamba-ssm>=2.0.0
+# causal-conv1d>=1.2.0
+
+# Note on Mamba2 installation:
+# ----------------------------
+# The official mamba-ssm library requires:
+# 1. CUDA 11.8 or 12.x
+# 2. A compatible GPU (Ampere or newer recommended)
+# 3. PyTorch compiled with CUDA support
+#
+# If Mamba2 installation fails, the training script will fall back
+# to TransformerMamba, which provides similar functionality using
+# bidirectional Transformers instead of State Space Models.
+#
+# To install Mamba2 manually:
+#   pip install mamba-ssm>=2.0.0 causal-conv1d>=1.2.0
+#
+# If you encounter build errors, try:
+#   pip install mamba-ssm --no-build-isolation
