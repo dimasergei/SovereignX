@@ -656,7 +656,7 @@ def run_backtest():
         data = precompute_indicators(df)
         times = pd.to_datetime(data['time'])
 
-        print(f"  Data: {times.iloc[0].strftime('%Y-%m-%d')} to {times.iloc[-1].strftime('%Y-%m-%d')} ({len(df)} bars)")
+        print(f"  Data: {times[0].strftime('%Y-%m-%d')} to {times[-1].strftime('%Y-%m-%d')} ({len(df)} bars)")
 
         signal_func = SIGNAL_FUNCS.get(strategy)
         if not signal_func:
