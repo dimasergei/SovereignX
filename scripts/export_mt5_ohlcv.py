@@ -65,6 +65,7 @@ SYMBOLS = [
 ]
 # Total: 45 symbols
 SYMBOL_SUFFIX = '.x'  # Suffix for GFT MT5 broker (EURUSD.x, GBPUSD.x, etc.)
+MT5_PATH = r'C:\MT5_GFT\terminal64.exe'  # GFT MT5 terminal path
 TIMEFRAME = 'H1'
 YEARS_OF_DATA = 2
 BARS_PER_YEAR = 24 * 365  # H1 bars per year (8760)
@@ -92,8 +93,8 @@ def fetch_mt5_data(symbols: List[str], bars: int, suffix: str = '.') -> Optional
         logger.error("Note: MT5 only works on Windows")
         return None
 
-    if not mt5.initialize():
-        logger.error(f"MT5 initialization failed: {mt5.last_error()}")
+    if not mt5.initialize(path=MT5_PATH):
+        logger.error(f"Failed to initialize MT5 at {MT5_PATH}: {mt5.last_error()}")
         return None
 
     terminal_info = mt5.terminal_info()
