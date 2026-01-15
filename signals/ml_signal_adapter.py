@@ -21,6 +21,7 @@ from typing import Optional, Dict, Any, List
 from dataclasses import dataclass, field
 from datetime import datetime
 import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -758,6 +759,50 @@ class MLSignalAdapter:
         if not TORCH_AVAILABLE:
             return MLPrediction(error="torch_not_available")
 
+        # Debug: Log input types
+        if self._debug_mode:
+            logger.info(f"[ML DEBUG] get_ml_prediction called:")
+            logger.info(f"  features type: {type(features).__name__}")
+            logger.info(f"  symbol type: {type(symbol).__name__}, value: {symbol!r}")
+            if hasattr(features, 'shape'):
+                logger.info(f"  features shape: {features.shape}")
+            elif hasattr(features, 'columns'):
+                logger.info(f"  features is DataFrame with {len(features)} rows, {len(features.columns)} cols")
+
+        # Input validation: Check if arguments are swapped
+        if isinstance(features, str):
+            # Common mistake: passing (symbol, df) instead of (features, symbol)
+            if isinstance(symbol, (np.ndarray, pd.DataFrame)):
+                logger.warning(f"[ML] Arguments appear swapped! Got (str, {type(symbol).__name__}). "
+                              f"Expected (np.ndarray, str). Swapping automatically.")
+                features, symbol = symbol, features
+            else:
+                return MLPrediction(error=f"features must be np.ndarray, got str: {features!r}")
+
+        # If DataFrame passed, extract features
+        if isinstance(features, pd.DataFrame):
+            if self._debug_mode:
+                logger.info(f"[ML DEBUG] Converting DataFrame to features array")
+            try:
+                from data.enhanced_feature_engineer import EnhancedFeatureEngineer
+                engineer = EnhancedFeatureEngineer()
+                features_df = engineer.engineer_features(features)
+                if features_df.empty:
+                    return MLPrediction(error="Feature engineering produced empty result")
+                numeric_cols = features_df.select_dtypes(include=[np.number]).columns
+                features = features_df[numeric_cols].values
+                if self._debug_mode:
+                    logger.info(f"[ML DEBUG] Extracted features shape: {features.shape}")
+            except Exception as e:
+                logger.error(f"[ML] Feature extraction failed: {e}")
+                import traceback
+                traceback.print_exc()
+                return MLPrediction(error=f"Feature extraction failed: {e}")
+
+        # Validate features is now a numpy array
+        if not isinstance(features, np.ndarray):
+            return MLPrediction(error=f"features must be np.ndarray, got {type(features).__name__}")
+
         # Check cache
         cache_key = f"{symbol}_{hash(features.tobytes()) if isinstance(features, np.ndarray) else 'no_features'}"
         if cache_key in self._prediction_cache:
@@ -767,8 +812,22 @@ class MLSignalAdapter:
                 return cached
 
         try:
+            # Debug: Log features before normalization
+            if self._debug_mode:
+                logger.info(f"[ML DEBUG] Pre-normalization:")
+                logger.info(f"  features type: {type(features).__name__}")
+                logger.info(f"  features shape: {features.shape}")
+                logger.info(f"  features dtype: {features.dtype}")
+                logger.info(f"  features min/max: {np.nanmin(features):.4f} / {np.nanmax(features):.4f}")
+                logger.info(f"  features has NaN: {np.isnan(features).any()}")
+
             # Normalize features
             features_norm = self._normalize_features(features)
+
+            if self._debug_mode:
+                logger.info(f"[ML DEBUG] Post-normalization:")
+                logger.info(f"  features_norm shape: {features_norm.shape}")
+                logger.info(f"  features_norm min/max: {np.nanmin(features_norm):.4f} / {np.nanmax(features_norm):.4f}")
 
             # Ensure correct shape: (batch, seq_len, features)
             if len(features_norm.shape) == 2:
@@ -777,6 +836,9 @@ class MLSignalAdapter:
                 # Single feature vector - expand to sequence
                 features_norm = features_norm[np.newaxis, np.newaxis, :]
 
+            if self._debug_mode:
+                logger.info(f"[ML DEBUG] After shape adjustment: {features_norm.shape}")
+
             # Ensure we have at least 50 timesteps for Mamba
             seq_len = features_norm.shape[1]
             if seq_len < 50:
@@ -784,9 +846,13 @@ class MLSignalAdapter:
                 pad_len = 50 - seq_len
                 padding = np.zeros((features_norm.shape[0], pad_len, features_norm.shape[2]))
                 features_norm = np.concatenate([padding, features_norm], axis=1)
+                if self._debug_mode:
+                    logger.info(f"[ML DEBUG] After padding (was {seq_len} timesteps): {features_norm.shape}")
 
             # Convert to tensor
             features_tensor = torch.FloatTensor(features_norm).to(self.device)
+            if self._debug_mode:
+                logger.info(f"[ML DEBUG] Tensor shape: {features_tensor.shape}, device: {features_tensor.device}")
 
             predictions = {}
             confidences = {}
@@ -994,7 +1060,13 @@ class MLSignalAdapter:
             return result
 
         except Exception as e:
+            import traceback
+            tb_str = traceback.format_exc()
             logger.error(f"ML prediction failed: {e}")
+            logger.error(f"Full traceback:\n{tb_str}")
+            if self._debug_mode:
+                print(f"[ML DEBUG] EXCEPTION: {e}")
+                print(f"[ML DEBUG] Traceback:\n{tb_str}")
             return MLPrediction(error=str(e))
 
     def filter_signal(
