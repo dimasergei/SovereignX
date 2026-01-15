@@ -43,7 +43,7 @@ logger = logging.getLogger('ExportMT5')
 
 # Configuration
 SYMBOLS = ['EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'EURJPY', 'NZDUSD']
-SYMBOL_SUFFIX = '.'  # Suffix for FOREX.com MT5 (use '.x' for GFT, '' for others)
+SYMBOL_SUFFIX = '.x'  # Suffix for GFT MT5 broker (EURUSD.x, GBPUSD.x, etc.)
 TIMEFRAME = 'H1'
 YEARS_OF_DATA = 2
 BARS_PER_YEAR = 24 * 365  # H1 bars per year (8760)
