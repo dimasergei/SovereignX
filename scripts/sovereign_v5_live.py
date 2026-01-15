@@ -427,8 +427,10 @@ class MLEnsemble:
                 return None
 
             # Check direction magnitude
-            if abs(prediction.direction) < 0.15:
-                logger.debug(f"[ML] {symbol}: Weak direction ({prediction.direction:.2f})")
+            # Lower threshold for 100% agreement (models are unanimous)
+            direction_threshold = 0.01 if prediction.model_agreement >= 1.0 else 0.15
+            if abs(prediction.direction) < direction_threshold:
+                logger.debug(f"[ML] {symbol}: Weak direction ({prediction.direction:.2f}, threshold={direction_threshold})")
                 return None
 
             # Convert direction to signal
