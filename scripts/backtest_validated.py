@@ -694,7 +694,7 @@ def run_backtest():
             if signal.direction == last_dir:
                 continue
 
-            timestamp = times.iloc[i]
+            timestamp = times[i]
             adx_val = data['adx'][i]
 
             # Determine period
