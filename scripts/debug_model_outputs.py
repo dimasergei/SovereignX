@@ -31,7 +31,7 @@ MODEL_PATH = PROJECT_ROOT / 'models'
 
 # Import model classes from ml_signal_adapter
 from signals.ml_signal_adapter import (
-    HireVAE, TransformerMamba, DecisionTransformer, MetaLearner,
+    HireVAE, TransformerMamba, DecisionTransformer, AttentionMetaLearner,
     MLSignalAdapter
 )
 
@@ -213,44 +213,61 @@ def test_dt(model, device):
 
 
 def test_meta(model, device):
-    """Test Meta Learner with various inputs."""
-    print_header("META LEARNER (Ensemble)")
+    """Test AttentionMetaLearner with various inputs."""
+    print_header("META LEARNER (AttentionMetaLearner)")
 
     model.eval()
 
-    # Meta expects (batch, seq_len, 69)
-    seq_len = 50
-    inputs = {
-        'zeros': torch.zeros(1, seq_len, 69).to(device),
-        'random_1': torch.randn(1, seq_len, 69).to(device),
-        'random_2': torch.randn(1, seq_len, 69).to(device),
+    # AttentionMetaLearner expects:
+    # - market_state: (batch, 69) - market features
+    # - model_predictions: (batch, 4, 2) - [direction, confidence] for each model
+    # - regime: (batch,) - regime index
+
+    market_states = {
+        'zeros': torch.zeros(1, 69).to(device),
+        'ones': torch.ones(1, 69).to(device),
+        'random_1': torch.randn(1, 69).to(device),
+        'random_2': torch.randn(1, 69).to(device),
     }
+
+    # Fixed model predictions: [direction, confidence] for hirevae, mamba, dt, ppo
+    model_preds = torch.tensor([
+        [[0.5, 0.7],   # hirevae: bullish, 70% conf
+         [-1.0, 0.6],  # mamba: sell, 60% conf
+         [0.0, 0.5],   # dt: hold, 50% conf
+         [0.0, 0.5]],  # ppo: hold, 50% conf
+    ], device=device)
 
     regime = torch.tensor([0], device=device)
 
     results = {}
     with torch.no_grad():
-        for name, x in inputs.items():
-            logits, conf, weights = model(x, regime)
-            probs = F.softmax(logits, dim=-1)
-            pred = torch.argmax(probs, dim=-1).item()
-            direction = pred - 1
+        for name, market_state in market_states.items():
+            out = model(market_state, model_preds, regime)
+
+            # Output format: {'direction': tensor, 'confidence': tensor, 'weights': tensor}
+            direction = out['direction'][0].item()
+            confidence = out['confidence'][0].item()
+            weights = out['weights'][0].cpu().numpy()
 
             results[name] = {
-                'logits': logits[0].cpu().numpy(),
-                'probs': probs[0].cpu().numpy(),
                 'direction': direction,
-                'confidence': conf[0].item(),
-                'weights': weights[0].cpu().numpy(),
+                'confidence': confidence,
+                'weights': weights,
             }
 
-    print(f"\n{'Input':<15} {'Dir':<6} {'Conf':<8} {'Probs':<30} {'Model Weights'}")
-    print("-" * 90)
+    print(f"\n{'Input':<15} {'Direction':<12} {'Conf':<8} {'Model Weights (hire,mamba,dt,ppo)'}")
+    print("-" * 80)
     for name, r in results.items():
-        probs_str = f"[{r['probs'][0]:.3f}, {r['probs'][1]:.3f}, {r['probs'][2]:.3f}]"
-        weights_str = f"[{r['weights'][0]:.3f}, {r['weights'][1]:.3f}, {r['weights'][2]:.3f}]"
-        dir_str = {-1: 'SELL', 0: 'HOLD', 1: 'BUY'}[r['direction']]
-        print(f"{name:<15} {dir_str:<6} {r['confidence']:.4f}  {probs_str:<30} {weights_str}")
+        weights_str = f"[{r['weights'][0]:.3f}, {r['weights'][1]:.3f}, {r['weights'][2]:.3f}, {r['weights'][3]:.3f}]"
+        print(f"{name:<15} {r['direction']:>+.4f}     {r['confidence']:.4f}  {weights_str}")
+
+    # Check if outputs are constant
+    directions = [r['direction'] for r in results.values()]
+    if len(set([round(d, 2) for d in directions])) == 1:
+        print(f"\n⚠️  WARNING: Meta outputs CONSTANT direction for all market states!")
+    else:
+        print(f"\n✓ Meta outputs vary with market state")
 
     return results
 
@@ -422,11 +439,10 @@ def load_and_test_all():
         try:
             checkpoint = torch.load(meta_path, map_location=device, weights_only=False)
             config = checkpoint.get('config', {})
-            model = MetaLearner(
+            model = AttentionMetaLearner(
                 market_dim=config.get('market_dim', 69),
-                d_model=config.get('d_model', 128),
+                d_model=config.get('d_model', 64),
                 n_heads=config.get('n_heads', 4),
-                n_layers=config.get('n_layers', 2),
             ).to(device)
             model.load_state_dict(checkpoint['model_state_dict'])
             model.eval()
