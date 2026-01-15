@@ -1,51 +1,39 @@
-# Sovereign V5 - Training Requirements
-# =====================================
+# Sovereign V5 - Training Requirements (RunPod B200 Ready)
+# =========================================================
 # Install with: pip install -r requirements_training.txt
 #
-# For GPU training (recommended):
-#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+# For GPU training on RunPod B200:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
 #   pip install -r requirements_training.txt
-#
-# For Mamba2 (optional, requires CUDA):
-#   pip install mamba-ssm>=2.0.0 causal-conv1d>=1.2.0
+#   pip install mamba-ssm causal-conv1d
 
-# Core ML Framework
-torch>=2.0.0
+# Core ML
+torch>=2.2.0
 numpy>=1.24.0
 pandas>=2.0.0
+scikit-learn>=1.3.0
 
-# Neural Network Components
-einops>=0.7.0                  # Tensor operations for Mamba
+# Mamba2 (real SSM)
+mamba-ssm>=2.0.0
+causal-conv1d>=1.2.0
+
+# Distributed Training
+accelerate>=0.25.0
 
 # Feature Engineering
-pywavelets>=1.4.0             # Wavelet decomposition (db4)
-scipy>=1.10.0                  # Signal processing
+scipy>=1.10.0
 
-# Visualization (optional, for debugging)
-matplotlib>=3.7.0
-seaborn>=0.12.0
+# Utilities
+tqdm>=4.65.0
 
-# Training Utilities
-tqdm>=4.65.0                   # Progress bars
-
-# Optional: Mamba2 (requires CUDA 11.8+ and proper GPU setup)
-# Uncomment to install official mamba-ssm library:
-# mamba-ssm>=2.0.0
-# causal-conv1d>=1.2.0
-
-# Note on Mamba2 installation:
-# ----------------------------
-# The official mamba-ssm library requires:
-# 1. CUDA 11.8 or 12.x
-# 2. A compatible GPU (Ampere or newer recommended)
-# 3. PyTorch compiled with CUDA support
+# =========================================================
+# Installation on RunPod B200:
 #
-# If Mamba2 installation fails, the training script will fall back
-# to TransformerMamba, which provides similar functionality using
-# bidirectional Transformers instead of State Space Models.
+# 1. Start a B200 pod with PyTorch 2.2+ image
+# 2. pip install torch --index-url https://download.pytorch.org/whl/cu124
+# 3. pip install -r requirements_training.txt
+# 4. pip install mamba-ssm causal-conv1d  # May need --no-build-isolation
 #
-# To install Mamba2 manually:
-#   pip install mamba-ssm>=2.0.0 causal-conv1d>=1.2.0
-#
-# If you encounter build errors, try:
-#   pip install mamba-ssm --no-build-isolation
+# Multi-GPU Training:
+#   torchrun --nproc_per_node=2 train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+# =========================================================
