@@ -41,7 +41,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, TensorDataset
+from torch.utils.data import DataLoader, TensorDataset, random_split
 
 # Import EnhancedFeatureEngineer for consistent feature engineering
 # This ensures training uses the SAME features as inference
@@ -72,7 +72,135 @@ CONFIG = {
     'dropout': 0.1,
     'num_regimes': 4,
     'num_classes': 3,  # Sell/Hold/Buy
+    'val_split': 0.2,  # 20% validation
+    'patience': 10,  # Early stopping patience
+    'warmup_epochs': 5,  # LR warmup epochs
 }
+
+
+# =============================================================================
+# TRAINING UTILITIES
+# =============================================================================
+
+class EarlyStopping:
+    """Early stopping with patience and best model restoration."""
+
+    def __init__(self, patience: int = 10, min_delta: float = 1e-4, mode: str = 'min'):
+        self.patience = patience
+        self.min_delta = min_delta
+        self.mode = mode
+        self.counter = 0
+        self.best_score = None
+        self.best_state = None
+        self.early_stop = False
+
+    def __call__(self, score: float, model: nn.Module) -> bool:
+        if self.best_score is None:
+            self.best_score = score
+            self.best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
+            return False
+
+        if self.mode == 'min':
+            improved = score < self.best_score - self.min_delta
+        else:
+            improved = score > self.best_score + self.min_delta
+
+        if improved:
+            self.best_score = score
+            self.best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
+            self.counter = 0
+        else:
+            self.counter += 1
+            if self.counter >= self.patience:
+                self.early_stop = True
+
+        return self.early_stop
+
+    def restore_best(self, model: nn.Module):
+        """Restore best model weights."""
+        if self.best_state is not None:
+            model.load_state_dict(self.best_state)
+            logger.info(f"Restored best model (score: {self.best_score:.6f})")
+
+
+class WarmupCosineScheduler:
+    """Learning rate scheduler with linear warmup and cosine decay."""
+
+    def __init__(self, optimizer, warmup_epochs: int, total_epochs: int, min_lr: float = 1e-6):
+        self.optimizer = optimizer
+        self.warmup_epochs = warmup_epochs
+        self.total_epochs = total_epochs
+        self.min_lr = min_lr
+        self.base_lrs = [pg['lr'] for pg in optimizer.param_groups]
+        self.current_epoch = 0
+
+    def step(self):
+        self.current_epoch += 1
+        if self.current_epoch <= self.warmup_epochs:
+            # Linear warmup
+            scale = self.current_epoch / self.warmup_epochs
+        else:
+            # Cosine decay
+            progress = (self.current_epoch - self.warmup_epochs) / (self.total_epochs - self.warmup_epochs)
+            scale = 0.5 * (1 + math.cos(math.pi * progress))
+
+        for pg, base_lr in zip(self.optimizer.param_groups, self.base_lrs):
+            pg['lr'] = max(self.min_lr, base_lr * scale)
+
+    def get_lr(self) -> float:
+        return self.optimizer.param_groups[0]['lr']
+
+
+def validate_model(model: nn.Module, val_loader: DataLoader, criterion, model_type: str = 'classifier') -> Dict[str, float]:
+    """Run validation and return metrics."""
+    model.eval()
+    total_loss = 0
+    correct = 0
+    total = 0
+
+    with torch.no_grad():
+        for batch in val_loader:
+            if model_type == 'mae':
+                batch_x = batch[0].to(DEVICE)
+                _, _, loss = model(batch_x)
+                total_loss += loss.item()
+            elif model_type == 'hirevae':
+                batch_x = batch[0].to(DEVICE)
+                outputs = model(batch_x)
+                losses = model.loss(batch_x, outputs, beta=1.0)
+                total_loss += losses['total'].item()
+            elif model_type == 'mamba':
+                batch_x, batch_y = batch[0].to(DEVICE), batch[1].to(DEVICE)
+                logits, _ = model(batch_x)
+                loss = criterion(logits, batch_y)
+                total_loss += loss.item()
+                correct += (logits.argmax(dim=-1) == batch_y).sum().item()
+                total += batch_y.size(0)
+            elif model_type == 'dt':
+                batch_states = batch[0].to(DEVICE)
+                batch_actions = batch[1].to(DEVICE)
+                batch_rtg = batch[2].to(DEVICE)
+                timesteps = torch.arange(batch_states.size(1), device=DEVICE).unsqueeze(0).expand(batch_states.size(0), -1)
+                logits = model(batch_states, batch_actions, batch_rtg, timesteps)
+                loss = criterion(logits[:, :-1].reshape(-1, 3), batch_actions[:, 1:].reshape(-1))
+                total_loss += loss.item()
+            elif model_type == 'meta':
+                batch_market = batch[0].to(DEVICE)
+                batch_preds = batch[1].to(DEVICE)
+                batch_regime = batch[2].to(DEVICE)
+                batch_target = batch[3].to(DEVICE)
+                outputs = model(batch_market, batch_preds, batch_regime)
+                loss = F.mse_loss(outputs['direction'], batch_target)
+                total_loss += loss.item()
+
+    n_batches = len(val_loader)
+    metrics = {'loss': total_loss / max(n_batches, 1)}
+
+    if total > 0:
+        metrics['accuracy'] = 100.0 * correct / total
+
+    model.train()
+    return metrics
 
 
 # =============================================================================
@@ -984,7 +1112,7 @@ def create_direction_labels(y: np.ndarray, threshold: float = 0.001) -> np.ndarr
 # =============================================================================
 
 def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
-    """Train Masked Autoencoder."""
+    """Train Masked Autoencoder with validation and early stopping."""
     logger.info("\n" + "="*60)
     logger.info("Training MAE (Masked Autoencoder) - Self-Supervised")
     logger.info("="*60)
@@ -1005,24 +1133,32 @@ def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
 
     logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
-    dataset = TensorDataset(torch.FloatTensor(sequences))
-    loader = DataLoader(dataset, batch_size=CONFIG['batch_size'], shuffle=True, drop_last=True)
+    # Create train/val split
+    full_dataset = TensorDataset(torch.FloatTensor(sequences))
+    val_size = int(len(full_dataset) * CONFIG['val_split'])
+    train_size = len(full_dataset) - val_size
+    train_dataset, val_dataset = random_split(full_dataset, [train_size, val_size])
 
-    logger.info(f"Batches per epoch: {len(loader)}")
-    logger.info(f"Starting training...")
+    train_loader = DataLoader(train_dataset, batch_size=CONFIG['batch_size'], shuffle=True, drop_last=True)
+    val_loader = DataLoader(val_dataset, batch_size=CONFIG['batch_size'], shuffle=False)
+
+    logger.info(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
+    logger.info(f"Starting training with early stopping (patience={CONFIG['patience']})...")
     sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
+    scheduler = WarmupCosineScheduler(optimizer, CONFIG['warmup_epochs'], epochs)
+    early_stopping = EarlyStopping(patience=CONFIG['patience'], mode='min')
 
     model.train()
     start = time.time()
+    best_val_loss = float('inf')
 
     for epoch in range(epochs):
         total_loss = 0
-        num_batches = len(loader)
+        num_batches = len(train_loader)
 
-        for batch_idx, (batch,) in enumerate(loader):
+        for batch_idx, (batch,) in enumerate(train_loader):
             batch = batch.to(DEVICE)
             _, _, loss = model(batch)
 
@@ -1038,12 +1174,29 @@ def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
                 print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
         scheduler.step()
+
+        # Validation
+        val_metrics = validate_model(model, val_loader, None, model_type='mae')
+        val_loss = val_metrics['loss']
+
         avg_loss = total_loss / num_batches
         elapsed = time.time() - start
+        lr = scheduler.get_lr()
 
-        # Print every epoch
-        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        print(f"\r  Epoch {epoch+1}/{epochs} | Train Loss: {avg_loss:.4f} | Val Loss: {val_loss:.4f} | "
+              f"LR: {lr:.2e} | Time: {elapsed:.1f}s" + " "*10)
         sys.stdout.flush()
+
+        # Early stopping check
+        if early_stopping(val_loss, model):
+            logger.info(f"Early stopping triggered at epoch {epoch+1}")
+            break
+
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+
+    # Restore best model
+    early_stopping.restore_best(model)
 
     # Save
     save_path = MODELS_DIR / 'mae_encoder.pt'
@@ -1053,15 +1206,16 @@ def train_mae(X_train: np.ndarray, epochs: int = 100) -> MaskedAutoencoder:
             'input_size': CONFIG['input_size'],
             'seq_len': seq_len,
             'd_model': CONFIG['d_model'],
-        }
+        },
+        'best_val_loss': best_val_loss,
     }, save_path)
-    logger.info(f"Saved: {save_path}")
+    logger.info(f"Saved: {save_path} (best val loss: {best_val_loss:.4f})")
 
     return model
 
 
 def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs: int = 100) -> HireVAE:
-    """Train HireVAE for regime detection."""
+    """Train HireVAE for regime detection with validation and early stopping."""
     logger.info("\n" + "="*60)
     logger.info("Training HireVAE - Regime Detection")
     logger.info("="*60)
@@ -1075,25 +1229,33 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
 
     logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
-    dataset = TensorDataset(torch.FloatTensor(X_train))
-    loader = DataLoader(dataset, batch_size=CONFIG['batch_size'], shuffle=True, drop_last=True)
+    # Create train/val split
+    full_dataset = TensorDataset(torch.FloatTensor(X_train))
+    val_size = int(len(full_dataset) * CONFIG['val_split'])
+    train_size = len(full_dataset) - val_size
+    train_dataset, val_dataset = random_split(full_dataset, [train_size, val_size])
 
-    logger.info(f"Batches per epoch: {len(loader)}")
-    logger.info(f"Starting training...")
+    train_loader = DataLoader(train_dataset, batch_size=CONFIG['batch_size'], shuffle=True, drop_last=True)
+    val_loader = DataLoader(val_dataset, batch_size=CONFIG['batch_size'], shuffle=False)
+
+    logger.info(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
+    logger.info(f"Starting training with early stopping (patience={CONFIG['patience']})...")
     sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
+    scheduler = WarmupCosineScheduler(optimizer, CONFIG['warmup_epochs'], epochs)
+    early_stopping = EarlyStopping(patience=CONFIG['patience'], mode='min')
 
     model.train()
     start = time.time()
+    best_val_loss = float('inf')
 
     for epoch in range(epochs):
         total_loss = 0
         beta = min(1.0, epoch / 20)  # KL warmup
-        num_batches = len(loader)
+        num_batches = len(train_loader)
 
-        for batch_idx, (batch,) in enumerate(loader):
+        for batch_idx, (batch,) in enumerate(train_loader):
             batch = batch.to(DEVICE)
             outputs = model(batch)
             losses = model.loss(batch, outputs, beta=beta)
@@ -1109,10 +1271,29 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
                 print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {losses['total'].item():.4f}", end="", flush=True)
 
         scheduler.step()
+
+        # Validation
+        val_metrics = validate_model(model, val_loader, None, model_type='hirevae')
+        val_loss = val_metrics['loss']
+
         avg_loss = total_loss / num_batches
         elapsed = time.time() - start
-        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        lr = scheduler.get_lr()
+
+        print(f"\r  Epoch {epoch+1}/{epochs} | Train Loss: {avg_loss:.4f} | Val Loss: {val_loss:.4f} | "
+              f"LR: {lr:.2e} | Time: {elapsed:.1f}s" + " "*10)
         sys.stdout.flush()
+
+        # Early stopping check
+        if early_stopping(val_loss, model):
+            logger.info(f"Early stopping triggered at epoch {epoch+1}")
+            break
+
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+
+    # Restore best model
+    early_stopping.restore_best(model)
 
     # Save model
     save_path = MODELS_DIR / 'hirevae.pt'
@@ -1123,9 +1304,10 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
             'hidden_size': CONFIG['d_model'],
             'latent_size': 32,
             'num_regimes': CONFIG['num_regimes'],
-        }
+        },
+        'best_val_loss': best_val_loss,
     }, save_path)
-    logger.info(f"Saved: {save_path}")
+    logger.info(f"Saved: {save_path} (best val loss: {best_val_loss:.4f})")
 
     # Save normalization
     norm_path = MODELS_DIR / 'hirevae_norm.npz'
@@ -1136,7 +1318,7 @@ def train_hirevae(X_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs
 
 
 def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> TransformerMamba:
-    """Train TransformerMamba (GPU-optimized replacement for slow SSM)."""
+    """Train TransformerMamba with validation and early stopping."""
     logger.info("\n" + "="*60)
     logger.info("Training TransformerMamba - GPU-Optimized Temporal Model")
     logger.info("="*60)
@@ -1160,18 +1342,25 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
 
     logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
-    dataset = TensorDataset(
+    # Create train/val split
+    full_dataset = TensorDataset(
         torch.FloatTensor(sequences),
         torch.LongTensor(direction_labels)
     )
-    loader = DataLoader(dataset, batch_size=64, shuffle=True, drop_last=True)
+    val_size = int(len(full_dataset) * CONFIG['val_split'])
+    train_size = len(full_dataset) - val_size
+    train_dataset, val_dataset = random_split(full_dataset, [train_size, val_size])
 
-    logger.info(f"Batches per epoch: {len(loader)}")
-    logger.info(f"Starting training...")
+    train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True, drop_last=True)
+    val_loader = DataLoader(val_dataset, batch_size=128, shuffle=False)
+
+    logger.info(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
+    logger.info(f"Starting training with early stopping (patience={CONFIG['patience']})...")
     sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
+    scheduler = WarmupCosineScheduler(optimizer, CONFIG['warmup_epochs'], epochs)
+    early_stopping = EarlyStopping(patience=CONFIG['patience'], mode='max')
 
     # Class weights for imbalanced data
     class_counts = np.bincount(direction_labels, minlength=3)
@@ -1181,14 +1370,15 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
 
     model.train()
     start = time.time()
+    best_val_acc = 0
 
     for epoch in range(epochs):
         total_loss = 0
         correct = 0
         total = 0
-        num_batches = len(loader)
+        num_batches = len(train_loader)
 
-        for batch_idx, (batch_x, batch_y) in enumerate(loader):
+        for batch_idx, (batch_x, batch_y) in enumerate(train_loader):
             batch_x = batch_x.to(DEVICE)
             batch_y = batch_y.to(DEVICE)
 
@@ -1208,11 +1398,31 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
                 print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
         scheduler.step()
+
+        # Validation
+        val_metrics = validate_model(model, val_loader, criterion, model_type='mamba')
+        val_acc = val_metrics.get('accuracy', 0)
+        val_loss = val_metrics['loss']
+
         avg_loss = total_loss / num_batches
-        acc = 100.0 * correct / total
+        train_acc = 100.0 * correct / total
         elapsed = time.time() - start
-        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Acc: {acc:.1f}% | Time: {elapsed:.1f}s" + " "*20)
+        lr = scheduler.get_lr()
+
+        print(f"\r  Epoch {epoch+1}/{epochs} | Train Loss: {avg_loss:.4f} Acc: {train_acc:.1f}% | "
+              f"Val Loss: {val_loss:.4f} Acc: {val_acc:.1f}% | LR: {lr:.2e} | Time: {elapsed:.1f}s" + " "*10)
         sys.stdout.flush()
+
+        # Early stopping check
+        if early_stopping(val_acc, model):
+            logger.info(f"Early stopping triggered at epoch {epoch+1}")
+            break
+
+        if val_acc > best_val_acc:
+            best_val_acc = val_acc
+
+    # Restore best model
+    early_stopping.restore_best(model)
 
     # Save
     save_path = MODELS_DIR / 'mamba.pt'
@@ -1226,15 +1436,16 @@ def train_mamba(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> T
             'seq_len': seq_len,
             'num_classes': CONFIG['num_classes'],
             'num_regimes': CONFIG['num_regimes'],
-        }
+        },
+        'best_val_accuracy': best_val_acc,
     }, save_path)
-    logger.info(f"Saved: {save_path}")
+    logger.info(f"Saved: {save_path} (best val acc: {best_val_acc:.1f}%)")
 
     return model
 
 
 def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs: int = 50) -> DecisionTransformer:
-    """Train Decision Transformer for offline RL."""
+    """Train Decision Transformer with validation and early stopping."""
     logger.info("\n" + "="*60)
     logger.info("Training Decision Transformer - Offline RL")
     logger.info("="*60)
@@ -1247,7 +1458,6 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
     returns_to_go = []
 
     direction_labels = create_direction_labels(y_train)
-    cumulative_return = 0.0
 
     for i in range(len(X_train) - context_len):
         state_seq = X_train[i:i+context_len]
@@ -1280,29 +1490,37 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
 
     logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
-    dataset = TensorDataset(
+    # Create train/val split
+    full_dataset = TensorDataset(
         torch.FloatTensor(states),
         torch.LongTensor(actions),
         torch.FloatTensor(returns_to_go).unsqueeze(-1),
     )
-    loader = DataLoader(dataset, batch_size=64, shuffle=True, drop_last=True)
+    val_size = int(len(full_dataset) * CONFIG['val_split'])
+    train_size = len(full_dataset) - val_size
+    train_dataset, val_dataset = random_split(full_dataset, [train_size, val_size])
 
-    logger.info(f"Batches per epoch: {len(loader)}")
-    logger.info(f"Starting training...")
+    train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True, drop_last=True)
+    val_loader = DataLoader(val_dataset, batch_size=128, shuffle=False)
+
+    logger.info(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
+    logger.info(f"Starting training with early stopping (patience={CONFIG['patience']})...")
     sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
+    scheduler = WarmupCosineScheduler(optimizer, CONFIG['warmup_epochs'], epochs)
+    early_stopping = EarlyStopping(patience=CONFIG['patience'], mode='min')
     criterion = nn.CrossEntropyLoss()
 
     model.train()
     start = time.time()
+    best_val_loss = float('inf')
 
     for epoch in range(epochs):
         total_loss = 0
-        num_batches = len(loader)
+        num_batches = len(train_loader)
 
-        for batch_idx, (batch_states, batch_actions, batch_rtg) in enumerate(loader):
+        for batch_idx, (batch_states, batch_actions, batch_rtg) in enumerate(train_loader):
             batch_states = batch_states.to(DEVICE)
             batch_actions = batch_actions.to(DEVICE)
             batch_rtg = batch_rtg.to(DEVICE)
@@ -1324,10 +1542,29 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
                 print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
         scheduler.step()
+
+        # Validation
+        val_metrics = validate_model(model, val_loader, criterion, model_type='dt')
+        val_loss = val_metrics['loss']
+
         avg_loss = total_loss / num_batches
         elapsed = time.time() - start
-        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        lr = scheduler.get_lr()
+
+        print(f"\r  Epoch {epoch+1}/{epochs} | Train Loss: {avg_loss:.4f} | Val Loss: {val_loss:.4f} | "
+              f"LR: {lr:.2e} | Time: {elapsed:.1f}s" + " "*10)
         sys.stdout.flush()
+
+        # Early stopping check
+        if early_stopping(val_loss, model):
+            logger.info(f"Early stopping triggered at epoch {epoch+1}")
+            break
+
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+
+    # Restore best model
+    early_stopping.restore_best(model)
 
     # Save
     save_path = MODELS_DIR / 'dt.pt'
@@ -1340,15 +1577,16 @@ def train_decision_transformer(X_train: np.ndarray, y_train: np.ndarray, epochs:
             'n_heads': CONFIG['n_heads'],
             'n_layers': CONFIG['n_layers'],
             'max_length': context_len,
-        }
+        },
+        'best_val_loss': best_val_loss,
     }, save_path)
-    logger.info(f"Saved: {save_path}")
+    logger.info(f"Saved: {save_path} (best val loss: {best_val_loss:.4f})")
 
     return model
 
 
 def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarray, std: np.ndarray, epochs: int = 50) -> AttentionMetaLearner:
-    """Train Attention Meta-Learner."""
+    """Train Attention Meta-Learner with validation and early stopping."""
     logger.info("\n" + "="*60)
     logger.info("Training Meta-Learner - Attention-Based Ensemble")
     logger.info("="*60)
@@ -1361,6 +1599,7 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
     num_models = 4
 
     # Create fake predictions (direction + confidence for each model)
+    np.random.seed(42)  # Reproducible
     fake_predictions = np.random.randn(num_samples, num_models, 2).astype(np.float32)
     fake_predictions[:, :, 0] = np.tanh(fake_predictions[:, :, 0])  # direction: -1 to 1
     fake_predictions[:, :, 1] = 1 / (1 + np.exp(-fake_predictions[:, :, 1]))  # confidence: 0 to 1
@@ -1378,29 +1617,37 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
 
     logger.info(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
 
-    dataset = TensorDataset(
+    # Create train/val split
+    full_dataset = TensorDataset(
         torch.FloatTensor(X_train),
         torch.FloatTensor(fake_predictions),
         torch.LongTensor(regimes),
         torch.FloatTensor(direction_float),
     )
-    loader = DataLoader(dataset, batch_size=64, shuffle=True, drop_last=True)
+    val_size = int(len(full_dataset) * CONFIG['val_split'])
+    train_size = len(full_dataset) - val_size
+    train_dataset, val_dataset = random_split(full_dataset, [train_size, val_size])
 
-    logger.info(f"Batches per epoch: {len(loader)}")
-    logger.info(f"Starting training...")
+    train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True, drop_last=True)
+    val_loader = DataLoader(val_dataset, batch_size=128, shuffle=False)
+
+    logger.info(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
+    logger.info(f"Starting training with early stopping (patience={CONFIG['patience']})...")
     sys.stdout.flush()
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
+    scheduler = WarmupCosineScheduler(optimizer, CONFIG['warmup_epochs'], epochs)
+    early_stopping = EarlyStopping(patience=CONFIG['patience'], mode='min')
 
     model.train()
     start = time.time()
+    best_val_loss = float('inf')
 
     for epoch in range(epochs):
         total_loss = 0
-        num_batches = len(loader)
+        num_batches = len(train_loader)
 
-        for batch_idx, (batch_market, batch_preds, batch_regime, batch_target) in enumerate(loader):
+        for batch_idx, (batch_market, batch_preds, batch_regime, batch_target) in enumerate(train_loader):
             batch_market = batch_market.to(DEVICE)
             batch_preds = batch_preds.to(DEVICE)
             batch_regime = batch_regime.to(DEVICE)
@@ -1427,10 +1674,29 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
                 print(f"\r  Epoch {epoch+1}/{epochs} | Batch {batch_idx+1}/{num_batches} | Loss: {loss.item():.4f}", end="", flush=True)
 
         scheduler.step()
+
+        # Validation
+        val_metrics = validate_model(model, val_loader, None, model_type='meta')
+        val_loss = val_metrics['loss']
+
         avg_loss = total_loss / num_batches
         elapsed = time.time() - start
-        print(f"\r  Epoch {epoch+1}/{epochs} | Loss: {avg_loss:.4f} | Time: {elapsed:.1f}s" + " "*20)
+        lr = scheduler.get_lr()
+
+        print(f"\r  Epoch {epoch+1}/{epochs} | Train Loss: {avg_loss:.4f} | Val Loss: {val_loss:.4f} | "
+              f"LR: {lr:.2e} | Time: {elapsed:.1f}s" + " "*10)
         sys.stdout.flush()
+
+        # Early stopping check
+        if early_stopping(val_loss, model):
+            logger.info(f"Early stopping triggered at epoch {epoch+1}")
+            break
+
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+
+    # Restore best model
+    early_stopping.restore_best(model)
 
     # Save
     save_path = MODELS_DIR / 'meta.pt'
@@ -1442,9 +1708,10 @@ def train_meta_learner(X_train: np.ndarray, y_train: np.ndarray, mean: np.ndarra
             'num_regimes': CONFIG['num_regimes'],
             'd_model': 64,
             'n_heads': CONFIG['n_heads'],
-        }
+        },
+        'best_val_loss': best_val_loss,
     }, save_path)
-    logger.info(f"Saved: {save_path}")
+    logger.info(f"Saved: {save_path} (best val loss: {best_val_loss:.4f})")
 
     # Save normalization
     norm_path = MODELS_DIR / 'meta_norm.npz'

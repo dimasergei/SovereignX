@@ -491,6 +491,7 @@ class MLSignalAdapter:
         self.mamba_model = None
         self.dt_model = None
         self.meta_model = None
+        self._mamba_type = None  # 'mamba2' or 'transformer'
 
         # Normalization parameters
         self.hirevae_mean = None
@@ -563,9 +564,30 @@ class MLSignalAdapter:
             except Exception as e:
                 logger.warning(f"  Failed to load HireVAE: {e}")
 
-        # Load TransformerMamba (temporal predictions)
+        # Load Mamba model (try FinancialMamba2 first, fall back to TransformerMamba)
         mamba_path = MODEL_PATH / 'mamba.pt'
-        if mamba_path.exists():
+        mamba2_path = MODEL_PATH / 'mamba2.pt'
+
+        # First try Mamba2 (official mamba-ssm library)
+        mamba2_loaded = False
+        if mamba2_path.exists():
+            try:
+                from models.temporal.mamba_ssm_financial import FinancialMamba2, MAMBA2_AVAILABLE
+                if MAMBA2_AVAILABLE:
+                    self.mamba_model = FinancialMamba2.load(str(mamba2_path))
+                    self.mamba_model = self.mamba_model.to(self.device)
+                    self.mamba_model.eval()
+                    self._mamba_type = 'mamba2'
+                    models_found += 1
+                    mamba2_loaded = True
+                    logger.info(f"  Loaded FinancialMamba2 from {mamba2_path}")
+            except ImportError:
+                logger.info("  mamba-ssm not available, falling back to TransformerMamba")
+            except Exception as e:
+                logger.warning(f"  Failed to load FinancialMamba2: {e}")
+
+        # Fall back to TransformerMamba
+        if not mamba2_loaded and mamba_path.exists():
             try:
                 checkpoint = torch.load(mamba_path, map_location=self.device, weights_only=False)
                 config = checkpoint.get('config', {})
@@ -582,6 +604,7 @@ class MLSignalAdapter:
 
                 self.mamba_model.load_state_dict(checkpoint['state_dict'])
                 self.mamba_model.eval()
+                self._mamba_type = 'transformer'
                 models_found += 1
                 logger.info(f"  Loaded TransformerMamba from {mamba_path}")
 
@@ -916,35 +939,51 @@ class MLSignalAdapter:
 
             regime_tensor = torch.tensor([regime_idx], device=self.device)
 
-            # 2. Get prediction from TransformerMamba
+            # 2. Get prediction from Mamba (FinancialMamba2 or TransformerMamba)
             if self.mamba_model is not None:
                 try:
                     with torch.no_grad():
                         # Debug: Print input to Mamba
                         if self._debug_mode:
                             logger.info(f"[ML DEBUG] Mamba input shape: {features_tensor.shape}")
+                            logger.info(f"[ML DEBUG] Mamba type: {self._mamba_type}")
                             logger.info(f"[ML DEBUG] Mamba input[0,0,:5]: {features_tensor[0, 0, :5].cpu().numpy()}")
                             logger.info(f"[ML DEBUG] Mamba input[0,-1,:5]: {features_tensor[0, -1, :5].cpu().numpy()}")
-                            logger.info(f"[ML DEBUG] Mamba regime_tensor: {regime_tensor.cpu().numpy()}")
 
-                        logits, conf = self.mamba_model(features_tensor, regime_tensor)
+                        if self._mamba_type == 'mamba2':
+                            # FinancialMamba2: use get_direction_continuous for smooth direction
+                            mamba_dir_arr, mamba_conf_arr = self.mamba_model.get_direction_continuous(
+                                features_tensor, regime_tensor
+                            )
+                            mamba_dir = float(mamba_dir_arr[0])
+                            mamba_conf = float(mamba_conf_arr[0])
 
-                        # Debug: Print RAW outputs before any post-processing
-                        if self._debug_mode:
-                            logger.info(f"[ML DEBUG] Mamba RAW outputs:")
-                            logger.info(f"  logits: {logits[0].cpu().numpy()}")
-                            logger.info(f"  conf: {conf[0].item():.6f}")
+                            if self._debug_mode:
+                                logger.info(f"[ML DEBUG] Mamba2 RAW outputs:")
+                                logger.info(f"  continuous_direction: {mamba_dir:.4f}")
+                                logger.info(f"  conf: {mamba_conf:.4f}")
+                        else:
+                            # TransformerMamba: use standard forward
+                            if self._debug_mode:
+                                logger.info(f"[ML DEBUG] Mamba regime_tensor: {regime_tensor.cpu().numpy()}")
 
-                        probs = F.softmax(logits, dim=-1)
-                        pred_class = torch.argmax(probs, dim=-1).item()
+                            logits, conf = self.mamba_model(features_tensor, regime_tensor)
 
-                        if self._debug_mode:
-                            logger.info(f"  probs (softmax): {probs[0].cpu().numpy()}")
-                            logger.info(f"  pred_class: {pred_class}")
+                            if self._debug_mode:
+                                logger.info(f"[ML DEBUG] TransformerMamba RAW outputs:")
+                                logger.info(f"  logits: {logits[0].cpu().numpy()}")
+                                logger.info(f"  conf: {conf[0].item():.6f}")
 
-                        # Convert class to direction: 0=sell(-1), 1=hold(0), 2=buy(1)
-                        mamba_dir = pred_class - 1  # 0->-1, 1->0, 2->1
-                        mamba_conf = conf[0].item()
+                            probs = F.softmax(logits, dim=-1)
+                            pred_class = torch.argmax(probs, dim=-1).item()
+
+                            if self._debug_mode:
+                                logger.info(f"  probs (softmax): {probs[0].cpu().numpy()}")
+                                logger.info(f"  pred_class: {pred_class}")
+
+                            # Convert class to direction: 0=sell(-1), 1=hold(0), 2=buy(1)
+                            mamba_dir = pred_class - 1  # 0->-1, 1->0, 2->1
+                            mamba_conf = conf[0].item()
 
                         if self._debug_mode:
                             logger.info(f"[ML DEBUG] Mamba POST-PROCESSED: dir={mamba_dir}, conf={mamba_conf:.4f}")
