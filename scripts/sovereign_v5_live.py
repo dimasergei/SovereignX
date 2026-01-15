@@ -457,11 +457,23 @@ class MLEnsemble:
 # FEATURE ENGINEER
 # ============================================================================
 
+# Cached feature engineer instance (singleton)
+_feature_engineer = None
+
+
+def get_feature_engineer():
+    """Get cached feature engineer instance."""
+    global _feature_engineer
+    if _feature_engineer is None:
+        from data.enhanced_feature_engineer import EnhancedFeatureEngineer
+        _feature_engineer = EnhancedFeatureEngineer()
+    return _feature_engineer
+
+
 def get_features(df: pd.DataFrame) -> Optional[np.ndarray]:
     """Extract 69 features from OHLCV data."""
     try:
-        from data.enhanced_feature_engineer import EnhancedFeatureEngineer
-        engineer = EnhancedFeatureEngineer()
+        engineer = get_feature_engineer()
         features_df = engineer.engineer_features(df)
 
         if features_df.empty:
@@ -1374,14 +1386,9 @@ class SovereignV5:
 
 def main():
     """Main entry point."""
-    print(r"""
+    print("""
 ================================================================================
-   _____ ____  _    ____________  ______________   __   _    ______
-  / ___// __ \| |  / / ____/ __ \/ ____/  _/ ___/ / /  | |  / / __/
-  \__ \/ / / /| | / / __/ / /_/ / __/  / / / __ \/ /   | | / /__ \
- ___/ / /_/ / | |/ / /___/ _, _/ /____/ / / /_/ / /___ | |/ /___/ /
-/____/\____/  |___/_____/_/ |_/_____/___/ \____/_____/ |___/_____/
-
+                         SOVEREIGN V5
                     LIVE TRADING - REAL MONEY
 ================================================================================
     """)
