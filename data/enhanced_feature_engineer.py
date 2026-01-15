@@ -124,14 +124,19 @@ class EnhancedFeatureEngineer:
 
     def _add_momentum_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """Momentum indicators - all bounded."""
-        # EMAs - convert to ratio around 1.0, then center around 0
-        df['ema_fast'] = df['close'].ewm(span=self.fast_period).mean()
-        df['ema_slow'] = df['close'].ewm(span=self.slow_period).mean()
+        # EMAs - FIXED: express as percentage distance from current price
+        ema_fast_raw = df['close'].ewm(span=self.fast_period).mean()
+        ema_slow_raw = df['close'].ewm(span=self.slow_period).mean()
+
+        # Percentage distance from current price to EMA
+        df['ema_fast'] = (((df['close'] - ema_fast_raw) / df['close']) * 100).clip(-5, 5)
+        df['ema_slow'] = (((df['close'] - ema_slow_raw) / df['close']) * 100).clip(-5, 5)
+
         # EMA ratio: centered around 0, typically -0.1 to 0.1
-        df['ema_ratio'] = ((df['ema_fast'] / (df['ema_slow'] + 1e-10)) - 1).clip(-0.2, 0.2)
+        df['ema_ratio'] = ((ema_fast_raw / (ema_slow_raw + 1e-10)) - 1).clip(-0.2, 0.2)
 
         # MACD - normalized by price (percentage)
-        macd_raw = df['ema_fast'] - df['ema_slow']
+        macd_raw = ema_fast_raw - ema_slow_raw
         df['macd'] = (macd_raw / (df['close'] + 1e-10) * 100).clip(-5, 5)
         df['macd_signal'] = df['macd'].ewm(span=self.signal_period).mean()
         df['macd_hist'] = (df['macd'] - df['macd_signal']).clip(-5, 5)
@@ -161,16 +166,27 @@ class EnhancedFeatureEngineer:
         high_close = abs(df['high'] - df['close'].shift(1))
         low_close = abs(df['low'] - df['close'].shift(1))
         true_range = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
-        df['atr'] = true_range.rolling(self.atr_period).mean()
-        df['atr_normalized'] = (df['atr'] / (df['close'] + 1e-10)).clip(0, 0.1)
+        atr = true_range.rolling(self.atr_period).mean()
+        # ATR normalized by price (percentage) - no raw ATR since it varies by symbol
+        df['atr'] = (atr / (df['close'] + 1e-10) * 100).clip(0, 10)  # Percentage of price
+        df['atr_normalized'] = (atr / (df['close'] + 1e-10)).clip(0, 0.1)
 
-        # Bollinger Bands - normalized features
-        df['bb_middle'] = df['close'].rolling(20).mean()
-        df['bb_std'] = df['close'].rolling(20).std()
-        df['bb_upper'] = df['bb_middle'] + 2 * df['bb_std']
-        df['bb_lower'] = df['bb_middle'] - 2 * df['bb_std']
-        df['bb_width'] = ((df['bb_upper'] - df['bb_lower']) / (df['bb_middle'] + 1e-10)).clip(0, 0.5)
-        df['bb_position'] = ((df['close'] - df['bb_lower']) / (df['bb_upper'] - df['bb_lower'] + 1e-10)).clip(-0.5, 1.5)
+        # Bollinger Bands - FIXED: express as distance from current price in ATR units
+        bb_middle_raw = df['close'].rolling(20).mean()
+        bb_std = df['close'].rolling(20).std()
+        bb_upper_raw = bb_middle_raw + 2 * bb_std
+        bb_lower_raw = bb_middle_raw - 2 * bb_std
+
+        # Distance from bands in ATR units (positive = price above, negative = price below)
+        atr_safe = atr.replace(0, np.nan).fillna(atr.mean())  # Avoid division by zero
+        df['bb_middle'] = ((df['close'] - bb_middle_raw) / atr_safe).clip(-5, 5)
+        df['bb_upper'] = ((df['close'] - bb_upper_raw) / atr_safe).clip(-5, 5)
+        df['bb_lower'] = ((df['close'] - bb_lower_raw) / atr_safe).clip(-5, 5)
+
+        # BB width and position remain useful
+        df['bb_std'] = (bb_std / (df['close'] + 1e-10) * 100).clip(0, 10)  # Percentage std
+        df['bb_width'] = ((bb_upper_raw - bb_lower_raw) / (bb_middle_raw + 1e-10)).clip(0, 0.5)
+        df['bb_position'] = ((df['close'] - bb_lower_raw) / (bb_upper_raw - bb_lower_raw + 1e-10)).clip(-0.5, 1.5)
 
         # Historical volatility (annualized, typically 0-1)
         for window in [10, 20, 50]:
