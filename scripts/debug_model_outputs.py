@@ -294,13 +294,34 @@ def check_normalization():
 
         # Check for problematic values
         zero_std = np.sum(std < 1e-6)
+        extreme_mean = np.sum(np.abs(mean) > 1000)
+        extreme_std = np.sum(std > 1000)
+
         if zero_std > 0:
             print(f"\n  ⚠️  WARNING: {zero_std} features have near-zero std!")
+        if extreme_mean > 0:
+            print(f"  ⚠️  WARNING: {extreme_mean} features have |mean| > 1000!")
+        if extreme_std > 0:
+            print(f"  ⚠️  WARNING: {extreme_std} features have std > 1000!")
+
+        if extreme_mean > 0 or extreme_std > 0:
+            print(f"\n  ❌ NORMALIZATION IS BROKEN!")
+            print(f"     These values were saved from OLD feature engineering")
+            print(f"     (before OBV/momentum/MACD fixes)")
+            print(f"     Solution: Regenerate normalization with current features")
+            print(f"     Run: python scripts/regenerate_normalization.py")
 
         # Show first 10 features
         print(f"\n  First 10 features (mean, std):")
         for i in range(min(10, len(mean))):
-            print(f"    [{i:2d}] mean={mean[i]:>10.4f}, std={std[i]:>10.4f}")
+            flag = " ⚠️" if abs(mean[i]) > 1000 or std[i] > 1000 else ""
+            print(f"    [{i:2d}] mean={mean[i]:>12.2f}, std={std[i]:>12.2f}{flag}")
+
+        # Show worst features
+        print(f"\n  Worst features (by |mean|):")
+        worst_idx = np.argsort(np.abs(mean))[-5:][::-1]
+        for i in worst_idx:
+            print(f"    [{i:2d}] mean={mean[i]:>12.2f}, std={std[i]:>12.2f}")
 
         return {'mean': mean, 'std': std}
 
@@ -379,7 +400,7 @@ def load_and_test_all():
                 latent_size=config.get('latent_size', 32),
                 num_regimes=config.get('num_regimes', 4),
             ).to(device)
-            model.load_state_dict(checkpoint['model_state_dict'])
+            model.load_state_dict(checkpoint['state_dict'])
             model.eval()
             models['hirevae'] = model
             print(f"  ✓ HireVAE loaded from {hirevae_path}")
@@ -401,7 +422,7 @@ def load_and_test_all():
                 n_layers=config.get('n_layers', 4),
                 seq_len=config.get('seq_len', 50),
             ).to(device)
-            model.load_state_dict(checkpoint['model_state_dict'])
+            model.load_state_dict(checkpoint['state_dict'])
             model.eval()
             models['mamba'] = model
             print(f"  ✓ Mamba loaded from {mamba_path}")
@@ -424,7 +445,7 @@ def load_and_test_all():
                 n_layers=config.get('n_layers', 4),
                 max_length=config.get('max_length', 20),
             ).to(device)
-            model.load_state_dict(checkpoint['model_state_dict'])
+            model.load_state_dict(checkpoint['state_dict'])
             model.eval()
             models['dt'] = model
             print(f"  ✓ DT loaded from {dt_path}")
@@ -444,7 +465,7 @@ def load_and_test_all():
                 d_model=config.get('d_model', 64),
                 n_heads=config.get('n_heads', 4),
             ).to(device)
-            model.load_state_dict(checkpoint['model_state_dict'])
+            model.load_state_dict(checkpoint['state_dict'])
             model.eval()
             models['meta'] = model
             print(f"  ✓ Meta loaded from {meta_path}")
