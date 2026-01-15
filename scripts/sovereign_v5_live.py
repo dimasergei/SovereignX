@@ -141,7 +141,7 @@ ACCOUNTS = [
         risk_per_trade_pct=1.00,      # Base risk
         execution_delay=(0, 0),        # Execute immediately
         symbols=GFT_SYMBOLS,
-        enabled=gft_account_1.ENABLED,
+        enabled=False,  # Disabled - only GFT_2 active
     ),
     AccountConfig(
         account_id="GFT_2",
@@ -155,10 +155,10 @@ ACCOUNTS = [
         max_daily_dd_pct=5.0,
         guardian_total_dd_pct=7.0,
         guardian_daily_dd_pct=4.0,
-        risk_per_trade_pct=0.95,      # Variation for copy detection
-        execution_delay=(30, 90),      # 30-90 second delay
+        risk_per_trade_pct=1.0,       # 1% risk per trade
+        execution_delay=(0, 0),        # Execute immediately (only account)
         symbols=GFT_SYMBOLS,
-        enabled=gft_account_2.ENABLED,
+        enabled=True,  # GFT_2 ACTIVE
     ),
     AccountConfig(
         account_id="GFT_3",
@@ -175,7 +175,7 @@ ACCOUNTS = [
         risk_per_trade_pct=1.05,      # Variation for copy detection
         execution_delay=(60, 180),     # 60-180 second delay
         symbols=GFT_SYMBOLS,
-        enabled=gft_account_3.ENABLED,
+        enabled=False,  # Disabled - only GFT_2 active
     ),
     AccountConfig(
         account_id="THE5ERS_1",
@@ -192,7 +192,7 @@ ACCOUNTS = [
         risk_per_trade_pct=0.98,      # Variation for copy detection
         execution_delay=(45, 120),     # 45-120 second delay
         symbols=THE5ERS_SYMBOLS,
-        enabled=the5ers_account.ENABLED,
+        enabled=False,  # Disabled - only GFT_2 active
     ),
 ]
 
