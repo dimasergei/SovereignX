@@ -103,14 +103,12 @@ def request_data_chunked(
     # Full request failed - try chunks
     logger.info(f"    Full request failed for {ic_symbol} {tf_name}, trying chunks...")
 
-    all_rates = []
-
     for chunk_days in CHUNK_SIZES:
         if chunk_days >= total_days:
             continue
 
         current_end = end_date
-        chunk_rates = []
+        all_dfs = []
 
         while current_end > start_date:
             current_start = max(current_end - timedelta(days=chunk_days), start_date)
@@ -118,21 +116,22 @@ def request_data_chunked(
             rates = mt5.copy_rates_range(ic_symbol, tf_enum, current_start, current_end)
 
             if rates is not None and len(rates) > 0:
-                chunk_rates.extend(rates)
+                # Convert to DataFrame immediately to preserve column structure
+                all_dfs.append(pd.DataFrame(rates))
 
             current_end = current_start
 
-        if len(chunk_rates) > 100:
-            logger.info(f"    Chunk size {chunk_days}d: {len(chunk_rates):,} bars")
-            all_rates = chunk_rates
-            break  # Success with this chunk size
+        if all_dfs:
+            # Concatenate DataFrames properly
+            df = pd.concat(all_dfs, ignore_index=True)
 
-    if len(all_rates) > 100:
-        df = pd.DataFrame(all_rates)
-        df['time'] = pd.to_datetime(df['time'], unit='s')
-        # Remove duplicates and sort
-        df = df.drop_duplicates(subset=['time']).sort_values('time').reset_index(drop=True)
-        return df, len(df)
+            if len(df) > 100:
+                logger.info(f"    Chunk size {chunk_days}d: {len(df):,} bars")
+                # Convert time AFTER concatenation
+                df['time'] = pd.to_datetime(df['time'], unit='s')
+                # Remove duplicates and sort
+                df = df.drop_duplicates(subset=['time']).sort_values('time').reset_index(drop=True)
+                return df, len(df)
 
     return None, 0
 
