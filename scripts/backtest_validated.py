@@ -537,24 +537,63 @@ def connect_mt5() -> bool:
 
 
 def find_symbol(base: str) -> Optional[str]:
-    if mt5.symbol_info(base):
+    """Find valid symbol name in MT5."""
+    print(f"  [DEBUG] Looking for symbol: {base}")
+
+    # Try base symbol
+    info = mt5.symbol_info(base)
+    if info:
+        print(f"  [DEBUG] Found: {base}")
         return base
+
+    # Try without .x suffix
     no_x = base.replace('.x', '')
-    if mt5.symbol_info(no_x):
+    info = mt5.symbol_info(no_x)
+    if info:
+        print(f"  [DEBUG] Found: {no_x}")
         return no_x
+
+    # Try alternatives
     for alt in SYMBOL_ALTS.get(base, []):
-        if mt5.symbol_info(alt):
+        info = mt5.symbol_info(alt)
+        if info:
+            print(f"  [DEBUG] Found alternative: {alt}")
             return alt
+
+    print(f"  [DEBUG] Symbol not found in MT5")
     return None
 
 
 def get_data(symbol: str) -> pd.DataFrame:
-    # Get max data (10 years of H1)
-    rates = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_H1, 0, 100000)
-    if rates is None:
+    """Get H1 data using copy_rates_range with explicit dates."""
+    # Use explicit date range (works per manual test)
+    start_date = datetime(2014, 1, 1)  # Get extra year for indicator warmup
+    end_date = datetime(2025, 1, 15)
+
+    print(f"  [DEBUG] Requesting: {symbol}, H1, {start_date} to {end_date}")
+
+    # Use copy_rates_range with explicit dates
+    rates = mt5.copy_rates_range(symbol, mt5.TIMEFRAME_H1, start_date, end_date)
+
+    print(f"  [DEBUG] Raw result type: {type(rates)}")
+    if rates is not None:
+        print(f"  [DEBUG] Raw result length: {len(rates)}")
+    else:
+        print(f"  [DEBUG] Raw result is None")
+        error = mt5.last_error()
+        print(f"  [DEBUG] MT5 last error: {error}")
         return pd.DataFrame()
+
+    if len(rates) == 0:
+        print(f"  [DEBUG] Empty array returned")
+        return pd.DataFrame()
+
     df = pd.DataFrame(rates)
     df['time'] = pd.to_datetime(df['time'], unit='s')
+
+    print(f"  [DEBUG] DataFrame shape: {df.shape}")
+    print(f"  [DEBUG] Date range: {df['time'].iloc[0]} to {df['time'].iloc[-1]}")
+
     return df
 
 
