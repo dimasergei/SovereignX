@@ -4,9 +4,9 @@ MT5 Universe Backtest - Pull REAL historical data from MetaTrader 5
 
 This script:
 1. Connects to MT5 terminal
-2. Downloads max available H1 data for each symbol
-3. Runs mean reversion backtest with real data
-4. Outputs ranked table filtered by win rate criteria
+2. Downloads max available H1 AND M15 data for each symbol
+3. Runs mean reversion backtest with real data on BOTH timeframes
+4. Outputs separate ranked tables for H1 and M15
 
 Usage:
     python scripts/backtest_mt5_universe.py
@@ -59,8 +59,8 @@ SYMBOLS = {
     'GBPCHF.x': {'type': 'forex', 'spread_pct': 0.0004},
 
     # Metals
-    'XAUUSD.x': {'type': 'metal', 'spread_pct': 0.0003},  # Gold ~30 cents on $2000
-    'XAGUSD.x': {'type': 'metal', 'spread_pct': 0.001},   # Silver wider spread
+    'XAUUSD.x': {'type': 'metal', 'spread_pct': 0.0003},
+    'XAGUSD.x': {'type': 'metal', 'spread_pct': 0.001},
 
     # Indices
     'US30.x': {'type': 'index', 'spread_pct': 0.0002},
@@ -69,15 +69,15 @@ SYMBOLS = {
     'GER40.x': {'type': 'index', 'spread_pct': 0.0003},
 
     # Crypto
-    'BTCUSD.x': {'type': 'crypto', 'spread_pct': 0.001},  # 0.1% typical
-    'ETHUSD.x': {'type': 'crypto', 'spread_pct': 0.0015}, # 0.15% typical
+    'BTCUSD.x': {'type': 'crypto', 'spread_pct': 0.001},
+    'ETHUSD.x': {'type': 'crypto', 'spread_pct': 0.0015},
 
     # Oil
     'USOIL.x': {'type': 'oil', 'spread_pct': 0.0005},
     'UKOIL.x': {'type': 'oil', 'spread_pct': 0.0005},
 }
 
-# Alternative symbol names (some brokers don't use .x)
+# Alternative symbol names
 SYMBOL_ALTERNATIVES = {
     'US30.x': ['US30', 'DJ30', 'DJI30'],
     'NAS100.x': ['NAS100', 'USTEC', 'NDX100'],
@@ -87,6 +87,12 @@ SYMBOL_ALTERNATIVES = {
     'ETHUSD.x': ['ETHUSD', 'ETH/USD'],
     'USOIL.x': ['USOIL', 'WTI', 'CRUDEOIL', 'USOUSD'],
     'UKOIL.x': ['UKOIL', 'BRENT', 'UKOUSD'],
+}
+
+# Timeframes to test
+TIMEFRAMES = {
+    'H1': {'mt5_tf': None, 'bars': 50000, 'max_hold': 50},   # Will set mt5.TIMEFRAME_H1
+    'M15': {'mt5_tf': None, 'bars': 100000, 'max_hold': 200}, # Will set mt5.TIMEFRAME_M15
 }
 
 # ATR multipliers (1:1 R:R for mean reversion)
@@ -154,35 +160,24 @@ def mean_reversion_signal(
     symbol: str,
     is_crypto: bool = False
 ) -> Optional[Dict]:
-    """
-    Generate mean reversion signal.
-
-    For crypto: Only LONG signals (no shorting crypto).
-    """
+    """Generate mean reversion signal."""
     if len(close) < 30:
         return None
 
-    # RSI for oversold/overbought
     rsi = compute_rsi(close, 14)
-
-    # Momentum filter
     momentum_5 = (close[-1] - close[-5]) / close[-5] * 100 if len(close) >= 5 else 0
     falling_fast = momentum_5 < -0.5
     rising_fast = momentum_5 > 0.5
 
-    # Z-score for extreme deviation
     ma20 = np.mean(close[-20:])
     std20 = np.std(close[-20:])
     zscore = (close[-1] - ma20) / std20 if std20 > 0 else 0
 
-    # ATR for stops
     atr = compute_atr(high, low, close, 14)
 
-    # Reversal candle detection
     bullish_reversal = close[-1] > close[-2] and low[-1] < low[-2]
     bearish_reversal = close[-1] < close[-2] and high[-1] > high[-2]
 
-    # EMA calculations
     ema20 = compute_ema(close[-20:], 20) if len(close) >= 20 else close[-1]
     ema50 = compute_ema(close[-50:], 50) if len(close) >= 50 else close[-1]
     ema20_dist = ((close[-1] - ema20) / ema20) * 100
@@ -192,14 +187,9 @@ def mean_reversion_signal(
     if rsi < 30 and zscore < -1.0 and bullish_reversal and not falling_fast:
         confidence = min(0.75, 0.50 + (30 - rsi) * 0.02 + abs(zscore) * 0.05)
         return {
-            'direction': 1.0,
-            'confidence': confidence,
-            'rsi': rsi,
-            'zscore': zscore,
-            'atr': atr,
-            'momentum_5': momentum_5,
-            'ema20_dist': ema20_dist,
-            'ema50_dist': ema50_dist,
+            'direction': 1.0, 'confidence': confidence, 'rsi': rsi,
+            'zscore': zscore, 'atr': atr, 'momentum_5': momentum_5,
+            'ema20_dist': ema20_dist, 'ema50_dist': ema50_dist,
             'entry_reason': f'oversold_bounce_rsi{rsi:.0f}'
         }
 
@@ -207,14 +197,9 @@ def mean_reversion_signal(
     if not is_crypto and rsi > 70 and zscore > 1.0 and bearish_reversal and not rising_fast:
         confidence = min(0.75, 0.50 + (rsi - 70) * 0.02 + abs(zscore) * 0.05)
         return {
-            'direction': -1.0,
-            'confidence': confidence,
-            'rsi': rsi,
-            'zscore': zscore,
-            'atr': atr,
-            'momentum_5': momentum_5,
-            'ema20_dist': ema20_dist,
-            'ema50_dist': ema50_dist,
+            'direction': -1.0, 'confidence': confidence, 'rsi': rsi,
+            'zscore': zscore, 'atr': atr, 'momentum_5': momentum_5,
+            'ema20_dist': ema20_dist, 'ema50_dist': ema50_dist,
             'entry_reason': f'overbought_fade_rsi{rsi:.0f}'
         }
 
@@ -234,12 +219,12 @@ def simulate_trade(
         row = df_future.iloc[i]
         high, low = row['high'], row['low']
 
-        if direction > 0:  # Long
+        if direction > 0:
             if low <= sl_price:
                 return 'SL', i + 1, sl_price
             if high >= tp_price:
                 return 'TP', i + 1, tp_price
-        else:  # Short
+        else:
             if high >= sl_price:
                 return 'SL', i + 1, sl_price
             if low <= tp_price:
@@ -285,230 +270,271 @@ def get_mt5_data(symbol: str, timeframe: int, count: int) -> pd.DataFrame:
 
 def find_valid_symbol(base_symbol: str) -> Optional[str]:
     """Find a valid symbol name in MT5."""
-    # Try the base symbol first
     if mt5.symbol_info(base_symbol) is not None:
         return base_symbol
 
-    # Try without .x suffix
     no_suffix = base_symbol.replace('.x', '')
     if mt5.symbol_info(no_suffix) is not None:
         return no_suffix
 
-    # Try alternatives
     alternatives = SYMBOL_ALTERNATIVES.get(base_symbol, [])
     for alt in alternatives:
         if mt5.symbol_info(alt) is not None:
             return alt
-        # Also try with .x suffix
         if mt5.symbol_info(alt + '.x') is not None:
             return alt + '.x'
 
     return None
 
 
-def run_backtest():
-    """Run the comprehensive MT5 backtest."""
-    print("=" * 70)
-    print("MT5 UNIVERSE BACKTEST - REAL HISTORICAL DATA")
-    print("=" * 70)
+def run_backtest_for_timeframe(
+    symbol: str,
+    config: Dict,
+    df: pd.DataFrame,
+    actual_spread_pct: float,
+    timeframe: str,
+    max_hold_bars: int
+) -> Tuple[Dict, List[Dict]]:
+    """Run backtest on a single symbol/timeframe combination."""
 
-    # Connect to MT5
+    is_crypto = config['type'] == 'crypto'
+    results = []
+
+    signals = 0
+    wins = 0
+    losses = 0
+    timeouts = 0
+    total_spread_impact = 0
+    total_tp_distance = 0
+
+    stats_by_session = {}
+    stats_by_hour = {h: {'signals': 0, 'wins': 0} for h in range(24)}
+
+    lookback = 50
+    forward = max_hold_bars
+
+    for i in range(lookback, len(df) - forward):
+        hist = df.iloc[:i+1]
+        close = hist['close'].values
+        high = hist['high'].values
+        low = hist['low'].values
+
+        signal = mean_reversion_signal(close, high, low, symbol, is_crypto)
+
+        if signal is None:
+            continue
+
+        bar_time = df.iloc[i]['time']
+        hour_est = bar_time.hour
+
+        session, is_dead_zone = get_session(hour_est)
+
+        if is_dead_zone:
+            continue
+
+        entry_price = close[-1]
+        atr = signal['atr']
+
+        # Minimum distance based on symbol type
+        if 'JPY' in symbol.upper():
+            min_dist = 0.10
+        elif config['type'] == 'metal':
+            min_dist = 0.50
+        elif config['type'] == 'index':
+            min_dist = 5.0
+        elif config['type'] == 'crypto':
+            min_dist = entry_price * 0.001
+        elif config['type'] == 'oil':
+            min_dist = 0.10
+        else:
+            min_dist = 0.0010
+
+        sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_dist)
+        tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_dist)
+
+        if signal['direction'] > 0:
+            sl_price = entry_price - sl_distance
+            tp_price = entry_price + tp_distance
+        else:
+            sl_price = entry_price + sl_distance
+            tp_price = entry_price - tp_distance
+
+        future_data = df.iloc[i+1:i+1+max_hold_bars]
+        outcome, bars_held, exit_price = simulate_trade(
+            future_data, entry_price, signal['direction'], sl_price, tp_price, max_hold_bars
+        )
+
+        spread_impact = actual_spread_pct / (tp_distance / entry_price) if tp_distance > 0 else 0
+        total_spread_impact += spread_impact
+        total_tp_distance += tp_distance
+
+        signals += 1
+        stats_by_hour[hour_est]['signals'] += 1
+
+        if session not in stats_by_session:
+            stats_by_session[session] = {'signals': 0, 'wins': 0, 'losses': 0}
+        stats_by_session[session]['signals'] += 1
+
+        if outcome == 'TP':
+            wins += 1
+            stats_by_session[session]['wins'] += 1
+            stats_by_hour[hour_est]['wins'] += 1
+        elif outcome == 'SL':
+            losses += 1
+            stats_by_session[session]['losses'] += 1
+        else:
+            timeouts += 1
+
+        results.append({
+            'symbol': symbol,
+            'timeframe': timeframe,
+            'timestamp': str(bar_time),
+            'direction': signal['direction'],
+            'rsi': round(signal['rsi'], 2),
+            'zscore': round(signal['zscore'], 4),
+            'hour_est': hour_est,
+            'session': session,
+            'outcome': outcome,
+            'spread_pct': round(actual_spread_pct * 100, 4),
+        })
+
+    # Calculate summary
+    summary = None
+    if signals > 0:
+        win_rate = (wins / signals) * 100
+        avg_tp = total_tp_distance / signals if signals > 0 else 0
+        avg_spread_vs_tp = (actual_spread_pct * entry_price / avg_tp * 100) if avg_tp > 0 else 0
+
+        best_hours = sorted(
+            [(h, s['wins']/s['signals']*100 if s['signals'] > 0 else 0, s['signals'])
+             for h, s in stats_by_hour.items() if s['signals'] >= 5],
+            key=lambda x: x[1], reverse=True
+        )[:3]
+
+        summary = {
+            'symbol': symbol,
+            'timeframe': timeframe,
+            'type': config['type'],
+            'bars': len(df),
+            'signals': signals,
+            'win_rate': win_rate,
+            'wins': wins,
+            'losses': losses,
+            'timeouts': timeouts,
+            'spread_pct': actual_spread_pct * 100,
+            'avg_spread_vs_tp': avg_spread_vs_tp,
+            'best_hours': best_hours,
+            'stats_by_session': stats_by_session,
+        }
+
+    return summary, results
+
+
+def print_rankings(summaries: List[Dict], timeframe: str):
+    """Print ranked table for a timeframe."""
+    print(f"\n{'Symbol':<12} {'Type':<8} {'Signals':>8} {'WR%':>8} {'Spread%':>10} {'Sprd/TP%':>10} {'Status':<15}")
+    print("-" * 75)
+
+    tradeable = []
+    rejected = []
+
+    for s in summaries:
+        passes_wr = s['win_rate'] > 55
+        passes_signals = s['signals'] >= 50
+        passes_spread = s['avg_spread_vs_tp'] < 30
+
+        if passes_wr and passes_signals and passes_spread:
+            status = "✓ TRADEABLE"
+            tradeable.append(s)
+        else:
+            reasons = []
+            if not passes_wr:
+                reasons.append("WR<55%")
+            if not passes_signals:
+                reasons.append("N<50")
+            if not passes_spread:
+                reasons.append("Sprd>30%")
+            status = f"✗ {','.join(reasons)}"
+            rejected.append(s)
+
+        print(f"{s['symbol']:<12} {s['type']:<8} {s['signals']:>8} {s['win_rate']:>7.1f}% {s['spread_pct']:>9.3f}% {s['avg_spread_vs_tp']:>9.1f}% {status}")
+
+    return tradeable
+
+
+def run_backtest():
+    """Run the comprehensive MT5 backtest on both H1 and M15."""
+    print("=" * 75)
+    print("MT5 UNIVERSE BACKTEST - H1 vs M15 COMPARISON")
+    print("=" * 75)
+
     if not connect_mt5():
         print("\nFailed to connect to MT5. Exiting.")
         return
 
+    # Set MT5 timeframe constants
+    TIMEFRAMES['H1']['mt5_tf'] = mt5.TIMEFRAME_H1
+    TIMEFRAMES['M15']['mt5_tf'] = mt5.TIMEFRAME_M15
+
     # Results storage
     all_results = []
-    symbol_summaries = []
+    summaries_h1 = []
+    summaries_m15 = []
 
-    # MT5 timeframe constant for H1
-    MT5_H1 = mt5.TIMEFRAME_H1
-
-    print("\n" + "-" * 70)
+    print("\n" + "-" * 75)
     print("FETCHING DATA AND RUNNING BACKTESTS")
-    print("-" * 70)
+    print("-" * 75)
 
     for base_symbol, config in SYMBOLS.items():
-        # Find valid symbol name
         symbol = find_valid_symbol(base_symbol)
 
         if symbol is None:
             print(f"\n[SKIP] {base_symbol} - Symbol not found in MT5")
             continue
 
-        # Enable symbol for data access
         mt5.symbol_select(symbol, True)
 
-        print(f"\n[{symbol}] Fetching H1 data...")
-
-        # Get max available data (request a lot, MT5 will return what's available)
-        df = get_mt5_data(symbol, MT5_H1, 50000)
-
-        if df.empty or len(df) < 100:
-            print(f"  Insufficient data: {len(df)} bars")
-            continue
-
-        # Calculate date range
-        start_date = df['time'].iloc[0]
-        end_date = df['time'].iloc[-1]
-        days = (end_date - start_date).days
-
-        print(f"  Loaded {len(df):,} bars ({days} days)")
-        print(f"  Date range: {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}")
-
-        # Get actual spread from MT5
+        # Get actual spread
         symbol_info = mt5.symbol_info(symbol)
-        if symbol_info:
-            actual_spread_points = symbol_info.spread
-            point = symbol_info.point
-            actual_spread = actual_spread_points * point
-            price = symbol_info.bid if symbol_info.bid > 0 else df['close'].iloc[-1]
-            actual_spread_pct = actual_spread / price if price > 0 else config['spread_pct']
-            print(f"  Current spread: {actual_spread_points} points ({actual_spread_pct*100:.4f}%)")
+        if symbol_info and symbol_info.bid > 0:
+            actual_spread = symbol_info.spread * symbol_info.point
+            actual_spread_pct = actual_spread / symbol_info.bid
         else:
             actual_spread_pct = config['spread_pct']
 
-        # Determine if crypto (no shorting)
-        is_crypto = config['type'] == 'crypto'
+        print(f"\n[{symbol}] Spread: {actual_spread_pct*100:.4f}%")
 
-        # Run backtest
-        signals = 0
-        wins = 0
-        losses = 0
-        timeouts = 0
-        total_spread_impact = 0
-        total_tp_distance = 0
+        # Run backtest for each timeframe
+        for tf_name, tf_config in TIMEFRAMES.items():
+            print(f"  [{tf_name}] Fetching data...")
 
-        stats_by_session = {}
-        stats_by_hour = {h: {'signals': 0, 'wins': 0} for h in range(24)}
+            df = get_mt5_data(symbol, tf_config['mt5_tf'], tf_config['bars'])
 
-        for i in range(50, len(df) - 50):
-            hist = df.iloc[:i+1]
-            close = hist['close'].values
-            high = hist['high'].values
-            low = hist['low'].values
-
-            signal = mean_reversion_signal(close, high, low, symbol, is_crypto)
-
-            if signal is None:
+            if df.empty or len(df) < 100:
+                print(f"    Insufficient data: {len(df)} bars")
                 continue
 
-            # Get bar time
-            bar_time = df.iloc[i]['time']
-            hour_est = bar_time.hour  # Assuming server time is close to EST
+            start_date = df['time'].iloc[0]
+            end_date = df['time'].iloc[-1]
+            days = (end_date - start_date).days
 
-            session, is_dead_zone = get_session(hour_est)
+            print(f"    {len(df):,} bars ({days} days): {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}")
 
-            # Skip dead zone
-            if is_dead_zone:
-                continue
-
-            # Calculate entry, SL, TP
-            entry_price = close[-1]
-            atr = signal['atr']
-
-            # Minimum distance based on symbol type
-            if 'JPY' in symbol.upper():
-                min_dist = 0.10
-            elif config['type'] == 'metal':
-                min_dist = 0.50  # Gold/Silver
-            elif config['type'] == 'index':
-                min_dist = 5.0   # Indices
-            elif config['type'] == 'crypto':
-                min_dist = entry_price * 0.001  # 0.1% of price
-            elif config['type'] == 'oil':
-                min_dist = 0.10  # Oil
-            else:
-                min_dist = 0.0010  # Forex
-
-            sl_distance = max(atr * STOP_LOSS_ATR_MULT, min_dist)
-            tp_distance = max(atr * TAKE_PROFIT_ATR_MULT, min_dist)
-
-            if signal['direction'] > 0:
-                sl_price = entry_price - sl_distance
-                tp_price = entry_price + tp_distance
-            else:
-                sl_price = entry_price + sl_distance
-                tp_price = entry_price - tp_distance
-
-            # Simulate trade
-            future_data = df.iloc[i+1:i+51]
-            outcome, bars_held, exit_price = simulate_trade(
-                future_data, entry_price, signal['direction'], sl_price, tp_price
+            summary, results = run_backtest_for_timeframe(
+                symbol, config, df, actual_spread_pct, tf_name, tf_config['max_hold']
             )
 
-            # Track spread impact
-            spread_impact = actual_spread_pct / (tp_distance / entry_price) if tp_distance > 0 else 0
-            total_spread_impact += spread_impact
-            total_tp_distance += tp_distance
+            all_results.extend(results)
 
-            # Update stats
-            signals += 1
-            stats_by_hour[hour_est]['signals'] += 1
-
-            if session not in stats_by_session:
-                stats_by_session[session] = {'signals': 0, 'wins': 0, 'losses': 0}
-            stats_by_session[session]['signals'] += 1
-
-            if outcome == 'TP':
-                wins += 1
-                stats_by_session[session]['wins'] += 1
-                stats_by_hour[hour_est]['wins'] += 1
-            elif outcome == 'SL':
-                losses += 1
-                stats_by_session[session]['losses'] += 1
+            if summary:
+                if tf_name == 'H1':
+                    summaries_h1.append(summary)
+                else:
+                    summaries_m15.append(summary)
+                print(f"    Signals: {summary['signals']}, Win Rate: {summary['win_rate']:.1f}%")
             else:
-                timeouts += 1
+                print(f"    No signals generated")
 
-            # Store result for CSV
-            all_results.append({
-                'symbol': symbol,
-                'timestamp': str(bar_time),
-                'direction': signal['direction'],
-                'rsi': round(signal['rsi'], 2),
-                'zscore': round(signal['zscore'], 4),
-                'hour_est': hour_est,
-                'session': session,
-                'outcome': outcome,
-                'spread_pct': round(actual_spread_pct * 100, 4),
-            })
-
-        # Calculate summary
-        if signals > 0:
-            win_rate = (wins / signals) * 100
-            avg_spread_impact = (total_spread_impact / signals) * 100
-            avg_tp = total_tp_distance / signals if signals > 0 else 0
-            avg_spread_vs_tp = (actual_spread_pct * entry_price / avg_tp * 100) if avg_tp > 0 else 0
-
-            # Best hours
-            best_hours = sorted(
-                [(h, s['wins']/s['signals']*100 if s['signals'] > 0 else 0, s['signals'])
-                 for h, s in stats_by_hour.items() if s['signals'] >= 5],
-                key=lambda x: x[1], reverse=True
-            )[:3]
-
-            summary = {
-                'symbol': symbol,
-                'type': config['type'],
-                'bars': len(df),
-                'days': days,
-                'signals': signals,
-                'win_rate': win_rate,
-                'wins': wins,
-                'losses': losses,
-                'timeouts': timeouts,
-                'spread_pct': actual_spread_pct * 100,
-                'avg_spread_vs_tp': avg_spread_vs_tp,
-                'best_hours': best_hours,
-                'stats_by_session': stats_by_session,
-            }
-            symbol_summaries.append(summary)
-
-            print(f"  Signals: {signals}, Win Rate: {win_rate:.1f}%, Spread/TP: {avg_spread_vs_tp:.1f}%")
-        else:
-            print(f"  No signals generated")
-
-    # Disconnect MT5
     mt5.shutdown()
 
     # Save all results to CSV
@@ -520,72 +546,92 @@ def run_backtest():
             writer = csv.DictWriter(f, fieldnames=all_results[0].keys())
             writer.writeheader()
             writer.writerows(all_results)
-        print(f"\n[CSV] Results saved to {csv_path}")
+        print(f"\n[CSV] All results saved to {csv_path}")
 
-    # Print final summary
-    print("\n" + "=" * 70)
-    print("BACKTEST RESULTS - RANKED BY WIN RATE")
-    print("=" * 70)
+    # =========================================================================
+    # H1 RANKINGS
+    # =========================================================================
+    print("\n" + "=" * 75)
+    print("H1 TIMEFRAME RANKINGS")
+    print("=" * 75)
 
-    # Sort by win rate
-    symbol_summaries.sort(key=lambda x: x['win_rate'], reverse=True)
+    summaries_h1.sort(key=lambda x: x['win_rate'], reverse=True)
+    tradeable_h1 = print_rankings(summaries_h1, 'H1')
 
-    # Print table header
-    print(f"\n{'Symbol':<12} {'Type':<8} {'Signals':>8} {'WR%':>8} {'Spread%':>10} {'Sprd/TP%':>10} {'Status':<12}")
-    print("-" * 70)
+    # =========================================================================
+    # M15 RANKINGS
+    # =========================================================================
+    print("\n" + "=" * 75)
+    print("M15 TIMEFRAME RANKINGS")
+    print("=" * 75)
 
-    tradeable = []
-    rejected = []
+    summaries_m15.sort(key=lambda x: x['win_rate'], reverse=True)
+    tradeable_m15 = print_rankings(summaries_m15, 'M15')
 
-    for s in symbol_summaries:
-        # Check criteria
-        passes_wr = s['win_rate'] > 55
-        passes_signals = s['signals'] >= 50
-        passes_spread = s['avg_spread_vs_tp'] < 30
+    # =========================================================================
+    # COMPARISON SUMMARY
+    # =========================================================================
+    print("\n" + "=" * 75)
+    print("H1 vs M15 COMPARISON")
+    print("=" * 75)
 
-        if passes_wr and passes_signals and passes_spread:
-            status = "✓ TRADEABLE"
-            tradeable.append(s)
+    # Build comparison table
+    all_symbols = set([s['symbol'] for s in summaries_h1] + [s['symbol'] for s in summaries_m15])
+
+    h1_dict = {s['symbol']: s for s in summaries_h1}
+    m15_dict = {s['symbol']: s for s in summaries_m15}
+
+    print(f"\n{'Symbol':<12} {'H1 WR%':>10} {'H1 Sigs':>10} {'M15 WR%':>10} {'M15 Sigs':>10} {'Better':<8}")
+    print("-" * 65)
+
+    for symbol in sorted(all_symbols):
+        h1 = h1_dict.get(symbol)
+        m15 = m15_dict.get(symbol)
+
+        h1_wr = f"{h1['win_rate']:.1f}%" if h1 else "-"
+        h1_sigs = str(h1['signals']) if h1 else "-"
+        m15_wr = f"{m15['win_rate']:.1f}%" if m15 else "-"
+        m15_sigs = str(m15['signals']) if m15 else "-"
+
+        if h1 and m15:
+            better = "H1" if h1['win_rate'] > m15['win_rate'] else "M15"
+            diff = abs(h1['win_rate'] - m15['win_rate'])
+            better = f"{better} +{diff:.1f}%"
+        elif h1:
+            better = "H1 only"
         else:
-            reasons = []
-            if not passes_wr:
-                reasons.append(f"WR<55%")
-            if not passes_signals:
-                reasons.append(f"N<50")
-            if not passes_spread:
-                reasons.append(f"Sprd>30%")
-            status = f"✗ {','.join(reasons)}"
-            rejected.append(s)
+            better = "M15 only"
 
-        print(f"{s['symbol']:<12} {s['type']:<8} {s['signals']:>8} {s['win_rate']:>7.1f}% {s['spread_pct']:>9.3f}% {s['avg_spread_vs_tp']:>9.1f}% {status}")
+        print(f"{symbol:<12} {h1_wr:>10} {h1_sigs:>10} {m15_wr:>10} {m15_sigs:>10} {better:<8}")
 
-    # Summary
-    print("\n" + "=" * 70)
-    print("TRADEABLE UNIVERSE")
-    print("=" * 70)
+    # Final summary
+    print("\n" + "=" * 75)
+    print("FINAL TRADEABLE UNIVERSE")
+    print("=" * 75)
 
-    if tradeable:
-        print(f"\n{len(tradeable)} symbols passed all criteria:\n")
-        for s in tradeable:
-            print(f"  {s['symbol']:<12} - {s['win_rate']:.1f}% WR, {s['signals']} signals")
+    print(f"\nH1 Tradeable: {len(tradeable_h1)} symbols")
+    for s in tradeable_h1:
+        print(f"  {s['symbol']:<12} - {s['win_rate']:.1f}% WR")
 
-            # Print session breakdown
-            for session, stats in sorted(s['stats_by_session'].items()):
-                if stats['signals'] > 0:
-                    wr = stats['wins'] / stats['signals'] * 100
-                    print(f"    {session:<12}: {stats['signals']:>4} signals, {wr:.1f}% WR")
+    print(f"\nM15 Tradeable: {len(tradeable_m15)} symbols")
+    for s in tradeable_m15:
+        print(f"  {s['symbol']:<12} - {s['win_rate']:.1f}% WR")
 
-            # Print best hours
-            if s['best_hours']:
-                hours_str = ', '.join([f"{h}:00 ({wr:.0f}%)" for h, wr, n in s['best_hours']])
-                print(f"    Best hours: {hours_str}")
-            print()
-    else:
-        print("\nNo symbols passed all criteria!")
+    # Session breakdown for tradeable
+    print("\n" + "-" * 75)
+    print("SESSION BREAKDOWN (Tradeable Symbols Only)")
+    print("-" * 75)
 
-    print("=" * 70)
+    for s in tradeable_h1:
+        print(f"\n{s['symbol']} [H1]:")
+        for session, stats in sorted(s['stats_by_session'].items()):
+            if stats['signals'] > 0:
+                wr = stats['wins'] / stats['signals'] * 100
+                print(f"  {session:<12}: {stats['signals']:>4} signals, {wr:.1f}% WR")
 
-    return symbol_summaries
+    print("\n" + "=" * 75)
+
+    return summaries_h1, summaries_m15
 
 
 if __name__ == "__main__":
