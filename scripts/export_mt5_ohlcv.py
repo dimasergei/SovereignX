@@ -42,7 +42,28 @@ logging.basicConfig(
 logger = logging.getLogger('ExportMT5')
 
 # Configuration
-SYMBOLS = ['EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'EURJPY', 'NZDUSD']
+SYMBOLS = [
+    # Major Forex (28)
+    'AUDCAD', 'AUDCHF', 'AUDJPY', 'AUDNZD', 'AUDUSD',
+    'CADCHF', 'CADJPY', 'CHFJPY',
+    'EURAUD', 'EURCAD', 'EURCHF', 'EURGBP', 'EURJPY', 'EURNZD', 'EURUSD',
+    'GBPAUD', 'GBPCAD', 'GBPCHF', 'GBPJPY', 'GBPNZD', 'GBPUSD',
+    'NZDCAD', 'NZDCHF', 'NZDJPY', 'NZDUSD',
+    'USDCAD', 'USDCHF', 'USDJPY',
+
+    # Metals (2)
+    'XAUUSD', 'XAGUSD',
+
+    # Indices (7)
+    'AUS200', 'GER40', 'JAP225', 'NAS100', 'SPX500', 'UK100', 'US30',
+
+    # Crypto (6)
+    'BTCUSD', 'ETHUSD', 'BNBUSD', 'SOLUSD', 'LTCUSD', 'BCHUSD',
+
+    # Oil (2)
+    'BRENT', 'WTI',
+]
+# Total: 45 symbols
 SYMBOL_SUFFIX = '.x'  # Suffix for GFT MT5 broker (EURUSD.x, GBPUSD.x, etc.)
 TIMEFRAME = 'H1'
 YEARS_OF_DATA = 2
