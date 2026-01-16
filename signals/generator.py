@@ -237,7 +237,10 @@ class SignalGenerator:
         params = get_params(symbol)
         self._debug_total_evals += 1
 
+        logger.info(f"[{symbol}] Generating signal...")
+
         if len(df) < 50:
+            logger.info(f"[{symbol}] SKIPPED: Insufficient data ({len(df)} bars, need 50)")
             return TradingSignal(
                 symbol=symbol,
                 action="neutral",
@@ -275,10 +278,13 @@ class SignalGenerator:
             # Debug: determine WHY it's neutral
             if abs(combined.direction) < 0.15:
                 self._debug_neutral_reasons["multi_alpha_low_direction"] += 1
+                logger.info(f"[{symbol}] SKIPPED: Direction too weak ({combined.direction:+.3f}, need ±0.15)")
             elif combined.confidence < 0.40:
                 self._debug_neutral_reasons["multi_alpha_low_confidence"] += 1
+                logger.info(f"[{symbol}] SKIPPED: Confidence too low ({combined.confidence:.2f} < 0.40)")
             else:
                 self._debug_neutral_reasons["multi_alpha_neutral"] += 1
+                logger.info(f"[{symbol}] SKIPPED: Neutral prediction")
 
             # Debug logging every 50 evaluations (and first eval)
             if _is_debug_signals() and (self._debug_total_evals == 1 or self._debug_total_evals % 50 == 0):
@@ -319,6 +325,7 @@ class SignalGenerator:
                 # Prepare features for ML models
                 features = self._prepare_ml_features(df)
                 if features is not None:
+                    logger.debug(f"[{symbol}] Applying ML filter...")
                     signal = self.ml_adapter.filter_signal(signal, features, symbol)
 
                     # Update signal counts if ML vetoed
@@ -326,12 +333,14 @@ class SignalGenerator:
                         self.signal_counts["neutral"] += 1
                         self.signal_counts[combined.action] -= 1
                         self._debug_neutral_reasons["ml_veto"] += 1
+                        logger.info(f"[{symbol}] SKIPPED: ML filter vetoed {combined.action} signal")
             except Exception as e:
-                logger.debug(f"ML filtering failed: {e}")
+                logger.error(f"[{symbol}] ML filtering failed: {e}", exc_info=True)
 
         # Track actionable signals
         if signal.action != "neutral":
             self._debug_neutral_reasons["actionable"] += 1
+            logger.info(f"[{symbol}] SIGNAL: {signal.action.upper()} with confidence {signal.confidence:.2f}")
 
         # Debug logging every 50 evaluations, first eval, or on actionable signals
         if _is_debug_signals():

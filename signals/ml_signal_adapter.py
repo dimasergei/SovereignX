@@ -110,50 +110,95 @@ class MLSignalAdapter:
         return X
 
     def get_prediction(self, symbol: str, data: dict, timeframe: str = 'H1') -> MLPrediction:
-        # Validate symbol is in training set
-        if not is_valid_symbol(symbol):
-            raise ValueError(f'Symbol {symbol} not in trained set. Use get_canonical_symbol() to check.')
+        """
+        Get ML prediction for a symbol.
 
-        canonical = get_canonical_symbol(symbol)
-        logger.debug(f'Predicting for {canonical} on {timeframe}')
+        Args:
+            symbol: Trading symbol
+            data: Dict of timeframe -> DataFrame
+            timeframe: Primary timeframe for prediction
 
-        features = self.engineer.engineer_features_mtf(data, primary_tf=timeframe)
-        X = self.normalize(features)
+        Returns:
+            MLPrediction with direction, confidence, regime
+        """
+        try:
+            # Validate symbol is in training set
+            if not is_valid_symbol(symbol):
+                logger.warning(f'[{symbol}] Symbol not in trained set')
+                raise ValueError(f'Symbol {symbol} not in trained set. Use get_canonical_symbol() to check.')
 
-        seq_len = 100
-        if len(X) < seq_len:
-            raise ValueError(f'Not enough data: got {len(X)}, need {seq_len}')
+            canonical = get_canonical_symbol(symbol)
+            logger.debug(f'[{symbol}] Predicting for {canonical} on {timeframe}')
 
-        X = X[-seq_len:]
-        X = torch.FloatTensor(X).unsqueeze(0).to(self.device)
+            # Feature engineering
+            try:
+                features = self.engineer.engineer_features_mtf(data, primary_tf=timeframe)
+                logger.debug(f'[{symbol}] Generated {len(features.columns)} features')
+            except Exception as e:
+                logger.error(f'[{symbol}] Feature engineering failed: {e}', exc_info=True)
+                raise
 
-        with torch.no_grad():
-            mamba_pred = self.mamba.predict(X)
+            # Normalization
+            try:
+                X = self.normalize(features)
+                logger.debug(f'[{symbol}] Normalized features, shape={X.shape}')
+            except Exception as e:
+                logger.error(f'[{symbol}] Normalization failed: {e}', exc_info=True)
+                raise
 
-        # FinancialMamba returns: direction (class idx 0,1,2), confidence, probabilities
-        direction_idx = int(mamba_pred['direction'][0])
-        # Map class index to direction: 0=Sell(-1), 1=Hold(0), 2=Buy(1)
-        direction_map = {0: -1, 1: 0, 2: 1}
-        direction = direction_map.get(direction_idx, 0)
-        confidence = float(mamba_pred['confidence'][0])
-        probs = mamba_pred['probabilities'][0]
-        # Estimate magnitude from probability strength (max prob - 1/3)
-        magnitude = float(max(probs) - 1/3)
+            seq_len = 100
+            if len(X) < seq_len:
+                logger.warning(f'[{symbol}] Not enough data: got {len(X)}, need {seq_len}')
+                raise ValueError(f'Not enough data: got {len(X)}, need {seq_len}')
 
-        regime = 0
-        if self.hirevae is not None:
-            with torch.no_grad():
-                _, _, _, regime_probs = self.hirevae(X)
-                regime = torch.argmax(regime_probs, dim=-1).item()
+            X = X[-seq_len:]
+            X = torch.FloatTensor(X).unsqueeze(0).to(self.device)
 
-        return MLPrediction(
-            direction=direction,
-            magnitude=magnitude,
-            confidence=confidence,
-            regime=regime,
-            timeframe=timeframe,
-            probs=probs,
-        )
+            # Mamba prediction
+            try:
+                with torch.no_grad():
+                    mamba_pred = self.mamba.predict(X)
+            except Exception as e:
+                logger.error(f'[{symbol}] Mamba prediction failed: {e}', exc_info=True)
+                raise
+
+            # FinancialMamba returns: direction (class idx 0,1,2), confidence, probabilities
+            direction_idx = int(mamba_pred['direction'][0])
+            # Map class index to direction: 0=Sell(-1), 1=Hold(0), 2=Buy(1)
+            direction_map = {0: -1, 1: 0, 2: 1}
+            direction = direction_map.get(direction_idx, 0)
+            confidence = float(mamba_pred['confidence'][0])
+            probs = mamba_pred['probabilities'][0]
+            # Estimate magnitude from probability strength (max prob - 1/3)
+            magnitude = float(max(probs) - 1/3)
+
+            # Regime detection
+            regime = 0
+            if self.hirevae is not None:
+                try:
+                    with torch.no_grad():
+                        _, _, _, regime_probs = self.hirevae(X)
+                        regime = torch.argmax(regime_probs, dim=-1).item()
+                except Exception as e:
+                    logger.warning(f'[{symbol}] Regime detection failed: {e}')
+                    regime = 0
+
+            # Map direction to string for logging
+            dir_str = {-1: 'SELL', 0: 'HOLD', 1: 'BUY'}.get(direction, 'HOLD')
+            logger.info(f'[{symbol}] ML prediction: {dir_str}, confidence={confidence:.2f}, regime={regime}')
+
+            return MLPrediction(
+                direction=direction,
+                magnitude=magnitude,
+                confidence=confidence,
+                regime=regime,
+                timeframe=timeframe,
+                probs=probs,
+            )
+
+        except Exception as e:
+            logger.error(f'[{symbol}] get_prediction failed: {e}', exc_info=True)
+            raise
 
     def get_regime_name(self, regime: int) -> str:
         REGIME_NAMES = [

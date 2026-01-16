@@ -41,8 +41,10 @@ def is_market_open(symbol: str, current_time: Optional[datetime] = None) -> bool
                       'DOTUSD', 'SOLUSD', 'DOGEUSD', 'AVAXUSD', 'LINKUSD', 'MATICUSD']
     # Also check for .x suffix (paper trading) and common variations
     if any(symbol_upper.startswith(crypto.replace('USD', '')) for crypto in crypto_symbols):
+        logger.debug(f"[{symbol}] Market open: True (crypto 24/7)")
         return True
     if 'BTC' in symbol_upper or 'ETH' in symbol_upper or 'CRYPTO' in symbol_upper:
+        logger.debug(f"[{symbol}] Market open: True (crypto 24/7)")
         return True
 
     # Forex symbols - Sunday 5pm ET to Friday 5pm ET
@@ -59,7 +61,19 @@ def is_market_open(symbol: str, current_time: Optional[datetime] = None) -> bool
                 ('USD' in symbol_upper and not any(idx in symbol_upper for idx in ['NAS', 'SPX', 'DOW'])))
 
     if is_forex:
-        return _is_forex_open(current_time)
+        is_open = _is_forex_open(current_time)
+        if not is_open:
+            weekday = current_time.weekday()
+            if weekday == 5:
+                reason = "weekend (Saturday)"
+            elif weekday == 6:
+                reason = "weekend (Sunday before 5PM ET)"
+            else:
+                reason = "Friday after 5PM ET"
+            logger.debug(f"[{symbol}] Market closed: {reason}")
+        else:
+            logger.debug(f"[{symbol}] Market open: True (forex)")
+        return is_open
 
     # Index symbols - specific trading hours
     index_symbols = {
@@ -81,10 +95,15 @@ def is_market_open(symbol: str, current_time: Optional[datetime] = None) -> bool
 
     for idx_name, hours in index_symbols.items():
         if idx_name in symbol_upper or symbol_upper.startswith(idx_name.replace('.X', '')):
-            return _is_index_open(current_time, hours)
+            is_open = _is_index_open(current_time, hours)
+            if not is_open:
+                logger.debug(f"[{symbol}] Market closed: outside index trading hours")
+            else:
+                logger.debug(f"[{symbol}] Market open: True (index)")
+            return is_open
 
     # Default: assume forex hours for unknown symbols
-    logger.debug(f"Unknown symbol {symbol}, using forex hours")
+    logger.debug(f"[{symbol}] Unknown symbol, using forex hours")
     return _is_forex_open(current_time)
 
 
