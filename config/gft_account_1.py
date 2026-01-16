@@ -21,12 +21,33 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Forex + Metals - Only symbols in training set (10 symbols from Dukascopy)
-SYMBOLS = get_mt5_symbols("gft")
-# Results in: ["EURUSD.x", "USDJPY.x", "GBPUSD.x", "USDCHF.x", "AUDUSD.x",
-#              "USDCAD.x", "EURJPY.x", "GBPJPY.x", "XAUUSD.x", "XAGUSD.x"]
-TIMEFRAME = "M15"
-SCAN_INTERVAL = 60
+# ICT Strategy: Major forex pairs (best liquidity for SMC)
+SYMBOLS = ['EURUSD.x', 'GBPUSD.x', 'USDJPY.x', 'EURJPY.x', 'GBPJPY.x']
+TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
+SCAN_INTERVAL = 15  # Scan every 15 seconds during kill zones
+
+# ============================================================================
+# ICT SMART MONEY CONCEPTS STRATEGY
+# ============================================================================
+STRATEGY = 'ict'
+RISK_PER_TRADE = 0.5            # 0.5% risk per trade
+MAX_TRADES_PER_SESSION = 1      # One per symbol per kill zone
+
+# ICT Parameters
+MIN_ASIAN_RANGE_PIPS = 10
+MAX_ASIAN_RANGE_PIPS = 50
+MIN_RR_RATIO = 2.0              # Minimum risk:reward ratio
+SWEEP_BUFFER_PIPS = 5           # Buffer beyond liquidity level
+FVG_MIN_SIZE_PIPS = 3           # Minimum Fair Value Gap size
+EQUAL_HL_TOLERANCE_PIPS = 3     # Tolerance for equal highs/lows detection
+
+# Kill Zones (UTC) - reference only, hardcoded in strategy
+# ASIAN_START = '00:00'
+# ASIAN_END = '05:00'
+# LONDON_START = '08:00'
+# LONDON_END = '10:00'
+# NY_START = '14:30'
+# NY_END = '16:30'
 
 # ============================================================================
 # GFT COMPLIANCE LIMITS - DO NOT MODIFY
