@@ -105,6 +105,75 @@ def load_config(config_path: str) -> Dict[str, Any]:
     return config
 
 
+def validate_config(config: Dict[str, Any]) -> bool:
+    """
+    Validate configuration before starting the bot.
+
+    Args:
+        config: Configuration dictionary
+
+    Returns:
+        True if valid, raises exception if invalid
+    """
+    logger = logging.getLogger(__name__)
+    logger.info("=" * 60)
+    logger.info("STARTUP VALIDATION")
+    logger.info("=" * 60)
+
+    errors = []
+
+    # Required config keys
+    required_keys = ['ACCOUNT_NAME', 'MT5_LOGIN', 'MT5_PASSWORD', 'MT5_SERVER', 'SYMBOLS']
+    for key in required_keys:
+        if key not in config or not config[key]:
+            errors.append(f"Missing required config: {key}")
+
+    # Validate MT5 credentials format
+    if config.get('MT5_LOGIN') and not isinstance(config['MT5_LOGIN'], int):
+        errors.append(f"MT5_LOGIN must be an integer, got {type(config['MT5_LOGIN'])}")
+
+    # Validate symbols
+    from config.symbols import TRAINING_SYMBOLS, get_canonical_symbol
+    invalid_symbols = []
+    for symbol in config.get('SYMBOLS', []):
+        canonical = get_canonical_symbol(symbol)
+        if canonical not in TRAINING_SYMBOLS:
+            invalid_symbols.append(symbol)
+
+    if invalid_symbols:
+        logger.warning(f"Symbols not in training set (may have reduced accuracy): {invalid_symbols}")
+
+    # Validate ML models exist
+    models_dir = Path('models')
+    required_models = ['mamba.pt']
+    missing_models = []
+    for model in required_models:
+        if not (models_dir / model).exists():
+            missing_models.append(model)
+
+    if missing_models:
+        logger.warning(f"Missing ML models (will run without ML): {missing_models}")
+
+    # Log config summary
+    logger.info(f"Account: {config.get('ACCOUNT_NAME')}")
+    logger.info(f"MT5 Login: {config.get('MT5_LOGIN')}")
+    logger.info(f"MT5 Server: {config.get('MT5_SERVER')}")
+    logger.info(f"Symbols: {len(config.get('SYMBOLS', []))} configured")
+    logger.info(f"Scan Interval: {config.get('SCAN_INTERVAL', 60)}s")
+    logger.info(f"Max Drawdown: {config.get('MAX_DRAWDOWN_PERCENT', 5.0)}%")
+    logger.info(f"Daily Loss Limit: {config.get('DAILY_LOSS_PERCENT', 2.5)}%")
+    logger.info(f"Telegram: {'Configured' if config.get('TELEGRAM_TOKEN') else 'Not configured'}")
+    logger.info("=" * 60)
+
+    if errors:
+        for error in errors:
+            logger.error(f"CONFIG ERROR: {error}")
+        raise ValueError(f"Configuration validation failed: {errors}")
+
+    logger.info("Configuration validation PASSED")
+    return True
+
+
 # ============================================================================
 # BOT CLASS
 # ============================================================================
@@ -588,6 +657,8 @@ def main():
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
 
+    logger = logging.getLogger(__name__)
+
     if args.test:
         run_tests()
     elif args.backtest:
@@ -596,14 +667,45 @@ def main():
         # Load configuration
         if args.config:
             config = load_config(args.config)
-            logging.getLogger(__name__).info(f"Loaded config from {args.config}")
+            logger.info(f"Loaded config from {args.config}")
         else:
             config = DEFAULT_CONFIG.copy()
-            logging.getLogger(__name__).warning("No config file specified, using defaults")
+            logger.warning("No config file specified, using defaults")
 
-        # Run the bot
+        # Validate configuration
+        try:
+            validate_config(config)
+        except ValueError as e:
+            logger.error(f"Configuration validation failed: {e}")
+            sys.exit(1)
+
+        # Create bot instance
         bot = GFTBot(config, paper_mode=args.paper)
-        bot.start()
+
+        # Set up signal handlers for clean shutdown
+        import signal
+
+        def signal_handler(signum, frame):
+            sig_name = signal.Signals(signum).name
+            logger.info(f"Received {sig_name}, initiating graceful shutdown...")
+            bot.stop()
+
+        signal.signal(signal.SIGINT, signal_handler)
+        signal.signal(signal.SIGTERM, signal_handler)
+
+        # Run the bot with exception handling
+        try:
+            logger.info("Starting bot...")
+            bot.start()
+        except KeyboardInterrupt:
+            logger.info("Keyboard interrupt received, shutting down...")
+            bot.stop()
+        except Exception as e:
+            logger.error(f"Bot crashed: {e}", exc_info=True)
+            bot.stop()
+            sys.exit(1)
+        finally:
+            logger.info("Bot shutdown complete")
 
 
 if __name__ == "__main__":

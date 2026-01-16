@@ -81,41 +81,48 @@ class MT5DataFetcher:
     ) -> pd.DataFrame:
         """
         Get historical OHLCV bars.
-        
+
         Args:
             symbol: Trading symbol
             timeframe: Timeframe string (M1, M5, M15, M30, H1, H4, D1, W1, MN1)
             count: Number of bars to retrieve
             start_pos: Starting position (0 = current bar)
-            
+
         Returns:
             DataFrame with columns: time, open, high, low, close, volume
         """
+        logger.debug(f"[{symbol}] Fetching {timeframe} data...")
+
         if not MT5_AVAILABLE:
-            logger.error("MT5 not available")
+            logger.error(f"[{symbol}] Data fetch FAILED: MT5 not available")
             return pd.DataFrame()
 
         if not self.connector.ensure_connected():
-            logger.error("Not connected to MT5")
+            logger.error(f"[{symbol}] Data fetch FAILED: Not connected to MT5")
             return pd.DataFrame()
 
         # Select symbol
         if not mt5.symbol_select(symbol, True):
-            logger.error(f"Failed to select symbol {symbol}")
+            logger.error(f"[{symbol}] Data fetch FAILED: Symbol not available")
             raise InvalidSymbol(f"Symbol {symbol} not available")
-        
+
         # Get timeframe constant
         tf = TIMEFRAMES.get(timeframe.upper())
         if tf is None:
+            logger.error(f"[{symbol}] Data fetch FAILED: Invalid timeframe {timeframe}")
             raise ValueError(f"Invalid timeframe: {timeframe}")
-        
+
         # Fetch data
-        rates = mt5.copy_rates_from_pos(symbol, tf, start_pos, count)
-        
-        if rates is None or len(rates) == 0:
-            logger.warning(f"No data returned for {symbol} {timeframe}")
+        try:
+            rates = mt5.copy_rates_from_pos(symbol, tf, start_pos, count)
+        except Exception as e:
+            logger.error(f"[{symbol}] Data fetch FAILED: {e}")
             return pd.DataFrame()
-        
+
+        if rates is None or len(rates) == 0:
+            logger.warning(f"[{symbol}] Data fetch FAILED: No data returned")
+            return pd.DataFrame()
+
         # Convert to DataFrame
         df = pd.DataFrame(rates)
         df['time'] = pd.to_datetime(df['time'], unit='s')
@@ -123,11 +130,11 @@ class MT5DataFetcher:
             'tick_volume': 'volume',
             'real_volume': 'real_volume'
         })
-        
+
         # Ensure standard columns
         df = df[['time', 'open', 'high', 'low', 'close', 'volume']]
-        
-        logger.debug(f"Fetched {len(df)} bars for {symbol} {timeframe}")
+
+        logger.info(f"[{symbol}] Fetched {len(df)} bars")
         return df
     
     def get_historical_bars_range(

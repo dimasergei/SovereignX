@@ -421,12 +421,21 @@ class BaseTradingBot(ABC):
         logger.info("Entering main loop...")
 
         last_floating_check = time.time()
+        last_heartbeat = time.time()
         FLOATING_CHECK_INTERVAL = 1.0  # Check every second for GFT
+        HEARTBEAT_INTERVAL = 300  # 5 minutes
 
         while self.is_running:
             try:
                 # Run scheduled tasks
                 schedule.run_pending()
+
+                # Heartbeat logging every 5 minutes
+                if time.time() - last_heartbeat >= HEARTBEAT_INTERVAL:
+                    positions = self.connector.get_positions() if self.connector else []
+                    dd_pct = self.risk_manager.get_current_drawdown_pct() if self.risk_manager else 0.0
+                    logger.info(f"Heartbeat: Bot alive, {len(positions)} positions, DD={dd_pct:.2f}%")
+                    last_heartbeat = time.time()
 
                 # CRITICAL: Check floating PnL frequently for GFT accounts
                 if time.time() - last_floating_check >= FLOATING_CHECK_INTERVAL:
@@ -462,10 +471,22 @@ class BaseTradingBot(ABC):
                     continue
 
                 # Scan symbols for signals
+                logger.info(f"Starting scan cycle for {len(self.symbols)} symbols")
+                scan_start = time.time()
+
                 for symbol in self.symbols:
                     if not self.is_running:
                         break
-                    self._analyze_and_trade(symbol)
+                    logger.info(f"[{symbol}] Analyzing...")
+                    try:
+                        self._analyze_and_trade(symbol)
+                    except Exception as e:
+                        logger.error(f"[{symbol}] Analysis failed: {e}", exc_info=True)
+                        # Continue to next symbol instead of crashing
+                        continue
+
+                scan_duration = time.time() - scan_start
+                logger.info(f"Scan cycle complete ({scan_duration:.1f}s). Next scan in {self.scan_interval}s")
 
                 # Manage existing positions
                 self._manage_positions()

@@ -11,9 +11,12 @@ Total: 133 features
 All features are bounded for stable ML training.
 """
 
+import logging
 import numpy as np
 import pandas as pd
 from typing import Dict
+
+logger = logging.getLogger(__name__)
 
 TRADEABLE_TIMEFRAMES = ['M5', 'M15', 'H1', 'H4', 'D1']  # Full features (25 each)
 CONTEXT_TIMEFRAMES = ['M1', 'W1']  # Light features (4 each)
@@ -78,61 +81,78 @@ class EnhancedFeatureEngineer:
         Context TFs (M1, W1): 4 features each = 8
         Total: 133 features
         """
+        try:
+            primary_df = data[primary_tf].copy()
 
-        primary_df = data[primary_tf].copy()
+            # Ensure time column exists and set as index for proper alignment
+            if 'time' not in primary_df.columns:
+                raise ValueError("primary_df must have 'time' column")
 
-        # Ensure time column exists and set as index for proper alignment
-        if 'time' not in primary_df.columns:
-            raise ValueError("primary_df must have 'time' column")
+            primary_times = primary_df['time']
+            primary_df = primary_df.set_index('time')
 
-        primary_times = primary_df['time']
-        primary_df = primary_df.set_index('time')
+            features = pd.DataFrame(index=primary_df.index)
 
-        features = pd.DataFrame(index=primary_df.index)
+            # Full features for tradeable timeframes
+            for tf in ['M5', 'M15', 'H1', 'H4', 'D1']:
+                if tf not in data or data[tf] is None or len(data[tf]) < 50:
+                    # Fill with zeros if missing
+                    for feat in CORE_FEATURES:
+                        features[f'{tf.lower()}_{feat}'] = 0.0
+                    continue
 
-        # Full features for tradeable timeframes
-        for tf in ['M5', 'M15', 'H1', 'H4', 'D1']:
-            if tf not in data or data[tf] is None or len(data[tf]) < 50:
-                # Fill with zeros if missing
-                for feat in CORE_FEATURES:
-                    features[f'{tf.lower()}_{feat}'] = 0.0
-                continue
+                try:
+                    tf_df = data[tf].copy()
+                    tf_df = tf_df.set_index('time')
+                    prefix = tf.lower()
 
-            tf_df = data[tf].copy()
-            tf_df = tf_df.set_index('time')
-            prefix = tf.lower()
+                    # Compute all 25 features for this timeframe
+                    tf_features = self._compute_core_features(tf_df)
 
-            # Compute all 25 features for this timeframe
-            tf_features = self._compute_core_features(tf_df)
+                    # Align to primary timeframe by time index
+                    for feat_name, feat_values in tf_features.items():
+                        # Reindex to primary timeframe, forward fill, then fill remaining NaN with 0
+                        aligned = feat_values.reindex(primary_df.index, method='ffill').fillna(0)
+                        features[f'{prefix}_{feat_name}'] = aligned.values
+                except Exception as e:
+                    logger.warning(f"Feature computation failed for {tf}: {e}")
+                    for feat in CORE_FEATURES:
+                        features[f'{tf.lower()}_{feat}'] = 0.0
 
-            # Align to primary timeframe by time index
-            for feat_name, feat_values in tf_features.items():
-                # Reindex to primary timeframe, forward fill, then fill remaining NaN with 0
-                aligned = feat_values.reindex(primary_df.index, method='ffill').fillna(0)
-                features[f'{prefix}_{feat_name}'] = aligned.values
+            # Light features for context timeframes
+            for tf in ['M1', 'W1']:
+                if tf not in data or data[tf] is None or len(data[tf]) < 20:
+                    for feat in ['momentum', 'volatility', 'trend', 'rsi']:
+                        features[f'{tf.lower()}_{feat}'] = 0.0
+                    continue
 
-        # Light features for context timeframes
-        for tf in ['M1', 'W1']:
-            if tf not in data or data[tf] is None or len(data[tf]) < 20:
-                for feat in ['momentum', 'volatility', 'trend', 'rsi']:
-                    features[f'{tf.lower()}_{feat}'] = 0.0
-                continue
+                try:
+                    tf_df = data[tf].copy()
+                    tf_df = tf_df.set_index('time')
+                    prefix = tf.lower()
 
-            tf_df = data[tf].copy()
-            tf_df = tf_df.set_index('time')
-            prefix = tf.lower()
+                    # 4 context features
+                    features[f'{prefix}_momentum'] = self._compute_context_momentum(tf_df, primary_df.index)
+                    features[f'{prefix}_volatility'] = self._compute_context_volatility(tf_df, primary_df.index)
+                    features[f'{prefix}_trend'] = self._compute_context_trend(tf_df, primary_df.index)
+                    features[f'{prefix}_rsi'] = self._compute_context_rsi(tf_df, primary_df.index)
+                except Exception as e:
+                    logger.warning(f"Context feature computation failed for {tf}: {e}")
+                    for feat in ['momentum', 'volatility', 'trend', 'rsi']:
+                        features[f'{tf.lower()}_{feat}'] = 0.0
 
-            # 4 context features
-            features[f'{prefix}_momentum'] = self._compute_context_momentum(tf_df, primary_df.index)
-            features[f'{prefix}_volatility'] = self._compute_context_volatility(tf_df, primary_df.index)
-            features[f'{prefix}_trend'] = self._compute_context_trend(tf_df, primary_df.index)
-            features[f'{prefix}_rsi'] = self._compute_context_rsi(tf_df, primary_df.index)
+            # Reset index and add time back
+            features = features.reset_index(drop=True)  # Drop the datetime index
+            features['time'] = primary_times.values
 
-        # Reset index and add time back
-        features = features.reset_index(drop=True)  # Drop the datetime index
-        features['time'] = primary_times.values
+            n_features = len([c for c in features.columns if c != 'time'])
+            logger.info(f"Feature engineering complete: {n_features} features")
 
-        return features
+            return features
+
+        except Exception as e:
+            logger.error(f"Feature engineering failed: {e}", exc_info=True)
+            raise
 
     def _compute_context_momentum(self, tf_df: pd.DataFrame, target_index) -> np.ndarray:
         """Compute momentum for context timeframe."""

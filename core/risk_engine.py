@@ -207,6 +207,9 @@ class RiskManager:
         self._atr_history: Dict[str, List[float]] = {}
         self._atr_window = 100
 
+        # Daily reset tracking - prevents multiple resets per day
+        self._last_reset_date: Optional[str] = None
+
         logger.info(
             f"RiskManager initialized for {rules.firm_type.value}: "
             f"DD limit={rules.max_overall_drawdown_pct}%, "
@@ -1425,6 +1428,10 @@ class RiskManager:
             # Reset happens later today, use yesterday's date
             expected_date = (now - timedelta(days=1)).strftime("%Y-%m-%d")
 
+        # Check if we already reset for this date (prevents multiple resets)
+        if self._last_reset_date == expected_date:
+            return False
+
         return self.state.daily_date != expected_date
 
     def _reset_daily_tracking_tz(self):
@@ -1436,7 +1443,14 @@ class RiskManager:
         except ImportError:
             now = datetime.now()
 
-        logger.info(f"Daily reset triggered at {now.isoformat()}")
+        new_date = now.strftime("%Y-%m-%d")
+
+        # Prevent duplicate resets
+        if self._last_reset_date == new_date:
+            logger.debug(f"Daily reset already done for {new_date}, skipping")
+            return
+
+        logger.info(f"Daily reset triggered at {now.isoformat()} (5PM ET boundary crossed)")
 
         # Record yesterday's P&L for consistency rule
         if self.state.daily_pnl != 0:
@@ -1450,10 +1464,13 @@ class RiskManager:
                 logger.info(f"Qualifying trading day recorded: {daily_profit_pct:.2f}%")
 
         # Reset for new day
-        self.state.daily_date = now.strftime("%Y-%m-%d")
+        self.state.daily_date = new_date
         self.state.daily_starting_balance = self.state.current_balance
         self.state.daily_starting_equity = self.state.current_equity
         self.state.daily_pnl = 0.0
+
+        # Mark this date as reset
+        self._last_reset_date = new_date
 
     def _update_payout_eligibility(self):
         """Update payout eligibility based on consistency rule and trading days."""
