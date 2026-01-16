@@ -1,9 +1,12 @@
 # The5ers Account Configuration
 # The5ers High Stakes - $5K Account
 
+from config.symbols import get_mt5_symbols
+
 # Account Enable/Disable Toggle
 # BREACHED 2026-01-09 during London/NY overlap - DISABLED
 ENABLED = False  # Set to False to disable trading on this account
+BROKER = "the5ers"
 
 MT5_LOGIN = 25858994
 MT5_PASSWORD = "uylwRMPA~~11"
@@ -20,22 +23,11 @@ TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # =============================================================================
-# SYMBOLS - Forex Only (THE5ERS naming - no suffix)
+# SYMBOLS - Only symbols in training set (10 symbols from Dukascopy)
 # =============================================================================
-# Forex Only - Max leverage, tightest spreads, best liquidity
-
-SYMBOLS = [
-    "EURUSD",   # Most liquid, tightest spreads
-    "GBPUSD",   # Good volatility
-    "USDJPY",   # Session mover
-    "GBPJPY",   # Biggest mover (high volatility)
-    "AUDUSD",   # Commodity currency
-    "USDCAD",   # Oil correlated
-    "USDCHF",   # Safe haven
-    "EURJPY",   # Good trending
-    "EURGBP",   # Tight range
-    "NZDUSD",   # Commodity currency
-]
+SYMBOLS = get_mt5_symbols("the5ers")
+# Results in: ["EURUSD", "USDJPY", "GBPUSD", "USDCHF", "AUDUSD",
+#              "USDCAD", "EURJPY", "GBPJPY", "XAUUSD", "XAGUSD"]
 
 TIMEFRAME = "M15"
 SCAN_INTERVAL = 60

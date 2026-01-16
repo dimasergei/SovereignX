@@ -5,15 +5,18 @@ Sovereign V5 Multi-Timeframe GPU Training
 
 Train ML models on multi-timeframe data with DDP support.
 
+Data source: Dukascopy tick data resampled to OHLCV
+Training symbols: 10 (EURUSD, USDJPY, GBPUSD, USDCHF, AUDUSD, USDCAD, EURJPY, GBPJPY, XAUUSD, XAGUSD)
+
 Usage:
     # Single GPU
-    python train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+    python train_gpu.py --raw-data data/dukascopy/ohlcv/ohlcv_all.pkl
 
     # Multi-GPU (2 GPUs)
-    torchrun --nproc_per_node=2 train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+    torchrun --nproc_per_node=2 train_gpu.py --raw-data data/dukascopy/ohlcv/ohlcv_all.pkl
 
-    # Multi-GPU (3 GPUs)
-    torchrun --nproc_per_node=3 train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+    # Multi-GPU (4 GPUs)
+    torchrun --nproc_per_node=4 train_gpu.py --raw-data data/dukascopy/ohlcv/ohlcv_all.pkl
 """
 
 import os
@@ -69,6 +72,21 @@ def load_and_process_data(pkl_path):
     with open(pkl_path, 'rb') as f:
         raw_data = pickle.load(f)
 
+    # Import symbol validation
+    try:
+        from config.symbols import TRAINING_SYMBOLS
+    except ImportError:
+        # Fallback for training on remote machine without config module
+        TRAINING_SYMBOLS = [
+            "EURUSD", "USDJPY", "GBPUSD", "USDCHF", "AUDUSD",
+            "USDCAD", "EURJPY", "GBPJPY", "XAUUSD", "XAGUSD"
+        ]
+
+    # Validate symbols
+    for symbol in raw_data.keys():
+        if symbol not in TRAINING_SYMBOLS:
+            logger.warning(f'Symbol {symbol} not in TRAINING_SYMBOLS, will be skipped')
+
     from data.enhanced_feature_engineer import EnhancedFeatureEngineer
     engineer = EnhancedFeatureEngineer()
 
@@ -77,6 +95,10 @@ def load_and_process_data(pkl_path):
     all_features_list = []  # For computing normalization stats
 
     for symbol, tf_data in raw_data.items():
+        # Skip symbols not in training set
+        if symbol not in TRAINING_SYMBOLS:
+            logger.warning(f'Skipping {symbol} - not in TRAINING_SYMBOLS')
+            continue
         logger.info(f'Processing {symbol}...')
 
         # Use H1 as primary timeframe for training

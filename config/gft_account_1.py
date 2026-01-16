@@ -1,8 +1,11 @@
 # GFT Account 1 Configuration
 # GFT Instant GOAT Model - $10K Account
 
+from config.symbols import get_mt5_symbols
+
 # Account Enable/Disable Toggle
 ENABLED = True  # Set to True to enable trading on this account
+BROKER = "gft"
 
 MT5_LOGIN = 314329147
 MT5_PASSWORD = "e#sBIdI0sV"
@@ -18,19 +21,10 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# Forex Only - Max leverage (30:1), tightest spreads, best liquidity
-SYMBOLS = [
-    "EURUSD.x",   # Most liquid, tightest spreads
-    "GBPUSD.x",   # Good volatility
-    "USDJPY.x",   # Session mover
-    "GBPJPY.x",   # Biggest mover (high volatility)
-    "AUDUSD.x",   # Commodity currency
-    "USDCAD.x",   # Oil correlated
-    "USDCHF.x",   # Safe haven
-    "EURJPY.x",   # Good trending
-    "EURGBP.x",   # Tight range
-    "NZDUSD.x",   # Commodity currency
-]
+# Forex + Metals - Only symbols in training set (10 symbols from Dukascopy)
+SYMBOLS = get_mt5_symbols("gft")
+# Results in: ["EURUSD.x", "USDJPY.x", "GBPUSD.x", "USDCHF.x", "AUDUSD.x",
+#              "USDCAD.x", "EURJPY.x", "GBPJPY.x", "XAUUSD.x", "XAGUSD.x"]
 TIMEFRAME = "M15"
 SCAN_INTERVAL = 60
 

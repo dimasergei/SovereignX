@@ -38,6 +38,7 @@ from data import MT5DataFetcher, FeatureEngineer
 from signals import SignalGenerator, TradingSignal
 from models import RegimeDetector, MeanReversionModel, EnsembleMetaLearner
 from monitoring import TelegramNotifier, TelegramConfig, AlertLevel
+from config.symbols import is_valid_symbol
 
 # Continuous learning imports (optional)
 try:
@@ -507,6 +508,11 @@ class BaseTradingBot(ABC):
     
     def _analyze_and_trade(self, symbol: str):
         """Analyze symbol and execute trades if signal."""
+        # Validate symbol is in trained set
+        if not is_valid_symbol(symbol):
+            logger.warning(f"Skipping {symbol} - not in trained symbol set")
+            return
+
         try:
             # Get historical data
             df = self.data_fetcher.get_historical_bars(

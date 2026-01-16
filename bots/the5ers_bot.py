@@ -37,6 +37,7 @@ from core.position_sizer import PositionSizer
 from monitoring import TelegramConfig, AlertLevel
 from bots.base_bot import BaseTradingBot
 from signals.trend_filter import TrendFilter, TrendDirection
+from config.symbols import get_mt5_symbols
 
 
 # Default configuration (used if no config file provided)
@@ -44,13 +45,14 @@ DEFAULT_CONFIG = {
     'ACCOUNT_NAME': 'The5ers_Account',
     'ACCOUNT_SIZE': 5000.0,
     'FIRM': 'The5ers',
+    'BROKER': 'the5ers',
     'MT5_LOGIN': 87654321,
     'MT5_PASSWORD': 'your_password',
     'MT5_SERVER': 'The5ers-Server',
     'MT5_PATH': r'C:\Program Files\MetaTrader 5\terminal64.exe',
     'TELEGRAM_TOKEN': '',
     'TELEGRAM_CHAT_IDS': [],
-    'SYMBOLS': ['XAUUSD', 'XAGUSD', 'NAS100', 'UK100', 'SPX500', 'EURUSD'],
+    'SYMBOLS': get_mt5_symbols('the5ers'),  # Only trained symbols (10)
     'TIMEFRAME': 'M5',
     'SCAN_INTERVAL': 60,
     'MAX_DRAWDOWN_PERCENT': 8.5,
