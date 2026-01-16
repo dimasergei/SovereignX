@@ -42,7 +42,7 @@ def validate_models(models_dir: str = "models/") -> bool:
     # 1. Check all required files exist
     print("1. Checking required files...")
     required_files = {
-        'mamba2.pt': 'FinancialMamba2 model',
+        'mamba.pt': 'FinancialMamba model',
         'hirevae.pt': 'HireVAE regime model',
         'meta.pt': 'Meta learner model',
         'hirevae_norm.npz': 'Normalization stats',
@@ -113,38 +113,36 @@ def validate_models(models_dir: str = "models/") -> bool:
     # 4. Test model inference
     print("4. Testing model inference...")
 
-    # Test Mamba2
-    mamba_path = models_dir / 'mamba2.pt'
+    # Test Mamba
+    mamba_path = models_dir / 'mamba.pt'
     if mamba_path.exists():
         try:
-            from models.temporal.mamba_ssm_financial import FinancialMamba2
-            model = FinancialMamba2.load(mamba_path, device='cpu')
+            from models.temporal.mamba_financial import FinancialMamba
+            model = FinancialMamba.load(mamba_path)
             model.eval()
 
             # Create dummy input
             dummy_input = torch.randn(1, 64, 133)  # batch=1, seq=64, features=133
             with torch.no_grad():
-                output = model(dummy_input, timeframe='H1')
+                direction_logits, confidence = model(dummy_input)
 
             # Check output shape and values
-            if 'direction' not in output:
-                issues.append("Mamba2 output missing 'direction' key")
+            if direction_logits.shape != (1, 3):
+                issues.append(f"Mamba direction shape {direction_logits.shape}, expected (1, 3)")
+            elif torch.isnan(direction_logits).any():
+                issues.append("Mamba output contains NaN")
+            elif torch.isinf(direction_logits).any():
+                issues.append("Mamba output contains Inf")
+            elif confidence.shape != (1, 1):
+                issues.append(f"Mamba confidence shape {confidence.shape}, expected (1, 1)")
             else:
-                direction = output['direction']
-                if direction.shape != (1, 3):
-                    issues.append(f"Mamba2 direction shape {direction.shape}, expected (1, 3)")
-                elif torch.isnan(direction).any():
-                    issues.append("Mamba2 output contains NaN")
-                elif torch.isinf(direction).any():
-                    issues.append("Mamba2 output contains Inf")
-                else:
-                    print("   ✓ Mamba2 inference OK")
+                print("   ✓ Mamba inference OK")
 
         except Exception as e:
-            issues.append(f"Mamba2 inference failed: {e}")
-            print(f"   ✗ Mamba2 inference failed: {e}")
+            issues.append(f"Mamba inference failed: {e}")
+            print(f"   ✗ Mamba inference failed: {e}")
     else:
-        print("   ✗ Mamba2 model not found")
+        print("   ✗ Mamba model not found")
 
     # Test HireVAE
     hirevae_path = models_dir / 'hirevae.pt'

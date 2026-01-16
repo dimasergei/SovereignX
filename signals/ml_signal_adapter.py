@@ -35,15 +35,16 @@ class MLSignalAdapter:
         logger.info(f'MLSignalAdapter initialized on {self.device}')
 
     def _load_models(self):
-        # Mamba2 (required)
-        mamba_path = self.model_dir / 'mamba2.pt'
+        # Mamba (required)
+        mamba_path = self.model_dir / 'mamba.pt'
         if mamba_path.exists():
-            from models.temporal.mamba_ssm_financial import FinancialMamba2
-            self.mamba = FinancialMamba2.load(mamba_path, device=self.device)
+            from models.temporal.mamba_financial import FinancialMamba
+            self.mamba = FinancialMamba.load(mamba_path)
+            self.mamba = self.mamba.to(self.device)
             self.mamba.eval()
-            logger.info(f'Loaded Mamba2 from {mamba_path}')
+            logger.info(f'Loaded FinancialMamba from {mamba_path}')
         else:
-            raise FileNotFoundError(f'Mamba2 model not found at {mamba_path}')
+            raise FileNotFoundError(f'Mamba model not found at {mamba_path}')
 
         # HireVAE (optional)
         hirevae_path = self.model_dir / 'hirevae.pt'
@@ -127,12 +128,17 @@ class MLSignalAdapter:
         X = torch.FloatTensor(X).unsqueeze(0).to(self.device)
 
         with torch.no_grad():
-            mamba_pred = self.mamba.predict(X, timeframe=timeframe)
+            mamba_pred = self.mamba.predict(X)
 
-        direction = mamba_pred['direction'].item()
-        magnitude = mamba_pred['magnitude'].item()
-        confidence = mamba_pred['confidence'].item()
-        probs = mamba_pred['probs'].cpu().numpy().squeeze()
+        # FinancialMamba returns: direction (class idx 0,1,2), confidence, probabilities
+        direction_idx = int(mamba_pred['direction'][0])
+        # Map class index to direction: 0=Sell(-1), 1=Hold(0), 2=Buy(1)
+        direction_map = {0: -1, 1: 0, 2: 1}
+        direction = direction_map.get(direction_idx, 0)
+        confidence = float(mamba_pred['confidence'][0])
+        probs = mamba_pred['probabilities'][0]
+        # Estimate magnitude from probability strength (max prob - 1/3)
+        magnitude = float(max(probs) - 1/3)
 
         regime = 0
         if self.hirevae is not None:
