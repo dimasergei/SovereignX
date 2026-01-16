@@ -1,17 +1,18 @@
 """
-GFT Bot - Goat Funded Trader Bot with London Breakout Strategy.
+GFT Bot - Goat Funded Trader Bot with ICT/Smart Money Concepts Strategy.
 
 Standalone bot file for GFT Instant Funding GOAT Model accounts.
 
-LONDON BREAKOUT STRATEGY:
-- Asian session: 00:00-07:00 UTC (marks high/low)
-- Entry window: 07:00-10:00 UTC (London open)
-- Long: price breaks Asian high + 5 pips
-- Short: price breaks Asian low - 5 pips
-- TP: 1.5x Asian range (min 20, max 50 pips)
-- SL: Opposite side of range + 5 pips
-- Time stop: 17:00 UTC
-- Skip Monday/Friday, range 15-50 pips
+ICT SMART MONEY CONCEPTS STRATEGY:
+- Asian session: 00:00-05:00 UTC (marks range, identifies liquidity)
+- London Kill Zone: 08:00-10:00 UTC (primary trading window)
+- NY Kill Zone: 14:30-16:30 UTC (secondary trading window)
+- Entry: Liquidity sweep + MSS + FVG/OB retest
+- TP: Opposite liquidity level
+- SL: Beyond swept level + buffer
+- Minimum R:R = 1:2
+- Skip Monday Asian, Friday NY
+- One trade per symbol per kill zone
 
 CRITICAL GFT RULES (DO NOT MODIFY):
 - Max overall drawdown: 6% (trailing from EQUITY high water mark)
@@ -48,7 +49,7 @@ from core.market_hours import is_market_open
 from core.position_sizer import PositionSizer
 from monitoring import TelegramConfig, AlertLevel
 from bots.base_bot import BaseTradingBot
-from signals.london_breakout import LondonBreakout, BreakoutSignal
+from signals.ict_strategy import ICTStrategy, ICTSignal
 
 
 # Default configuration (used if no config file provided)
@@ -63,19 +64,25 @@ DEFAULT_CONFIG = {
     'MT5_PATH': r'C:\Program Files\MetaTrader 5\terminal64.exe',
     'TELEGRAM_TOKEN': '',
     'TELEGRAM_CHAT_IDS': [],
-    # London Breakout: Only major forex pairs
+    # ICT Strategy: Major forex pairs
     'SYMBOLS': ['EURUSD.x', 'GBPUSD.x', 'USDJPY.x'],
-    'STRATEGY': 'london_breakout',
-    'TIMEFRAME': 'M5',
-    'SCAN_INTERVAL': 30,  # Scan every 30 seconds during entry window
+    'STRATEGY': 'ict',
+    'TIMEFRAMES': ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'],  # Multi-timeframe
+    'SCAN_INTERVAL': 15,  # Scan every 15 seconds during kill zones
     'MAX_DRAWDOWN_PERCENT': 5.0,
     'DAILY_LOSS_PERCENT': 2.5,
     'MAX_POSITIONS': 3,
     'RISK_PER_TRADE': 0.5,  # 0.5% risk per trade
-    'MAX_TRADES_PER_DAY': 3,  # One per symbol
+    'MAX_TRADES_PER_SESSION': 1,  # One per symbol per kill zone
     'DEFAULT_EXECUTION_STYLE': 'market',
     'SLIPPAGE_TOLERANCE': 10,
     'MAX_RETRIES': 3,
+    # ICT Parameters
+    'MIN_ASIAN_RANGE_PIPS': 10,
+    'MAX_ASIAN_RANGE_PIPS': 50,
+    'MIN_RR_RATIO': 2.0,
+    'SWEEP_BUFFER_PIPS': 5,
+    'FVG_MIN_SIZE_PIPS': 3,
 }
 
 
@@ -184,12 +191,14 @@ def validate_config(config: Dict[str, Any]) -> bool:
 
 class GFTBot(BaseTradingBot):
     """
-    GFT-specific trading bot with London Breakout strategy.
+    GFT-specific trading bot with ICT/Smart Money Concepts strategy.
 
-    LONDON BREAKOUT STRATEGY:
-    - Asian session: 00:00-07:00 UTC (marks high/low)
-    - Entry window: 07:00-10:00 UTC (London open)
-    - Breakout trades with fixed TP/SL based on range size
+    ICT SMART MONEY CONCEPTS:
+    - Asian session: 00:00-05:00 UTC (marks range, identifies liquidity)
+    - London Kill Zone: 08:00-10:00 UTC (primary)
+    - NY Kill Zone: 14:30-16:30 UTC (secondary)
+    - Entry: Liquidity sweep + MSS + FVG/OB retest
+    - Minimum R:R = 1:2
 
     CRITICAL GFT LIMITS:
     - 6% max total DD (trailing from equity HWM)
@@ -199,7 +208,7 @@ class GFTBot(BaseTradingBot):
 
     def __init__(self, config: Dict[str, Any], paper_mode: bool = False):
         """
-        Initialize GFT Bot with config.
+        Initialize GFT Bot with ICT strategy.
 
         Args:
             config: Configuration dictionary
@@ -239,16 +248,17 @@ class GFTBot(BaseTradingBot):
         # Log strategy and limits on startup
         logger = logging.getLogger(__name__)
         logger.info("=" * 60)
-        logger.info("GFT BOT - LONDON BREAKOUT STRATEGY")
+        logger.info("GFT BOT - ICT SMART MONEY CONCEPTS")
         logger.info("=" * 60)
         logger.info(f"  Account: {config['ACCOUNT_NAME']}")
         logger.info(f"  Paper Mode: {paper_mode}")
-        logger.info(f"  Strategy: {config.get('STRATEGY', 'london_breakout')}")
+        logger.info(f"  Strategy: {config.get('STRATEGY', 'ict')}")
         logger.info(f"  Symbols: {config['SYMBOLS']}")
         logger.info(f"  Risk per Trade: {config.get('RISK_PER_TRADE', 0.5)}%")
-        logger.info(f"  Max Trades/Day: {config.get('MAX_TRADES_PER_DAY', 3)}")
-        logger.info("  Entry Window: 07:00-10:00 UTC")
-        logger.info("  Time Stop: 17:00 UTC")
+        logger.info(f"  Min R:R Ratio: {config.get('MIN_RR_RATIO', 2.0)}")
+        logger.info("  Kill Zones (UTC):")
+        logger.info("    - London: 08:00-10:00")
+        logger.info("    - NY: 14:30-16:30")
         logger.info("=" * 60)
         logger.info(f"  Max Total DD: {firm_rules.max_overall_drawdown_pct}%")
         logger.info(f"  Max Daily DD: {firm_rules.max_daily_loss_pct}%")
@@ -272,8 +282,8 @@ class GFTBot(BaseTradingBot):
             symbols=config['SYMBOLS'],
             state_file=state_file,
             telegram_config=telegram_config,
-            scan_interval_seconds=config.get('SCAN_INTERVAL', 30),
-            timeframe=config.get('TIMEFRAME', 'M5'),
+            scan_interval_seconds=config.get('SCAN_INTERVAL', 15),
+            timeframe='M5',  # Primary timeframe for ICT
         )
 
         # Store execution settings
@@ -281,10 +291,17 @@ class GFTBot(BaseTradingBot):
         self.slippage_tolerance = config.get('SLIPPAGE_TOLERANCE', 10)
         self.max_retries = config.get('MAX_RETRIES', 3)
 
-        # London Breakout Strategy
-        self.strategy = LondonBreakout()
-        self.risk_per_trade = config.get('RISK_PER_TRADE', 0.5)  # 0.5% per trade
-        self.max_trades_per_day = config.get('MAX_TRADES_PER_DAY', 3)
+        # ICT Strategy with config parameters
+        ict_config = {
+            'MIN_ASIAN_RANGE_PIPS': config.get('MIN_ASIAN_RANGE_PIPS', 10),
+            'MAX_ASIAN_RANGE_PIPS': config.get('MAX_ASIAN_RANGE_PIPS', 50),
+            'MIN_RR_RATIO': config.get('MIN_RR_RATIO', 2.0),
+            'SWEEP_BUFFER_PIPS': config.get('SWEEP_BUFFER_PIPS', 5),
+            'FVG_MIN_SIZE_PIPS': config.get('FVG_MIN_SIZE_PIPS', 3),
+        }
+        self.strategy = ICTStrategy(ict_config)
+        self.risk_per_trade = config.get('RISK_PER_TRADE', 0.5)
+        self.timeframes = config.get('TIMEFRAMES', ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'])
 
         # Position sizing
         self.position_sizer = PositionSizer(
@@ -293,7 +310,7 @@ class GFTBot(BaseTradingBot):
             min_risk_pct=self.risk_per_trade
         )
 
-        # Track position open times for time-based exits: {ticket: open_time}
+        # Track position open times: {ticket: open_time}
         self._position_open_times: Dict[int, datetime] = {}
 
         # Track trades today for logging
@@ -363,15 +380,47 @@ class GFTBot(BaseTradingBot):
 
         return super()._update_account_state()
 
+    def _fetch_multi_timeframe_data(self, symbol: str) -> Dict[str, Any]:
+        """
+        Fetch data for all required timeframes.
+
+        Returns:
+            Dict with timeframe keys and DataFrame values
+        """
+        data = {}
+        tf_bars = {
+            'M1': 500,
+            'M5': 500,
+            'M15': 200,
+            'H1': 100,
+            'H4': 50,
+            'D1': 30
+        }
+
+        for tf in self.timeframes:
+            try:
+                bars = tf_bars.get(tf, 100)
+                df = self.data_fetcher.get_historical_bars(symbol, tf, bars)
+                if not df.empty:
+                    data[tf] = df
+            except Exception as e:
+                logging.getLogger(__name__).debug(f"[{symbol}] Failed to fetch {tf}: {e}")
+
+        return data
+
     def _analyze_and_trade(self, symbol: str):
         """
-        Analyze symbol using London Breakout strategy and execute trades.
+        Analyze symbol using ICT Smart Money Concepts and execute trades.
 
-        LONDON BREAKOUT RULES:
-        - Asian session: 00:00-07:00 UTC (marks high/low)
-        - Entry window: 07:00-10:00 UTC (London open)
-        - Long: price breaks Asian high + 5 pips
-        - Short: price breaks Asian low - 5 pips
+        ICT FLOW:
+        1. Get HTF bias (H4/D1)
+        2. Check kill zone active
+        3. Mark Asian range
+        4. Find liquidity levels
+        5. Detect liquidity sweep
+        6. Confirm with MSS
+        7. Find entry zone (FVG/OB)
+        8. Execute if in correct zone
         """
         if self.paper_mode:
             self._paper_analyze_and_trade(symbol)
@@ -385,28 +434,17 @@ class GFTBot(BaseTradingBot):
             return
 
         try:
-            # Get historical data (need M5 bars for Asian range calculation)
-            df = self.data_fetcher.get_historical_bars(
-                symbol, self.timeframe, 500
-            )
+            # Fetch multi-timeframe data
+            data = self._fetch_multi_timeframe_data(symbol)
 
-            if df.empty or len(df) < 100:
-                logger.debug(f"[{symbol}] Insufficient data ({len(df) if not df.empty else 0} bars)")
+            if 'M5' not in data or data['M5'].empty:
+                logger.debug(f"[{symbol}] Insufficient M5 data")
                 return
 
-            # Get current price
-            import MetaTrader5 as mt5
-            tick = mt5.symbol_info_tick(symbol)
-            if tick is None:
-                logger.warning(f"[{symbol}] Could not get current price")
-                return
+            # Generate ICT signal
+            signal = self.strategy.generate_signal(symbol, data)
 
-            current_price = (tick.bid + tick.ask) / 2
-
-            # Check for breakout signal
-            signal = self.strategy.check_breakout(symbol, current_price, df)
-
-            # Skip if no breakout
+            # Skip if no signal
             if signal.action == 'neutral':
                 logger.debug(f"[{symbol}] {signal.reason}")
                 return
@@ -442,10 +480,11 @@ class GFTBot(BaseTradingBot):
                 return
 
             # Validate trade with risk manager
+            direction = 'buy' if signal.action == 'buy' else 'sell'
             valid, violation, msg = self.risk_manager.validate_trade(
                 symbol=symbol,
                 lot_size=lots,
-                direction=signal.action,
+                direction=direction,
                 entry_price=signal.entry_price,
                 stop_loss=signal.stop_loss,
                 take_profit=signal.take_profit
@@ -456,26 +495,28 @@ class GFTBot(BaseTradingBot):
                 return
 
             # Execute trade
-            logger.info(f"[{symbol}] BREAKOUT {signal.action.upper()}: Entry={signal.entry_price:.5f}, "
-                       f"SL={signal.stop_loss:.5f}, TP={signal.take_profit:.5f}, Lots={lots}")
+            logger.info(
+                f"[{symbol}] ICT ENTRY: {signal.action.upper()} @ {signal.entry_price:.5f}\n"
+                f"  Confluence: {signal.confluence}\n"
+                f"  SL: {signal.stop_loss:.5f} | TP: {signal.take_profit:.5f}\n"
+                f"  R:R = 1:{signal.r_r_ratio:.1f} | Lots: {lots}"
+            )
 
             plan = self.executor.create_plan(
                 symbol=symbol,
-                direction="buy" if signal.action == "long" else "sell",
+                direction=direction,
                 size=lots,
                 stop_loss=signal.stop_loss,
                 take_profit=signal.take_profit,
-                comment=f"LB_{signal.action}"
+                comment=f"ICT_{signal.entry_type}_{signal.kill_zone}"
             )
 
             result = self.executor.execute(plan)
 
             if result.success:
-                # Mark as traded today
-                self.strategy.mark_traded(symbol)
                 self._trades_executed_today += 1
 
-                # Track position for time-based exit
+                # Track position for monitoring
                 if result.ticket:
                     self._track_position_open(result.ticket)
 
@@ -483,12 +524,13 @@ class GFTBot(BaseTradingBot):
 
                 if self.telegram:
                     self.telegram.send_alert(
-                        f"BREAKOUT {signal.action.upper()} {symbol}\n"
+                        f"ICT {signal.action.upper()} {symbol}\n"
                         f"Entry: {signal.entry_price:.5f}\n"
                         f"SL: {signal.stop_loss:.5f}\n"
                         f"TP: {signal.take_profit:.5f}\n"
-                        f"Lots: {lots}\n"
-                        f"Range: {signal.range_pips:.1f} pips",
+                        f"R:R: 1:{signal.r_r_ratio:.1f}\n"
+                        f"Confluence: {', '.join(signal.confluence)}\n"
+                        f"Kill Zone: {signal.kill_zone}",
                         level=AlertLevel.SUCCESS
                     )
             else:
@@ -499,11 +541,11 @@ class GFTBot(BaseTradingBot):
 
     def _paper_analyze_and_trade(self, symbol: str):
         """
-        Paper trading with London Breakout strategy.
+        Paper trading with ICT Smart Money Concepts strategy.
 
         Simulates the complete trading flow:
-        1. Asian range calculation
-        2. Breakout detection
+        1. Multi-timeframe data fetch
+        2. ICT signal generation
         3. Position sizing
         4. Risk checks
         """
@@ -515,22 +557,17 @@ class GFTBot(BaseTradingBot):
             return
 
         try:
-            # Get historical data
-            df = self.data_fetcher.get_historical_bars(
-                symbol, self.timeframe, 500
-            )
+            # Fetch multi-timeframe data
+            data = self._fetch_multi_timeframe_data(symbol)
 
-            if df.empty or len(df) < 100:
-                logger.debug(f"[{symbol}] Insufficient data ({len(df) if not df.empty else 0} bars)")
+            if 'M5' not in data or data['M5'].empty:
+                logger.debug(f"[{symbol}] Insufficient M5 data")
                 return
 
-            # Get current price from latest bar
-            current_price = df['close'].iloc[-1]
+            # Generate ICT signal
+            signal = self.strategy.generate_signal(symbol, data)
 
-            # Check for breakout signal
-            signal = self.strategy.check_breakout(symbol, current_price, df)
-
-            # Skip if no breakout
+            # Skip if no signal
             if signal.action == 'neutral':
                 logger.debug(f"[{symbol}] {signal.reason}")
                 return
@@ -550,7 +587,7 @@ class GFTBot(BaseTradingBot):
                 max_drawdown_pct=self.firm_rules.max_overall_drawdown_pct,
                 stop_loss_pct=sl_pct,
                 signal_confidence=signal.confidence,
-                regime=0,  # Breakout strategy doesn't use ML regime
+                regime=0,  # ICT doesn't use ML regime
                 trend_strength=1.0
             )
 
@@ -559,25 +596,25 @@ class GFTBot(BaseTradingBot):
                 logger.warning(f"[{symbol}] BLOCKED - position size zero ({position_info.reason})")
                 return
 
-            # Mark as traded today
-            self.strategy.mark_traded(symbol)
             self._trades_executed_today += 1
 
-            # Log the breakout signal
+            # Log the ICT signal
             logger.info(
-                f"[PAPER] BREAKOUT {signal.action.upper()} {symbol} @ {signal.entry_price:.5f}\n"
-                f"  Asian Range: {signal.asian_low:.5f} - {signal.asian_high:.5f} ({signal.range_pips:.1f} pips)\n"
-                f"  SL: {signal.stop_loss:.5f}, TP: {signal.take_profit:.5f}\n"
+                f"[PAPER] ICT {signal.action.upper()} {symbol} @ {signal.entry_price:.5f}\n"
+                f"  Confluence: {signal.confluence}\n"
+                f"  SL: {signal.stop_loss:.5f} | TP: {signal.take_profit:.5f}\n"
+                f"  R:R = 1:{signal.r_r_ratio:.1f} | Kill Zone: {signal.kill_zone}\n"
                 f"  Risk: {position_info.risk_pct:.2f}%"
             )
 
             if self.telegram:
                 self.telegram.send_alert(
-                    f"[PAPER] BREAKOUT {signal.action.upper()} {symbol}\n"
+                    f"[PAPER] ICT {signal.action.upper()} {symbol}\n"
                     f"Entry: {signal.entry_price:.5f}\n"
                     f"SL: {signal.stop_loss:.5f}\n"
                     f"TP: {signal.take_profit:.5f}\n"
-                    f"Range: {signal.range_pips:.1f} pips\n"
+                    f"R:R: 1:{signal.r_r_ratio:.1f}\n"
+                    f"Confluence: {', '.join(signal.confluence)}\n"
                     f"Risk: {position_info.risk_pct:.2f}%",
                     level=AlertLevel.INFO
                 )
@@ -667,19 +704,18 @@ class GFTBot(BaseTradingBot):
                 )
 
     # =========================================================================
-    # LONDON BREAKOUT TIME MANAGEMENT
+    # ICT KILL ZONE TIME MANAGEMENT
     # =========================================================================
 
-    def _is_in_entry_window(self) -> bool:
-        """Check if current time is in the London Breakout entry window (07:00-10:00 UTC)."""
-        now_utc = datetime.now(pytz.UTC)
-        current_time = now_utc.time()
-        return time(7, 0) <= current_time < time(10, 0)
+    def _is_in_kill_zone(self) -> bool:
+        """Check if current time is in an ICT kill zone."""
+        kz = self.strategy.check_kill_zone()
+        return kz.get('active', False)
 
-    def _is_past_time_stop(self) -> bool:
-        """Check if current time is past the time stop (17:00 UTC)."""
-        now_utc = datetime.now(pytz.UTC)
-        return now_utc.time() >= time(17, 0)
+    def _get_current_kill_zone(self) -> Optional[str]:
+        """Get the current kill zone name if active."""
+        kz = self.strategy.check_kill_zone()
+        return kz.get('zone') if kz.get('active') else None
 
     def _get_sleep_duration(self) -> int:
         """
@@ -691,66 +727,36 @@ class GFTBot(BaseTradingBot):
         now_utc = datetime.now(pytz.UTC)
         current_time = now_utc.time()
 
-        # During entry window (07:00-10:00 UTC): scan frequently
-        if time(7, 0) <= current_time < time(10, 0):
-            return self.scan_interval  # 30 seconds default
+        # During London kill zone (08:00-10:00 UTC): scan frequently
+        if time(8, 0) <= current_time < time(10, 0):
+            return self.scan_interval  # 15 seconds default
 
-        # During Asian session (00:00-07:00 UTC): moderate frequency
-        if time(0, 0) <= current_time < time(7, 0):
+        # During NY kill zone (14:30-16:30 UTC): scan frequently
+        if time(14, 30) <= current_time < time(16, 30):
+            return self.scan_interval
+
+        # During Asian session (00:00-05:00 UTC): moderate frequency
+        if time(0, 0) <= current_time < time(5, 0):
             return 300  # 5 minutes
 
-        # After time stop (17:00+ UTC): long sleep until next Asian session
-        if current_time >= time(17, 0):
+        # Between kill zones: moderate frequency (monitor positions)
+        if time(10, 0) <= current_time < time(14, 30):
+            return 120  # 2 minutes
+
+        # After NY close (16:30+ UTC): long sleep
+        if current_time >= time(16, 30):
             return 600  # 10 minutes
 
-        # Between 10:00-17:00 UTC: moderate frequency (monitor positions)
-        return 120  # 2 minutes
+        # Default
+        return 120
 
     def _check_time_based_exits(self):
         """
-        Check for positions that should be closed at time stop (17:00 UTC).
-        London Breakout rule: close all positions at 17:00 UTC.
+        ICT positions don't have fixed time stops.
+        They run until TP/SL hit. This is intentional per ICT methodology.
         """
-        logger = logging.getLogger(__name__)
-
-        if not self.connector or self.paper_mode:
-            return
-
-        # Only check after time stop
-        if not self._is_past_time_stop():
-            return
-
-        try:
-            positions = self.connector.get_positions()
-            now_utc = datetime.now(pytz.UTC)
-
-            for pos in positions:
-                ticket = pos.get('ticket')
-                symbol = pos.get('symbol', 'UNKNOWN')
-                pnl = pos.get('profit', 0)
-
-                # Check if this is a London Breakout position (by comment)
-                comment = pos.get('comment', '')
-                if 'LB_' in comment:
-                    logger.info(f"[{symbol}] TIME STOP: Closing position at 17:00 UTC, P&L=${pnl:.2f}")
-
-                    # Close position
-                    if hasattr(self, 'executor') and self.executor:
-                        self.executor.close_position(ticket, "time_stop_17utc")
-
-                    # Clean up tracking
-                    if ticket in self._position_open_times:
-                        del self._position_open_times[ticket]
-
-                    if self.telegram:
-                        self.telegram.send_alert(
-                            f"Time Stop Exit: {symbol}\n"
-                            f"17:00 UTC reached\n"
-                            f"P&L: ${pnl:.2f}",
-                            level=AlertLevel.INFO
-                        )
-        except Exception as e:
-            logger.error(f"Error checking time-based exits: {e}")
+        # ICT positions hold until TP or SL - no time-based exits
+        pass
 
     def _track_position_open(self, ticket: int):
         """Track when a position was opened for time-based exits."""
