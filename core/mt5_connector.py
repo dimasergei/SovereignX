@@ -20,7 +20,7 @@ except ImportError:
 import time
 import threading
 import logging
-from typing import Optional, Dict, Any, Callable
+from typing import Optional, Dict, Any, Callable, List, Tuple
 from datetime import datetime
 from dataclasses import dataclass
 from enum import Enum
@@ -681,6 +681,239 @@ class MT5Connector:
             "volume": result.volume,
             "message": "Order executed successfully"
         }
+
+    def place_limit_order(
+        self,
+        symbol: str,
+        direction: str,
+        volume: float,
+        limit_price: float,
+        sl: float = None,
+        tp: float = None,
+        expiry_minutes: int = 60,
+        magic: int = 0,
+        comment: str = ""
+    ) -> Dict[str, Any]:
+        """
+        Place a pending limit order.
+
+        Args:
+            symbol: Trading symbol (e.g., "EURUSD.x")
+            direction: "buy" or "sell"
+            volume: Position size in lots
+            limit_price: Limit order price
+            sl: Stop loss price
+            tp: Take profit price
+            expiry_minutes: Order expiry in minutes (default 60)
+            magic: Magic number for EA identification
+            comment: Order comment
+
+        Returns:
+            Dict with order result: {success, ticket, message, ...}
+        """
+        if not self.ensure_connected():
+            return {"success": False, "message": "Not connected to MT5", "ticket": None}
+
+        # Normalize direction
+        direction_lower = direction.lower()
+        if direction_lower in ("buy", "long"):
+            order_type = mt5.ORDER_TYPE_BUY_LIMIT
+        elif direction_lower in ("sell", "short"):
+            order_type = mt5.ORDER_TYPE_SELL_LIMIT
+        else:
+            return {"success": False, "message": f"Invalid direction: {direction}", "ticket": None}
+
+        # Ensure symbol is selected
+        if not mt5.symbol_select(symbol, True):
+            return {"success": False, "message": f"Symbol {symbol} not available", "ticket": None}
+
+        # Get symbol info
+        symbol_info = mt5.symbol_info(symbol)
+        if symbol_info is None:
+            return {"success": False, "message": f"Cannot get info for {symbol}", "ticket": None}
+
+        # Calculate expiration time
+        from datetime import datetime, timedelta
+        expiry_time = datetime.now() + timedelta(minutes=expiry_minutes)
+
+        # Determine the correct filling mode
+        filling_mode = self._get_filling_mode(symbol_info)
+
+        # Sanitize comment
+        if comment:
+            safe_comment = ''.join(c for c in str(comment) if c.isalnum() or c in '_ -')
+            safe_comment = safe_comment[:31]
+        else:
+            safe_comment = "SV5_LIMIT"
+
+        # Build order request
+        request = {
+            "action": mt5.TRADE_ACTION_PENDING,
+            "symbol": symbol,
+            "volume": float(volume),
+            "type": order_type,
+            "price": float(limit_price),
+            "magic": magic,
+            "comment": safe_comment,
+            "type_time": mt5.ORDER_TIME_SPECIFIED,
+            "expiration": expiry_time,
+            "type_filling": filling_mode,
+        }
+
+        # Add SL/TP if specified
+        if sl is not None and sl > 0:
+            request["sl"] = float(sl)
+        if tp is not None and tp > 0:
+            request["tp"] = float(tp)
+
+        # Send order
+        logger.info(
+            f"Placing limit order: {direction.upper()} LIMIT {volume} {symbol} @ {limit_price:.5f} "
+            f"(expires: {expiry_time.isoformat()})"
+        )
+        result = mt5.order_send(request)
+
+        if result is None:
+            error = mt5.last_error()
+            logger.error(f"Limit order failed: {error}")
+            return {"success": False, "message": f"Limit order failed: {error}", "ticket": None}
+
+        if result.retcode != mt5.TRADE_RETCODE_DONE:
+            logger.error(f"Limit order rejected: {result.retcode} - {result.comment}")
+            return {
+                "success": False,
+                "message": f"Limit order rejected: {result.comment}",
+                "retcode": result.retcode,
+                "ticket": None
+            }
+
+        logger.info(f"Limit order placed: ticket={result.order}, price={limit_price:.5f}")
+        return {
+            "success": True,
+            "ticket": result.order,
+            "price": limit_price,
+            "volume": volume,
+            "expiry": expiry_time,
+            "message": "Limit order placed successfully"
+        }
+
+    def cancel_order(self, ticket: int) -> Dict[str, Any]:
+        """
+        Cancel a pending order.
+
+        Args:
+            ticket: Order ticket to cancel
+
+        Returns:
+            Dict with result: {success, message}
+        """
+        if not self.ensure_connected():
+            return {"success": False, "message": "Not connected to MT5"}
+
+        # Build cancel request
+        request = {
+            "action": mt5.TRADE_ACTION_REMOVE,
+            "order": ticket,
+        }
+
+        logger.info(f"Cancelling order: ticket={ticket}")
+        result = mt5.order_send(request)
+
+        if result is None:
+            error = mt5.last_error()
+            logger.error(f"Order cancel failed: {error}")
+            return {"success": False, "message": f"Cancel failed: {error}"}
+
+        if result.retcode != mt5.TRADE_RETCODE_DONE:
+            logger.error(f"Order cancel rejected: {result.retcode} - {result.comment}")
+            return {
+                "success": False,
+                "message": f"Cancel rejected: {result.comment}",
+                "retcode": result.retcode
+            }
+
+        logger.info(f"Order cancelled: ticket={ticket}")
+        return {"success": True, "message": "Order cancelled successfully"}
+
+    def get_pending_orders(self, symbol: str = None) -> List[Dict[str, Any]]:
+        """
+        Get all pending orders (optionally filtered by symbol).
+
+        Args:
+            symbol: Optional symbol filter
+
+        Returns:
+            List of pending order dicts with: ticket, symbol, type, volume, price, sl, tp, time
+        """
+        if not self.ensure_connected():
+            return []
+
+        # Get orders from MT5
+        if symbol:
+            orders = mt5.orders_get(symbol=symbol)
+        else:
+            orders = mt5.orders_get()
+
+        if orders is None:
+            return []
+
+        result = []
+        for order in orders:
+            order_type = "buy_limit" if order.type == mt5.ORDER_TYPE_BUY_LIMIT else \
+                        "sell_limit" if order.type == mt5.ORDER_TYPE_SELL_LIMIT else \
+                        "buy_stop" if order.type == mt5.ORDER_TYPE_BUY_STOP else \
+                        "sell_stop" if order.type == mt5.ORDER_TYPE_SELL_STOP else "unknown"
+
+            result.append({
+                "ticket": order.ticket,
+                "symbol": order.symbol,
+                "type": order_type,
+                "volume": order.volume_current,
+                "price": order.price_open,
+                "sl": order.sl,
+                "tp": order.tp,
+                "time": datetime.fromtimestamp(order.time_setup),
+                "expiration": datetime.fromtimestamp(order.time_expiration) if order.time_expiration else None,
+                "comment": order.comment,
+                "magic": order.magic
+            })
+
+        return result
+
+    def is_order_filled(self, ticket: int) -> Tuple[bool, Optional[int]]:
+        """
+        Check if a pending order has been filled.
+
+        Args:
+            ticket: Order ticket to check
+
+        Returns:
+            Tuple of (is_filled, position_ticket if filled else None)
+        """
+        if not self.ensure_connected():
+            return False, None
+
+        # Check if order still exists in pending orders
+        orders = mt5.orders_get(ticket=ticket)
+        if orders is not None and len(orders) > 0:
+            # Order still pending
+            return False, None
+
+        # Order not in pending - check if it was filled by looking at history
+        from datetime import datetime, timedelta
+        now = datetime.now()
+        history_start = now - timedelta(days=1)
+
+        # Check deal history
+        deals = mt5.history_deals_get(history_start, now, ticket=ticket)
+        if deals is not None and len(deals) > 0:
+            # Find the position ticket from the deal
+            for deal in deals:
+                if deal.position_id > 0:
+                    return True, deal.position_id
+
+        # Order was likely cancelled or expired
+        return False, None
 
     def close_position(
         self,

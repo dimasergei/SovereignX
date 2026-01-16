@@ -50,6 +50,7 @@ from core.position_sizer import PositionSizer
 from monitoring import TelegramConfig, AlertLevel
 from bots.base_bot import BaseTradingBot
 from signals.ict_strategy import ICTStrategy, ICTSignal
+from core.ict_state import ICTState
 
 
 # Default configuration (used if no config file provided)
@@ -303,6 +304,7 @@ class GFTBot(BaseTradingBot):
             'FVG_MIN_SIZE_PIPS': config.get('FVG_MIN_SIZE_PIPS', 3),
         }
         self.strategy = ICTStrategy(ict_config)
+        self.ict_state = ICTState()  # Track pending limit orders
         self.risk_per_trade = config.get('RISK_PER_TRADE', 0.5)
         self.timeframes = config.get('TIMEFRAMES', ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'])
 
@@ -413,17 +415,18 @@ class GFTBot(BaseTradingBot):
 
     def _analyze_and_trade(self, symbol: str):
         """
-        Analyze symbol using ICT Smart Money Concepts and execute trades.
+        Analyze symbol using ICT Smart Money Concepts and place LIMIT orders.
 
         ICT FLOW:
-        1. Get HTF bias (H4/D1)
-        2. Check kill zone active
-        3. Mark Asian range
-        4. Find liquidity levels
-        5. Detect liquidity sweep
-        6. Confirm with MSS
-        7. Find entry zone (FVG/OB)
-        8. Execute if in correct zone
+        1. Check/manage pending limit orders first
+        2. Get HTF bias (H4/D1)
+        3. Check kill zone active
+        4. Mark Asian range
+        5. Find liquidity levels
+        6. Detect liquidity sweep
+        7. Confirm with MSS
+        8. Find entry zone (FVG/OB)
+        9. Place LIMIT order at zone (don't chase)
         """
         if self.paper_mode:
             self._paper_analyze_and_trade(symbol)
@@ -437,6 +440,21 @@ class GFTBot(BaseTradingBot):
             return
 
         try:
+            # STEP 1: Check pending limit orders first
+            self._check_pending_orders(symbol)
+
+            # Check if we already have a pending order for this symbol
+            pending_order = self.ict_state.get_pending_limit_order(symbol)
+            if pending_order:
+                logger.debug(f"[{symbol}] Already have pending limit order #{pending_order.order_ticket}")
+                return
+
+            # Check if already have position in this symbol
+            positions = self.connector.get_positions(symbol)
+            if positions:
+                logger.debug(f"[{symbol}] Already have position")
+                return
+
             # Fetch multi-timeframe data
             data = self._fetch_multi_timeframe_data(symbol)
 
@@ -444,18 +462,12 @@ class GFTBot(BaseTradingBot):
                 logger.debug(f"[{symbol}] Insufficient M5 data")
                 return
 
-            # Generate ICT signal
+            # Generate ICT signal (now returns limit order details)
             signal = self.strategy.generate_signal(symbol, data)
 
             # Skip if no signal
             if signal.action == 'neutral':
                 logger.debug(f"[{symbol}] {signal.reason}")
-                return
-
-            # Check if already have position in this symbol
-            positions = self.connector.get_positions(symbol)
-            if positions:
-                logger.debug(f"[{symbol}] Already have position")
                 return
 
             # Calculate position size
@@ -497,50 +509,155 @@ class GFTBot(BaseTradingBot):
                 logger.warning(f"[{symbol}] Trade rejected: {msg}")
                 return
 
-            # Execute trade
+            # Place LIMIT ORDER (not market order!)
             logger.info(
-                f"[{symbol}] ICT ENTRY: {signal.action.upper()} @ {signal.entry_price:.5f}\n"
+                f"[{symbol}] ICT LIMIT ORDER: {signal.action.upper()} LIMIT @ {signal.entry_price:.5f}\n"
+                f"  Entry Zone: {signal.entry_zone_bottom:.5f}-{signal.entry_zone_top:.5f} ({signal.entry_type.upper()})\n"
                 f"  Confluence: {signal.confluence}\n"
                 f"  SL: {signal.stop_loss:.5f} | TP: {signal.take_profit:.5f}\n"
-                f"  R:R = 1:{signal.r_r_ratio:.1f} | Lots: {lots}"
+                f"  R:R = 1:{signal.r_r_ratio:.1f} | Lots: {lots} | Expiry: {signal.expiry_minutes}min"
             )
 
-            plan = self.executor.create_plan(
+            # Place limit order via connector
+            result = self.connector.place_limit_order(
                 symbol=symbol,
                 direction=direction,
-                size=lots,
-                stop_loss=signal.stop_loss,
-                take_profit=signal.take_profit,
+                volume=lots,
+                limit_price=signal.entry_price,
+                sl=signal.stop_loss,
+                tp=signal.take_profit,
+                expiry_minutes=signal.expiry_minutes,
                 comment=f"ICT_{signal.entry_type}_{signal.kill_zone}"
             )
 
-            result = self.executor.execute(plan)
-
-            if result.success:
+            if result.get('success'):
                 self._trades_executed_today += 1
+                order_ticket = result.get('ticket')
 
-                # Track position for monitoring
-                if result.ticket:
-                    self._track_position_open(result.ticket)
+                # Track pending order in ICTState
+                from datetime import timedelta
+                expiry_time = datetime.utcnow() + timedelta(minutes=signal.expiry_minutes)
 
-                logger.info(f"[{symbol}] Trade executed: Ticket #{result.ticket}")
+                self.ict_state.add_pending_limit_order(
+                    symbol=symbol,
+                    order_ticket=order_ticket,
+                    direction=direction,
+                    limit_price=signal.entry_price,
+                    stop_loss=signal.stop_loss,
+                    take_profit=signal.take_profit,
+                    entry_zone_top=signal.entry_zone_top,
+                    entry_zone_bottom=signal.entry_zone_bottom,
+                    entry_type=signal.entry_type,
+                    kill_zone=signal.kill_zone,
+                    expires_at=expiry_time,
+                    confluence=signal.confluence
+                )
+
+                logger.info(f"[{symbol}] Limit order placed: Ticket #{order_ticket}")
 
                 if self.telegram:
                     self.telegram.send_alert(
-                        f"ICT {signal.action.upper()} {symbol}\n"
-                        f"Entry: {signal.entry_price:.5f}\n"
+                        f"ICT {signal.action.upper()} LIMIT {symbol}\n"
+                        f"Limit Price: {signal.entry_price:.5f}\n"
+                        f"Entry Zone: {signal.entry_zone_bottom:.5f}-{signal.entry_zone_top:.5f}\n"
                         f"SL: {signal.stop_loss:.5f}\n"
                         f"TP: {signal.take_profit:.5f}\n"
                         f"R:R: 1:{signal.r_r_ratio:.1f}\n"
                         f"Confluence: {', '.join(signal.confluence)}\n"
-                        f"Kill Zone: {signal.kill_zone}",
-                        level=AlertLevel.SUCCESS
+                        f"Expiry: {signal.expiry_minutes}min",
+                        level=AlertLevel.INFO
                     )
             else:
-                logger.error(f"[{symbol}] Trade execution failed: {result.error}")
+                logger.error(f"[{symbol}] Limit order failed: {result.get('message')}")
 
         except Exception as e:
             logger.error(f"[{symbol}] Error in analyze_and_trade: {e}", exc_info=True)
+
+    def _check_pending_orders(self, symbol: str):
+        """
+        Check pending limit orders for fills and invalidation.
+
+        This is called at the start of each analysis cycle.
+
+        Checks:
+        1. If order has been filled -> remove from tracking
+        2. If setup invalidated -> cancel order
+           - Price broke through SL level
+           - Kill zone ended (expiry)
+        """
+        logger = logging.getLogger(__name__)
+
+        pending_order = self.ict_state.get_pending_limit_order(symbol)
+        if not pending_order:
+            return
+
+        # Check if order was filled
+        is_filled, position_ticket = self.connector.is_order_filled(pending_order.order_ticket)
+
+        if is_filled:
+            logger.info(
+                f"[{symbol}] Limit order FILLED: #{pending_order.order_ticket} -> "
+                f"Position #{position_ticket}"
+            )
+            self.ict_state.remove_pending_limit_order(symbol, reason="filled")
+
+            # Track the position
+            if position_ticket:
+                self._track_position_open(position_ticket)
+
+            if self.telegram:
+                self.telegram.send_alert(
+                    f"ICT LIMIT ORDER FILLED\n"
+                    f"{pending_order.direction.upper()} {symbol}\n"
+                    f"Entry: {pending_order.limit_price:.5f}\n"
+                    f"Position: #{position_ticket}",
+                    level=AlertLevel.SUCCESS
+                )
+            return
+
+        # Check for invalidation
+        current_price = self._get_current_price(symbol)
+        if current_price is None:
+            return
+
+        should_cancel, reason = pending_order.should_invalidate(current_price)
+
+        if should_cancel:
+            logger.warning(
+                f"[{symbol}] Limit order INVALIDATED: #{pending_order.order_ticket} - {reason}"
+            )
+
+            # Cancel the order with broker
+            cancel_result = self.connector.cancel_order(pending_order.order_ticket)
+
+            if cancel_result.get('success'):
+                logger.info(f"[{symbol}] Limit order cancelled: #{pending_order.order_ticket}")
+            else:
+                logger.error(
+                    f"[{symbol}] Failed to cancel order #{pending_order.order_ticket}: "
+                    f"{cancel_result.get('message')}"
+                )
+
+            # Remove from tracking regardless
+            self.ict_state.remove_pending_limit_order(symbol, reason=reason)
+
+            if self.telegram:
+                self.telegram.send_alert(
+                    f"ICT LIMIT ORDER CANCELLED\n"
+                    f"{symbol} #{pending_order.order_ticket}\n"
+                    f"Reason: {reason}",
+                    level=AlertLevel.WARNING
+                )
+
+    def _get_current_price(self, symbol: str) -> Optional[float]:
+        """Get current market price for a symbol."""
+        try:
+            symbol_info = self.connector.get_symbol_info(symbol)
+            if symbol_info:
+                return (symbol_info.get('bid', 0) + symbol_info.get('ask', 0)) / 2
+        except Exception:
+            pass
+        return None
 
     def _paper_analyze_and_trade(self, symbol: str):
         """

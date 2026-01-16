@@ -11,7 +11,7 @@ Maintains state for:
 
 from dataclasses import dataclass, field
 from datetime import datetime, date
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import logging
 
 logger = logging.getLogger(__name__)
@@ -112,6 +112,62 @@ class PendingEntry:
         return (self.entry_zone_top + self.entry_zone_bottom) / 2
 
 
+@dataclass
+class PendingLimitOrder:
+    """
+    Tracks a pending limit order placed with the broker.
+
+    Used to monitor order status and handle invalidation.
+    """
+    symbol: str
+    order_ticket: int  # MT5 order ticket
+    direction: str  # 'buy' or 'sell'
+    limit_price: float
+    stop_loss: float
+    take_profit: float
+    entry_zone_top: float
+    entry_zone_bottom: float
+    entry_type: str  # 'fvg' or 'ob'
+    kill_zone: str  # 'london' or 'ny'
+    created_at: datetime
+    expires_at: datetime
+    confluence: List[str] = field(default_factory=list)
+
+    def is_expired(self) -> bool:
+        """Check if order has expired."""
+        return datetime.utcnow() > self.expires_at
+
+    def should_invalidate(self, current_price: float) -> Tuple[bool, str]:
+        """
+        Check if setup is invalidated and order should be cancelled.
+
+        Invalidation rules:
+        1. Price breaks through SL level before filling
+        2. Kill zone ends (expired)
+        3. Price moves too far from entry zone
+
+        Returns:
+            Tuple of (should_cancel, reason)
+        """
+        # Check expiry first
+        if self.is_expired():
+            return True, "Kill zone ended"
+
+        # Check if price broke through SL (setup invalidated)
+        if self.direction == 'buy':
+            # For buy limit, SL is below entry
+            # Invalidate if price goes below SL
+            if current_price < self.stop_loss:
+                return True, "Price broke through SL level"
+        else:
+            # For sell limit, SL is above entry
+            # Invalidate if price goes above SL
+            if current_price > self.stop_loss:
+                return True, "Price broke through SL level"
+
+        return False, ""
+
+
 class ICTState:
     """
     Track ICT-specific state per symbol.
@@ -121,6 +177,7 @@ class ICTState:
     - Liquidity levels (session highs/lows, equal highs/lows)
     - Swept levels (tracks which levels have been taken)
     - Pending entries (FVG/OB zones waiting for retest)
+    - Pending limit orders (orders placed with broker)
     - Session trades (one per symbol per kill zone)
     """
 
@@ -130,6 +187,9 @@ class ICTState:
         self.liquidity_levels: Dict[str, List[LiquidityLevel]] = {}
         self.sweep_events: Dict[str, List[SweepEvent]] = {}
         self.pending_entries: Dict[str, PendingEntry] = {}
+
+        # Pending limit orders (orders placed with broker, awaiting fill)
+        self.pending_limit_orders: Dict[str, PendingLimitOrder] = {}
 
         # Session trade tracking: {symbol: {'london': bool, 'ny': bool}}
         self.session_trades: Dict[str, Dict[str, bool]] = {}
@@ -306,11 +366,115 @@ class ICTState:
         self.session_trades[symbol][kill_zone] = True
         logger.info(f"[{symbol}] Marked as traded for {kill_zone} session")
 
+    # =========================================================================
+    # PENDING LIMIT ORDER MANAGEMENT
+    # =========================================================================
+
+    def add_pending_limit_order(
+        self,
+        symbol: str,
+        order_ticket: int,
+        direction: str,
+        limit_price: float,
+        stop_loss: float,
+        take_profit: float,
+        entry_zone_top: float,
+        entry_zone_bottom: float,
+        entry_type: str,
+        kill_zone: str,
+        expires_at: datetime,
+        confluence: List[str] = None
+    ):
+        """
+        Track a pending limit order placed with the broker.
+
+        Args:
+            symbol: Trading symbol
+            order_ticket: MT5 order ticket number
+            direction: 'buy' or 'sell'
+            limit_price: Limit order price
+            stop_loss: Stop loss price
+            take_profit: Take profit price
+            entry_zone_top: Top of entry zone
+            entry_zone_bottom: Bottom of entry zone
+            entry_type: 'fvg' or 'ob'
+            kill_zone: 'london' or 'ny'
+            expires_at: When order expires
+            confluence: List of confluence factors
+        """
+        self.pending_limit_orders[symbol] = PendingLimitOrder(
+            symbol=symbol,
+            order_ticket=order_ticket,
+            direction=direction,
+            limit_price=limit_price,
+            stop_loss=stop_loss,
+            take_profit=take_profit,
+            entry_zone_top=entry_zone_top,
+            entry_zone_bottom=entry_zone_bottom,
+            entry_type=entry_type,
+            kill_zone=kill_zone,
+            created_at=datetime.utcnow(),
+            expires_at=expires_at,
+            confluence=confluence or []
+        )
+        logger.info(
+            f"[{symbol}] Pending {direction.upper()} LIMIT order tracked: "
+            f"ticket={order_ticket}, price={limit_price:.5f}, expires={expires_at.isoformat()}"
+        )
+
+    def get_pending_limit_order(self, symbol: str) -> Optional[PendingLimitOrder]:
+        """Get pending limit order for a symbol if it exists and is not expired."""
+        order = self.pending_limit_orders.get(symbol)
+        if order and not order.is_expired():
+            return order
+        elif order:
+            # Expired - will be cleaned up by invalidation check
+            logger.info(f"[{symbol}] Pending limit order expired")
+        return None
+
+    def remove_pending_limit_order(self, symbol: str, reason: str = "filled"):
+        """Remove pending limit order tracking after fill or cancellation."""
+        if symbol in self.pending_limit_orders:
+            order = self.pending_limit_orders[symbol]
+            del self.pending_limit_orders[symbol]
+            logger.info(
+                f"[{symbol}] Pending limit order removed: "
+                f"ticket={order.order_ticket}, reason={reason}"
+            )
+
+    def check_pending_order_invalidation(
+        self, symbol: str, current_price: float
+    ) -> Tuple[bool, Optional[int], str]:
+        """
+        Check if pending order should be invalidated (cancelled).
+
+        Args:
+            symbol: Trading symbol
+            current_price: Current market price
+
+        Returns:
+            Tuple of (should_cancel, order_ticket, reason)
+        """
+        order = self.pending_limit_orders.get(symbol)
+        if not order:
+            return False, None, ""
+
+        should_cancel, reason = order.should_invalidate(current_price)
+        if should_cancel:
+            return True, order.order_ticket, reason
+
+        return False, None, ""
+
+    def get_all_pending_limit_orders(self) -> Dict[str, PendingLimitOrder]:
+        """Get all pending limit orders."""
+        return self.pending_limit_orders.copy()
+
     def get_state_summary(self, symbol: str) -> dict:
         """Get a summary of the current state for a symbol."""
         ar = self.get_asian_range(symbol)
         sweep = self.get_latest_sweep(symbol)
         pending = self.get_pending_entry(symbol)
+        limit_order = self.get_pending_limit_order(symbol)
 
         return {
             'asian_range': {
@@ -326,6 +490,12 @@ class ICTState:
             'pending_entry': {
                 'direction': pending.direction if pending else None,
                 'type': pending.entry_type if pending else None
+            },
+            'pending_limit_order': {
+                'ticket': limit_order.order_ticket if limit_order else None,
+                'direction': limit_order.direction if limit_order else None,
+                'price': limit_order.limit_price if limit_order else None,
+                'expires_at': limit_order.expires_at.isoformat() if limit_order else None
             },
             'session_trades': self.session_trades.get(symbol, {})
         }
