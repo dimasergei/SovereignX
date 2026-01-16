@@ -207,11 +207,12 @@ class GFTBot(BaseTradingBot):
         self.slippage_tolerance = config.get('SLIPPAGE_TOLERANCE', 10)
         self.max_retries = config.get('MAX_RETRIES', 3)
 
-        # CRITICAL: Add trend filter and position sizer for drawdown prevention
-        self.trend_filter = TrendFilter()
+        # CLEAN TESTING MODE: Trend filter disabled, fixed position sizing
+        self.trend_filter = TrendFilter()  # Keep for data but filter_signal always passes
         self.position_sizer = PositionSizer(
-            max_risk_pct=1.0,  # Max 1% per trade (GFT allows 2%, we use 1% for safety)
-            min_risk_pct=0.25
+            base_risk_pct=0.1,   # Fixed 0.1% per trade ($10 on $10K)
+            max_risk_pct=0.1,    # Fixed 0.1%
+            min_risk_pct=0.1     # Fixed 0.1%
         )
 
         # Track blocked trades for monitoring
@@ -319,16 +320,16 @@ class GFTBot(BaseTradingBot):
             # Generate signal (now includes trend filtering via SignalGenerator)
             signal = self.signal_generator.generate_signal(df, symbol)
 
-            # Log trend filter action
+            # CLEAN TESTING MODE: Counter-trend filter DISABLED
+            # Log for reference but do NOT block
             if signal.filter_reason == "counter_trend_blocked":
-                self.blocked_trades["counter_trend"] += 1
-                logger.info(
-                    f"[{symbol}] BLOCKED {signal.trend_direction} - counter-trend trade prevented"
+                logger.debug(
+                    f"[{symbol}] Counter-trend detected but ALLOWED (clean testing mode)"
                 )
-                return
+                # DO NOT RETURN - allow the trade
 
-            # Skip if neutral or low confidence
-            if signal.action == "neutral" or signal.confidence < 0.4:
+            # CLEAN TESTING MODE: Only filter is model confidence >= 60%
+            if signal.action == "neutral" or signal.confidence < 0.6:
                 return
 
             # Calculate position size using position sizer

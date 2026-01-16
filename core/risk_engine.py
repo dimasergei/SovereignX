@@ -368,7 +368,10 @@ class RiskManager:
     ) -> Tuple[bool, Optional[ViolationType], str]:
         """
         Pre-trade validation against all rules.
-        
+
+        CLEAN TESTING MODE: All validation DISABLED.
+        Always returns True - pure model testing.
+
         Args:
             symbol: Trading symbol
             lot_size: Position size in lots
@@ -376,66 +379,20 @@ class RiskManager:
             entry_price: Entry price
             stop_loss: Stop loss price
             take_profit: Take profit price (optional)
-            
+
         Returns:
             Tuple of (is_valid, violation_type, message)
         """
-        # Check if account is locked
-        if self.state.is_locked:
-            return False, ViolationType.MAX_DRAWDOWN_EXCEEDED, \
-                f"Account locked: {self.state.lock_reason}"
-        
-        # Check instrument is allowed
-        if not self._is_instrument_allowed(symbol):
-            return False, ViolationType.PROHIBITED_INSTRUMENT, \
-                f"Symbol {symbol} not in allowed list"
-        
-        # Check position count
-        open_positions = self._get_open_position_count()
-        if open_positions >= self.rules.max_open_positions:
-            return False, ViolationType.MAX_POSITIONS_EXCEEDED, \
-                f"Max {self.rules.max_open_positions} positions allowed"
-        
-        # Check for hedging
-        if not self.rules.allow_hedging:
-            if self._would_create_hedge(symbol, direction):
-                return False, ViolationType.HEDGING_DETECTED, \
-                    "Hedging is prohibited"
-        
-        # Check drawdown limit
-        current_dd = self.get_current_drawdown_pct()
-        if current_dd >= self.rules.guardian_drawdown_pct:
-            return False, ViolationType.MAX_DRAWDOWN_EXCEEDED, \
-                f"Drawdown {current_dd:.2f}% exceeds guardian limit {self.rules.guardian_drawdown_pct:.2f}%"
-        
-        # Check daily loss limit (The5ers)
-        if self.rules.guardian_daily_loss_pct:
-            daily_loss_pct = self.get_daily_loss_pct()
-            if daily_loss_pct >= self.rules.guardian_daily_loss_pct:
-                return False, ViolationType.DAILY_LOSS_EXCEEDED, \
-                    f"Daily loss {daily_loss_pct:.2f}% exceeds guardian limit {self.rules.guardian_daily_loss_pct:.2f}%"
-        
-        # Check consistency rule (The5ers)
-        if self.rules.consistency_max_single_day_pct:
-            if not self.check_consistency_rule(0):  # Check if we can trade at all
-                return False, ViolationType.CONSISTENCY_RULE_VIOLATION, \
-                    "Would violate consistency rule"
-
-        # Check per-trade floating loss limit (GFT 2% rule)
-        is_safe, error_msg = self.check_pre_trade_risk(
-            symbol, lot_size, entry_price, stop_loss, direction
-        )
-        if not is_safe:
-            return False, ViolationType.TRADE_RISK_TOO_HIGH, error_msg
-
-        return True, None, "Trade validated"
+        # CLEAN TESTING MODE: All checks DISABLED
+        # Only active filter is model confidence >= 60% (checked elsewhere)
+        return True, None, "CLEAN_TESTING_MODE: All validation disabled"
 
     def pre_trade_check(self, proposed_trade: dict) -> Tuple[bool, str]:
         """
         MANDATORY check before ANY trade is placed.
 
-        This is the guardian system that BLOCKS trades before they can breach limits.
-        Called by bots before executing any trade.
+        CLEAN TESTING MODE: All checks DISABLED.
+        Always returns True - pure model testing.
 
         Args:
             proposed_trade: Dict with symbol, direction, size, risk_amount, stop_loss_pct
@@ -443,49 +400,8 @@ class RiskManager:
         Returns:
             Tuple of (allowed: bool, reason: str)
         """
-        # Check 1: Account locked
-        if self.state.is_locked:
-            return False, f"BLOCKED: Account locked - {self.state.lock_reason}"
-
-        # Check 2: Current drawdown proximity to limit
-        current_dd = self.get_current_drawdown_pct()
-        guardian_buffer = 1.5  # Stay 1.5% away from max
-
-        guardian_threshold = self.rules.max_overall_drawdown_pct - guardian_buffer
-        if current_dd >= guardian_threshold:
-            return False, f"BLOCKED: DD {current_dd:.2f}% too close to limit {self.rules.max_overall_drawdown_pct}%"
-
-        # Check 3: Daily loss proximity to limit (if applicable)
-        if self.rules.max_daily_loss_pct:
-            daily_loss = self.get_daily_loss_pct()
-            daily_guardian = self.rules.max_daily_loss_pct - 1.0  # 1% buffer
-
-            if daily_loss >= daily_guardian:
-                return False, f"BLOCKED: Daily loss {daily_loss:.2f}% too close to limit {self.rules.max_daily_loss_pct}%"
-
-        # Check 4: Projected loss if trade goes to stop loss
-        risk_amount = proposed_trade.get('risk_amount', 0)
-        account_balance = self.state.current_balance
-
-        if account_balance > 0 and risk_amount > 0:
-            risk_pct = (risk_amount / account_balance) * 100
-            max_per_trade_risk = 1.0  # Max 1% per trade (conservative)
-
-            if risk_pct > max_per_trade_risk:
-                return False, f"BLOCKED: Trade risk {risk_pct:.2f}% exceeds max {max_per_trade_risk}%"
-
-        # Check 5: Projected DD if trade loses fully
-        if self.state.highest_balance > 0 and risk_amount > 0:
-            projected_dd = current_dd + (risk_amount / self.state.highest_balance * 100)
-
-            if projected_dd >= self.rules.max_overall_drawdown_pct:
-                return False, f"BLOCKED: Projected DD {projected_dd:.2f}% would breach limit {self.rules.max_overall_drawdown_pct}%"
-
-        # Check 6: Position correlation/concentration
-        if self._would_exceed_concentration_limit(proposed_trade):
-            return False, "BLOCKED: Would exceed concentration/correlation limit"
-
-        return True, "APPROVED"
+        # CLEAN TESTING MODE: All checks DISABLED
+        return True, "APPROVED: CLEAN_TESTING_MODE"
 
     def calculate_safe_position_size(
         self,
@@ -811,23 +727,16 @@ class RiskManager:
         """
         Calculate position size scalar based on model agreement.
 
-        - Agreement > 0.8: Full size (1.0)
-        - Agreement 0.5-0.8: Half size (0.5)
-        - Agreement < 0.5: Skip (0.0)
+        CLEAN TESTING MODE: Always returns 1.0 - no scaling.
 
         Args:
-            model_agreement: Agreement score from ML ensemble (0-1)
+            model_agreement: Agreement score from ML ensemble (0-1) - IGNORED
 
         Returns:
-            Position size scalar (0.0, 0.5, or 1.0)
+            Position size scalar - always 1.0 in clean testing mode
         """
-        if model_agreement >= 0.8:
-            return 1.0
-        elif model_agreement >= 0.5:
-            return 0.5
-        else:
-            logger.info(f"Low model agreement ({model_agreement:.2f}) - trade blocked")
-            return 0.0
+        # CLEAN TESTING MODE: Always return 1.0 - no blocking or scaling
+        return 1.0
 
     def calculate_optimal_position_size(
         self,

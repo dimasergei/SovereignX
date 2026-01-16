@@ -9,50 +9,49 @@ Target: 150-200 trades/year per symbol with 52% win rate and 2:1 R:R
 """
 
 PARAMS = {
-    # Risk per trade: 0.5% base (was 1.0%)
-    # Allows more positions simultaneously
-    'base_risk_pct': 0.5,
-    'max_risk_pct': 0.8,
-    'min_risk_pct': 0.2,
+    # CLEAN TESTING MODE: Fixed 0.1% risk per trade
+    'base_risk_pct': 0.1,   # Fixed $10 per trade on $10K
+    'max_risk_pct': 0.1,    # Fixed
+    'min_risk_pct': 0.1,    # Fixed
 
     # Position limits
-    'max_positions': 4,
-    'max_same_direction': 3,  # Max 3 longs or 3 shorts at once
+    'max_positions': 10,        # Allow many positions
+    'max_same_direction': 10,   # No direction limit
 
-    # Signal thresholds - LOWER to generate more trades
-    'min_confidence': 0.40,  # Was 0.50
+    # CLEAN TESTING: Only filter - model confidence >= 60%
+    'min_confidence': 0.60,  # ONLY ACTIVE FILTER
 
-    # Mean reversion triggers - LOWER to trade more
-    'mr_zscore_entry': 1.5,  # Was 2.0
-    'mr_rsi_oversold': 35,   # Was 30
-    'mr_rsi_overbought': 65, # Was 70
+    # Mean reversion triggers - keep for model reference
+    'mr_zscore_entry': 1.5,
+    'mr_rsi_oversold': 35,
+    'mr_rsi_overbought': 65,
 
-    # Trend thresholds - LOWER
-    'trend_roc_threshold': 0.5,  # Was 1.0%
-    'trend_ema_tolerance': 0.02,  # Within 2% of EMA is OK
+    # Trend thresholds
+    'trend_roc_threshold': 0.5,
+    'trend_ema_tolerance': 0.02,
 
     # Breakout parameters
     'breakout_lookback': 20,
     'vol_compression_ratio': 0.8,
 
     # Lead-lag parameters
-    'lead_lag_threshold': 1.0,  # 1% divergence triggers signal
+    'lead_lag_threshold': 1.0,
 
-    # R:R targets
-    'min_rr_ratio': 2.0,
-    'target_rr_ratio': 2.5,
-    'stop_atr_multiplier': 1.5,  # Default stop distance
+    # R:R targets - DISABLED (allow any R:R)
+    'min_rr_ratio': 1.0,        # Allow any R:R
+    'target_rr_ratio': 2.5,     # Keep for reference
+    'stop_atr_multiplier': 1.5,
 
     # Trailing stop configuration
     'trailing_enabled': True,
-    'trailing_activation_r': 1.0,    # Activate after 1R profit
-    'trailing_distance_r': 0.5,      # Trail 0.5R behind high/low
-    'trailing_breakeven_buffer': 0.1, # Initial trail at entry + 0.1R
+    'trailing_activation_r': 1.0,
+    'trailing_distance_r': 0.5,
+    'trailing_breakeven_buffer': 0.1,
 
-    # Guardian and risk management
-    'guardian_dd_pct': 4.0,     # Stop new trades at 4% DD (2% buffer from 6% limit)
-    'guardian_buffer': 1.5,     # Reduce size when within 1.5% of guardian
-    'max_daily_trades': 10,     # Prevent overtrading
+    # Guardian and risk management - ALL DISABLED
+    'guardian_dd_pct': 100.0,   # DISABLED
+    'guardian_buffer': 0.0,     # DISABLED
+    'max_daily_trades': 1000,   # DISABLED
 
     # Strategy weights
     'weight_trend': 0.30,

@@ -227,6 +227,11 @@ class TrendFilter:
         """
         Filter a signal based on trend state.
 
+        CLEAN TESTING MODE: All filtering DISABLED.
+        - No counter-trend blocking
+        - No confidence multipliers (always 1.0x)
+        - All signals pass through unchanged
+
         Args:
             signal_direction: Raw signal from generator
             trend_state: Current trend analysis
@@ -235,38 +240,10 @@ class TrendFilter:
         Returns:
             Tuple of (filtered_signal, confidence_multiplier, reason)
         """
-        # Neutral signals pass through
+        # CLEAN TESTING MODE: Pass ALL signals through unchanged
+        # No blocking, no boosting, no reducing - pure model output
         if signal_direction == "neutral":
             return "neutral", 1.0, "no_signal"
 
-        # In trending regimes, only allow trend-following trades
-        if trend_state.is_trending or regime in ["mild_trending", "strong_trending", "trending_up", "trending_down"]:
-
-            # LONG signal in uptrend - ALLOW with boost
-            if signal_direction == "long" and trend_state.direction in [TrendDirection.STRONG_UP, TrendDirection.MILD_UP]:
-                multiplier = 1.2 if trend_state.higher_tf_aligned else 1.0
-                return "long", multiplier, "trend_aligned"
-
-            # SHORT signal in downtrend - ALLOW with boost
-            elif signal_direction == "short" and trend_state.direction in [TrendDirection.STRONG_DOWN, TrendDirection.MILD_DOWN]:
-                multiplier = 1.2 if trend_state.higher_tf_aligned else 1.0
-                return "short", multiplier, "trend_aligned"
-
-            # LONG signal in downtrend - BLOCK
-            elif signal_direction == "long" and trend_state.direction in [TrendDirection.STRONG_DOWN, TrendDirection.MILD_DOWN]:
-                return "neutral", 0.0, "counter_trend_blocked"
-
-            # SHORT signal in uptrend - BLOCK (THIS IS THE KEY FIX)
-            elif signal_direction == "short" and trend_state.direction in [TrendDirection.STRONG_UP, TrendDirection.MILD_UP]:
-                return "neutral", 0.0, "counter_trend_blocked"
-
-            # Neutral trend - allow with reduced confidence
-            else:
-                return signal_direction, 0.7, "trend_unclear"
-
-        # In mean-reverting regimes, allow both directions
-        elif regime in ["mild_mean_reversion", "strong_mean_reversion", "mean_reverting"]:
-            return signal_direction, 1.0, "mean_reversion_allowed"
-
-        # Default: allow with standard confidence
-        return signal_direction, 0.8, "default"
+        # ALL signals pass through with 1.0x multiplier
+        return signal_direction, 1.0, "clean_testing_mode"
