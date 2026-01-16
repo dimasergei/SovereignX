@@ -372,12 +372,12 @@ def cleanup_distributed():
         dist.destroy_process_group()
 
 
-def train_mamba2(train_data, val_data, config, device, is_main, world_size):
-    '''Train with optional DDP.'''
+def train_mamba(train_data, val_data, config, device, is_main, world_size):
+    '''Train FinancialMamba with optional DDP.'''
 
-    from models.temporal.mamba_ssm_financial import FinancialMamba2
+    from models.temporal.mamba_financial import FinancialMamba
 
-    model = FinancialMamba2(input_size=config['input_size']).to(device)
+    model = FinancialMamba(input_size=config['input_size']).to(device)
 
     # Wrap in DDP if multi-GPU
     if world_size > 1:
@@ -426,8 +426,8 @@ def train_mamba2(train_data, val_data, config, device, is_main, world_size):
             y_batch = y_batch.to(device)
 
             optimizer.zero_grad()
-            output = model(X_batch, timeframe='H1')  # Train on H1 as primary
-            loss = criterion(output['direction'], y_batch)
+            direction_logits, _ = model(X_batch)  # FinancialMamba returns (logits, confidence)
+            loss = criterion(direction_logits, y_batch)
             loss.backward()
 
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
@@ -436,12 +436,12 @@ def train_mamba2(train_data, val_data, config, device, is_main, world_size):
 
         # Validation (only on main process)
         if is_main:
-            val_loss, val_acc = validate_model(model, val_data, device, criterion, 'mamba2')
+            val_loss, val_acc = validate_model(model, val_data, device, criterion, 'mamba')
 
             scheduler.step()
 
             logger.info(
-                f'[Mamba2] Epoch {epoch+1}/{config["epochs"]} | '
+                f'[Mamba] Epoch {epoch+1}/{config["epochs"]} | '
                 f'Train Loss: {train_loss/len(train_loader):.4f} | '
                 f'Val Loss: {val_loss:.4f} | '
                 f'Val Acc: {val_acc:.1f}%'
@@ -555,7 +555,7 @@ def train_meta_learner(train_data, val_data, config, device, mamba_model, hireva
     return model
 
 
-def validate_model(model, val_data, device, criterion, model_type='mamba2'):
+def validate_model(model, val_data, device, criterion, model_type='mamba'):
     '''Validate model on held-out data.'''
     model.eval()
     val_dataset = TensorDataset(
@@ -573,9 +573,8 @@ def validate_model(model, val_data, device, criterion, model_type='mamba2'):
             X_batch = X_batch.to(device)
             y_batch = y_batch.to(device)
 
-            if model_type == 'mamba2':
-                output = model(X_batch, timeframe='H1')
-                logits = output['direction']
+            if model_type == 'mamba':
+                logits, _ = model(X_batch)  # FinancialMamba returns (logits, confidence)
             else:
                 logits = model(X_batch)
 
@@ -632,12 +631,12 @@ def main():
         CONFIG['epochs'] = args.epochs
         CONFIG['batch_size'] = args.batch_size
 
-        # Train Mamba2 (main model)
+        # Train Mamba (main model)
         if is_main:
             logger.info('=' * 60)
-            logger.info('TRAINING MAMBA2')
+            logger.info('TRAINING MAMBA')
             logger.info('=' * 60)
-        mamba_model = train_mamba2(data['train'], data['val'], CONFIG, device, is_main, world_size)
+        mamba_model = train_mamba(data['train'], data['val'], CONFIG, device, is_main, world_size)
 
         # Train HireVAE and Meta only on main process
         if is_main:
@@ -658,8 +657,8 @@ def main():
 
             Path('models').mkdir(exist_ok=True)
 
-            mamba_model.save('models/mamba2.pt')
-            logger.info('Saved models/mamba2.pt')
+            mamba_model.save('models/mamba.pt')
+            logger.info('Saved models/mamba.pt')
 
             torch.save({
                 'state_dict': hirevae_model.state_dict(),
