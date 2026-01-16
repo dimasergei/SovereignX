@@ -21,22 +21,42 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# London Breakout: Major forex pairs only (best for range breakout)
-SYMBOLS = ['EURUSD.x', 'GBPUSD.x', 'USDJPY.x', 'EURJPY.x', 'GBPJPY.x']
-TIMEFRAME = "M5"        # M5 bars for Asian range calculation
-SCAN_INTERVAL = 30      # Scan every 30 seconds during entry window
+# ICT Strategy: Major forex pairs (best liquidity for SMC)
+SYMBOLS = ['EURUSD.x', 'GBPUSD.x', 'USDJPY.x']
+TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
+SCAN_INTERVAL = 15      # Scan every 15 seconds during kill zones
 
 # ============================================================================
-# LONDON BREAKOUT STRATEGY
+# ICT SMART MONEY CONCEPTS STRATEGY
 # ============================================================================
-# Strategy: London Breakout (rule-based, no ML)
-# - Asian session: 00:00-07:00 UTC (range calculation)
-# - Entry window: 07:00-10:00 UTC (London open)
-# - Time stop: 17:00 UTC (close all positions)
-# - Skip Monday and Friday
-STRATEGY = 'london_breakout'
+# Strategy: ICT/TJR Smart Money Concepts (rule-based, no ML)
+#
+# CORE CONCEPTS:
+# - Liquidity sweep (BSL/SSL) + MSS confirmation
+# - Entry on FVG or Order Block retest
+# - Premium/Discount zone alignment
+# - Minimum R:R = 1:2
+#
+# KILL ZONES (UTC):
+# - Asian: 00:00-05:00 (marks range, no trades)
+# - London: 08:00-10:00 (primary)
+# - NY: 14:30-16:30 (secondary)
+#
+# FILTERS:
+# - Skip Monday Asian, Friday NY
+# - Asian range 10-50 pips
+# - One trade per symbol per kill zone
+STRATEGY = 'ict'
 RISK_PER_TRADE = 0.5        # 0.5% risk per trade
-MAX_TRADES_PER_DAY = 5      # One per symbol (5 symbols)
+MAX_TRADES_PER_SESSION = 1  # One per symbol per kill zone
+
+# ICT Strategy Parameters
+MIN_ASIAN_RANGE_PIPS = 10
+MAX_ASIAN_RANGE_PIPS = 50
+MIN_RR_RATIO = 2.0          # Minimum risk:reward ratio
+SWEEP_BUFFER_PIPS = 5       # Buffer beyond liquidity level
+FVG_MIN_SIZE_PIPS = 3       # Minimum Fair Value Gap size
+EQUAL_HL_TOLERANCE_PIPS = 3 # Tolerance for equal highs/lows detection
 
 # ============================================================================
 # GFT COMPLIANCE LIMITS - DISABLED FOR CLEAN MODEL TESTING

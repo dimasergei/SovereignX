@@ -27,22 +27,25 @@ TELEGRAM_CHAT_IDS = [7898079111]
 # =============================================================================
 # Forex.com Canada uses "." suffix (e.g., EURUSD.)
 
-# Forex Only - Max leverage, tightest spreads, best liquidity
-SYMBOLS = [
-    "EURUSD.",   # Most liquid, tightest spreads
-    "GBPUSD.",   # Good volatility
-    "USDJPY.",   # Session mover
-    "GBPJPY.",   # Biggest mover (high volatility)
-    "AUDUSD.",   # Commodity currency
-    "USDCAD.",   # Oil correlated
-    "USDCHF.",   # Safe haven
-    "EURJPY.",   # Good trending
-    "EURGBP.",   # Tight range
-    "NZDUSD.",   # Commodity currency
-]
+# ICT Strategy: Major forex pairs (best liquidity for SMC)
+SYMBOLS = ['EURUSD.', 'GBPUSD.', 'USDJPY.', 'EURJPY.', 'GBPJPY.']
+TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
+SCAN_INTERVAL = 15  # Scan every 15 seconds during kill zones
 
-TIMEFRAME = "M15"
-SCAN_INTERVAL = 60
+# ============================================================================
+# ICT SMART MONEY CONCEPTS STRATEGY
+# ============================================================================
+STRATEGY = 'ict'
+RISK_PER_TRADE = 1.0            # 1% risk per trade (demo - more aggressive)
+MAX_TRADES_PER_SESSION = 1      # One per symbol per kill zone
+
+# ICT Parameters
+MIN_ASIAN_RANGE_PIPS = 10
+MAX_ASIAN_RANGE_PIPS = 50
+MIN_RR_RATIO = 2.0              # Minimum risk:reward ratio
+SWEEP_BUFFER_PIPS = 5           # Buffer beyond liquidity level
+FVG_MIN_SIZE_PIPS = 3           # Minimum Fair Value Gap size
+EQUAL_HL_TOLERANCE_PIPS = 3     # Tolerance for equal highs/lows detection
 
 # =============================================================================
 # DEMO ACCOUNT COMPLIANCE - Relaxed for testing

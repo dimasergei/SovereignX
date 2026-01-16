@@ -23,14 +23,26 @@ TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
 # =============================================================================
-# SYMBOLS - Only symbols in training set (10 symbols from Dukascopy)
+# ICT Strategy: Major forex pairs (best liquidity for SMC)
 # =============================================================================
-SYMBOLS = get_mt5_symbols("the5ers")
-# Results in: ["EURUSD", "USDJPY", "GBPUSD", "USDCHF", "AUDUSD",
-#              "USDCAD", "EURJPY", "GBPJPY", "XAUUSD", "XAGUSD"]
+SYMBOLS = ['EURUSD', 'GBPUSD', 'USDJPY', 'EURJPY', 'GBPJPY']
+TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
+SCAN_INTERVAL = 15  # Scan every 15 seconds during kill zones
 
-TIMEFRAME = "M15"
-SCAN_INTERVAL = 60
+# ============================================================================
+# ICT SMART MONEY CONCEPTS STRATEGY
+# ============================================================================
+STRATEGY = 'ict'
+RISK_PER_TRADE = 0.5            # 0.5% risk per trade
+MAX_TRADES_PER_SESSION = 1      # One per symbol per kill zone
+
+# ICT Parameters
+MIN_ASIAN_RANGE_PIPS = 10
+MAX_ASIAN_RANGE_PIPS = 50
+MIN_RR_RATIO = 2.0              # Minimum risk:reward ratio
+SWEEP_BUFFER_PIPS = 5           # Buffer beyond liquidity level
+FVG_MIN_SIZE_PIPS = 3           # Minimum Fair Value Gap size
+EQUAL_HL_TOLERANCE_PIPS = 3     # Tolerance for equal highs/lows detection
 
 # ============================================================================
 # THE5ERS COMPLIANCE LIMITS - DO NOT MODIFY
