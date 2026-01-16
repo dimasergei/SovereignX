@@ -205,15 +205,11 @@ class SignalGenerator:
 
         if use_ml and ML_AVAILABLE:
             try:
-                self.ml_adapter = MLSignalAdapter(
-                    mode=ml_mode,
-                    confidence_threshold=ml_confidence_threshold,
-                    load_models=True
-                )
-                if self.ml_adapter.is_ready():
-                    logger.info(f"ML adapter initialized (mode={ml_mode})")
+                self.ml_adapter = MLSignalAdapter()
+                if hasattr(self.ml_adapter, 'mamba') and self.ml_adapter.mamba is not None:
+                    logger.info("ML adapter initialized")
                 else:
-                    logger.info("ML adapter loaded but no models available")
+                    logger.info("ML adapter loaded but models not available")
             except Exception as e:
                 logger.warning(f"Failed to initialize ML adapter: {e}")
                 self.ml_adapter = None
@@ -318,7 +314,7 @@ class SignalGenerator:
         original_action = signal.action
 
         # Apply ML filtering if available and enabled
-        if self.ml_adapter is not None and self.ml_adapter.is_ready():
+        if self.ml_adapter is not None and hasattr(self.ml_adapter, 'mamba') and self.ml_adapter.mamba is not None:
             try:
                 # Prepare features for ML models
                 features = self._prepare_ml_features(df)
