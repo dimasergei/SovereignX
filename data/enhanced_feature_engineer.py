@@ -146,7 +146,7 @@ class EnhancedFeatureEngineer:
             features['time'] = primary_times.values
 
             n_features = len([c for c in features.columns if c != 'time'])
-            logger.info(f"Feature engineering complete: {n_features} features")
+            logger.debug(f"Feature engineering complete: {n_features} features")
 
             return features
 

@@ -471,13 +471,13 @@ class BaseTradingBot(ABC):
                     continue
 
                 # Scan symbols for signals
-                logger.info(f"Starting scan cycle for {len(self.symbols)} symbols")
+                logger.debug(f"Starting scan cycle for {len(self.symbols)} symbols")
                 scan_start = time.time()
 
                 for symbol in self.symbols:
                     if not self.is_running:
                         break
-                    logger.info(f"[{symbol}] Analyzing...")
+                    logger.debug(f"[{symbol}] Analyzing...")
                     try:
                         self._analyze_and_trade(symbol)
                     except Exception as e:
@@ -486,7 +486,7 @@ class BaseTradingBot(ABC):
                         continue
 
                 scan_duration = time.time() - scan_start
-                logger.info(f"Scan cycle complete ({scan_duration:.1f}s). Next scan in {self.scan_interval}s")
+                logger.debug(f"Scan cycle complete ({scan_duration:.1f}s). Next scan in {self.scan_interval}s")
 
                 # Manage existing positions
                 self._manage_positions()

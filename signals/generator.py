@@ -237,10 +237,10 @@ class SignalGenerator:
         params = get_params(symbol)
         self._debug_total_evals += 1
 
-        logger.info(f"[{symbol}] Generating signal...")
+        logger.debug(f"[{symbol}] Generating signal...")
 
         if len(df) < 50:
-            logger.info(f"[{symbol}] SKIPPED: Insufficient data ({len(df)} bars, need 50)")
+            logger.debug(f"[{symbol}] SKIPPED: Insufficient data ({len(df)} bars, need 50)")
             return TradingSignal(
                 symbol=symbol,
                 action="neutral",
@@ -250,7 +250,7 @@ class SignalGenerator:
         # Use cached related data if none provided
         data_for_leadlag = related_data or self.related_data_cache
 
-        # Generate combined signal from all strategies
+        # Generate combined signal from all strategies (used as backup/confirmation)
         combined = self.multi_alpha.generate_signals(
             df,
             symbol,
@@ -274,17 +274,64 @@ class SignalGenerator:
         # Track signal counts
         self.signal_counts[combined.action] += 1
 
+        # =========================================================================
+        # SCALPING MODE: ML is the PRIMARY signal source
+        # =========================================================================
+        # Try ML prediction first - it's the primary signal generator for scalping
+        ml_signal = None
+        if self.ml_adapter is not None and hasattr(self.ml_adapter, 'mamba') and self.ml_adapter.mamba is not None:
+            try:
+                # Prepare multi-timeframe data for ML
+                features = self._prepare_ml_features(df)
+                if features is not None:
+                    logger.debug(f"[{symbol}] Getting ML prediction...")
+                    ml_prediction = self.ml_adapter.get_prediction(symbol, features, timeframe='M5')
+
+                    # ML signal with confidence >= 0.55 becomes primary signal
+                    if ml_prediction.confidence >= 0.55 and ml_prediction.direction != 0:
+                        action = "long" if ml_prediction.direction > 0 else "short"
+                        ml_signal = TradingSignal(
+                            symbol=symbol,
+                            action=action,
+                            direction=float(ml_prediction.direction),
+                            confidence=ml_prediction.confidence,
+                            position_scalar=1.0,
+                            entry_reason=f"ml_scalp_{self.ml_adapter.get_regime_name(ml_prediction.regime)}",
+                            current_price=current_price,
+                            atr=atr,
+                            regime=ml_prediction.regime,
+                            ml_confidence=ml_prediction.confidence,
+                            ml_direction=ml_prediction.direction,
+                            ml_regime=ml_prediction.regime
+                        )
+                        self._debug_neutral_reasons["actionable"] += 1
+                        logger.info(f"[{symbol}] SIGNAL: {action.upper()} @ conf={ml_prediction.confidence:.2f}, regime={ml_prediction.regime}")
+                        return ml_signal
+                    else:
+                        # ML confidence too low or neutral
+                        if ml_prediction.direction == 0:
+                            logger.debug(f"[{symbol}] SKIPPED: ML neutral prediction")
+                            self._debug_neutral_reasons["ml_neutral"] += 1
+                        else:
+                            logger.debug(f"[{symbol}] SKIPPED: ML confidence too low ({ml_prediction.confidence:.2f} < 0.55)")
+                            self._debug_neutral_reasons["ml_low_confidence"] += 1
+            except Exception as e:
+                logger.warning(f"[{symbol}] ML prediction failed, falling back to rule-based: {e}")
+
+        # =========================================================================
+        # FALLBACK: Use rule-based signals if ML unavailable or no signal
+        # =========================================================================
         if combined.action == "neutral":
             # Debug: determine WHY it's neutral
             if abs(combined.direction) < 0.15:
                 self._debug_neutral_reasons["multi_alpha_low_direction"] += 1
-                logger.info(f"[{symbol}] SKIPPED: Direction too weak ({combined.direction:+.3f}, need ±0.15)")
+                logger.debug(f"[{symbol}] SKIPPED: Direction too weak ({combined.direction:+.3f}, need ±0.15)")
             elif combined.confidence < 0.40:
                 self._debug_neutral_reasons["multi_alpha_low_confidence"] += 1
-                logger.info(f"[{symbol}] SKIPPED: Confidence too low ({combined.confidence:.2f} < 0.40)")
+                logger.debug(f"[{symbol}] SKIPPED: Confidence too low ({combined.confidence:.2f} < 0.40)")
             else:
                 self._debug_neutral_reasons["multi_alpha_neutral"] += 1
-                logger.info(f"[{symbol}] SKIPPED: Neutral prediction")
+                logger.debug(f"[{symbol}] SKIPPED: Neutral prediction")
 
             # Debug logging every 50 evaluations (and first eval)
             if _is_debug_signals() and (self._debug_total_evals == 1 or self._debug_total_evals % 50 == 0):
@@ -299,7 +346,7 @@ class SignalGenerator:
                 atr=atr
             )
 
-        # Create base signal from rule-based strategies
+        # Create base signal from rule-based strategies (fallback)
         signal = TradingSignal(
             symbol=symbol,
             action=combined.action,
@@ -316,26 +363,6 @@ class SignalGenerator:
             atr=atr,
             contributing_models=combined.strategies_agreeing
         )
-
-        original_action = signal.action
-
-        # Apply ML filtering if available and enabled
-        if self.ml_adapter is not None and hasattr(self.ml_adapter, 'mamba') and self.ml_adapter.mamba is not None:
-            try:
-                # Prepare features for ML models
-                features = self._prepare_ml_features(df)
-                if features is not None:
-                    logger.debug(f"[{symbol}] Applying ML filter...")
-                    signal = self.ml_adapter.filter_signal(signal, features, symbol)
-
-                    # Update signal counts if ML vetoed
-                    if signal.action == "neutral" and combined.action != "neutral":
-                        self.signal_counts["neutral"] += 1
-                        self.signal_counts[combined.action] -= 1
-                        self._debug_neutral_reasons["ml_veto"] += 1
-                        logger.info(f"[{symbol}] SKIPPED: ML filter vetoed {combined.action} signal")
-            except Exception as e:
-                logger.error(f"[{symbol}] ML filtering failed: {e}", exc_info=True)
 
         # Track actionable signals
         if signal.action != "neutral":
