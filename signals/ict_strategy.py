@@ -94,9 +94,9 @@ class StructureBreak:
 
 @dataclass
 class ICTSignal:
-    """Complete ICT trading signal."""
+    """Complete ICT trading signal with limit order support."""
     action: str  # 'buy', 'sell', 'neutral'
-    entry_price: float
+    entry_price: float  # Limit order price (zone-based, not market)
     stop_loss: float
     take_profit: float
     confluence: List[str]
@@ -105,11 +105,17 @@ class ICTSignal:
     confidence: float
     kill_zone: str
     entry_type: str  # 'fvg', 'ob', 'breaker'
+    # Limit order fields
+    order_type: str = 'limit'  # 'limit' or 'market'
+    entry_zone_top: float = 0.0
+    entry_zone_bottom: float = 0.0
+    expiry_minutes: int = 60  # Order expiry in minutes (default 1 hour)
 
     def __post_init__(self):
         if self.action == 'neutral':
             self.confluence = []
             self.r_r_ratio = 0.0
+            self.order_type = 'market'
 
 
 # =============================================================================
@@ -700,6 +706,82 @@ class ICTStrategy:
         return None
 
     # =========================================================================
+    # LIMIT ORDER ENTRY CALCULATION
+    # =========================================================================
+
+    def calculate_limit_entry_price(
+        self,
+        entry_zone: Dict,
+        entry_type: str,
+        direction: str
+    ) -> Tuple[float, float, float]:
+        """
+        Calculate optimal limit entry price based on zone type and direction.
+
+        ICT methodology: Wait at the zone, don't chase.
+        - Bearish FVG: SELL LIMIT at top of FVG (better fill)
+        - Bullish FVG: BUY LIMIT at bottom of FVG (better fill)
+        - OB entry: Middle of OB candle body
+
+        Args:
+            entry_zone: Dict with 'top', 'bottom', 'mid' keys
+            entry_type: 'fvg' or 'ob'
+            direction: 'bullish' or 'bearish'
+
+        Returns:
+            Tuple of (limit_entry_price, zone_top, zone_bottom)
+        """
+        zone_top = entry_zone['top']
+        zone_bottom = entry_zone['bottom']
+
+        if entry_type == 'fvg':
+            if direction == 'bearish':
+                # Bearish FVG: SELL LIMIT at top of FVG
+                # Price must retrace UP into the gap before selling
+                limit_price = zone_top
+            else:
+                # Bullish FVG: BUY LIMIT at bottom of FVG
+                # Price must retrace DOWN into the gap before buying
+                limit_price = zone_bottom
+        else:
+            # Order Block: Enter at middle of the OB body
+            # This gives a balanced entry point
+            limit_price = entry_zone['mid']
+
+        return limit_price, zone_top, zone_bottom
+
+    def get_kill_zone_expiry_minutes(self, kill_zone: str) -> int:
+        """
+        Calculate minutes until kill zone ends for order expiry.
+
+        Args:
+            kill_zone: 'london' or 'ny'
+
+        Returns:
+            Minutes until kill zone ends (min 15, max 120)
+        """
+        now_utc = datetime.now(pytz.UTC)
+        current_time = now_utc.time()
+
+        if kill_zone == 'london':
+            # London ends at 10:00 UTC
+            end_time = datetime.combine(now_utc.date(), self.LONDON_END)
+            end_time = pytz.UTC.localize(end_time)
+        elif kill_zone == 'ny':
+            # NY ends at 16:30 UTC
+            end_time = datetime.combine(now_utc.date(), self.NY_END)
+            end_time = pytz.UTC.localize(end_time)
+        else:
+            # Default 60 minutes
+            return 60
+
+        # Calculate remaining minutes
+        remaining = (end_time - now_utc).total_seconds() / 60
+
+        # Clamp between 15 and 120 minutes
+        return max(15, min(120, int(remaining)))
+
+    # =========================================================================
     # PREMIUM/DISCOUNT ZONES
     # =========================================================================
 
@@ -1082,33 +1164,36 @@ class ICTStrategy:
             if self.is_in_premium(entry_zone['mid'], eq_data['equilibrium']):
                 confluence.append('PREMIUM')
 
-        # 12. Calculate entry, SL, TP
-        entry_price = entry_zone['mid']
+        # 12. Calculate LIMIT entry price (not market!)
+        # ICT methodology: Wait at the zone, don't chase
+        limit_entry, zone_top, zone_bottom = self.calculate_limit_entry_price(
+            entry_zone, entry_type, sweep_direction
+        )
 
         if sweep_direction == 'bullish':
-            # Long trade
+            # Long trade - BUY LIMIT
             stop_loss = swept_level.price - (self.SWEEP_BUFFER_PIPS * 0.0001)
             # Target opposite liquidity (BSL above)
-            bsl_levels = [l for l in levels if l.level_type == 'BSL' and l.price > entry_price]
+            bsl_levels = [l for l in levels if l.level_type == 'BSL' and l.price > limit_entry]
             if bsl_levels:
                 take_profit = min(l.price for l in bsl_levels) - (0.0001)  # Just below target
             else:
                 take_profit = asian['high']
             action = 'buy'
         else:
-            # Short trade
+            # Short trade - SELL LIMIT
             stop_loss = swept_level.price + (self.SWEEP_BUFFER_PIPS * 0.0001)
             # Target opposite liquidity (SSL below)
-            ssl_levels = [l for l in levels if l.level_type == 'SSL' and l.price < entry_price]
+            ssl_levels = [l for l in levels if l.level_type == 'SSL' and l.price < limit_entry]
             if ssl_levels:
                 take_profit = max(l.price for l in ssl_levels) + (0.0001)  # Just above target
             else:
                 take_profit = asian['low']
             action = 'sell'
 
-        # 13. Calculate R:R
-        risk = abs(entry_price - stop_loss)
-        reward = abs(take_profit - entry_price)
+        # 13. Calculate R:R from limit entry
+        risk = abs(limit_entry - stop_loss)
+        reward = abs(take_profit - limit_entry)
         r_r_ratio = reward / risk if risk > 0 else 0
 
         if r_r_ratio < self.MIN_RR_RATIO:
@@ -1118,22 +1203,26 @@ class ICTStrategy:
         # 14. Calculate confidence based on confluence
         confidence = min(1.0, len(confluence) * 0.2)
 
-        # 15. Build reason string
+        # 15. Calculate order expiry (until end of kill zone)
+        expiry_minutes = self.get_kill_zone_expiry_minutes(kill_zone)
+
+        # 16. Build reason string
         reason = f"{kill_zone.title()} sweep + {' + '.join(confluence[1:])}"
 
         # Mark session as traded
         self._mark_session_traded(symbol, kill_zone)
 
         logger.info(
-            f"[{symbol}] ENTRY: {action.upper()} @ {entry_price:.5f}\n"
+            f"[{symbol}] LIMIT ORDER: {action.upper()} LIMIT @ {limit_entry:.5f}\n"
+            f"  Entry Zone: {zone_bottom:.5f}-{zone_top:.5f} ({entry_type.upper()})\n"
             f"  Confluence: {confluence}\n"
             f"  SL: {stop_loss:.5f} | TP: {take_profit:.5f}\n"
-            f"  R:R = 1:{r_r_ratio:.1f}"
+            f"  R:R = 1:{r_r_ratio:.1f} | Expiry: {expiry_minutes}min"
         )
 
         return ICTSignal(
             action=action,
-            entry_price=entry_price,
+            entry_price=limit_entry,  # LIMIT price, not market
             stop_loss=stop_loss,
             take_profit=take_profit,
             confluence=confluence,
@@ -1141,7 +1230,11 @@ class ICTStrategy:
             reason=reason,
             confidence=confidence,
             kill_zone=kill_zone,
-            entry_type=entry_type
+            entry_type=entry_type,
+            order_type='limit',
+            entry_zone_top=zone_top,
+            entry_zone_bottom=zone_bottom,
+            expiry_minutes=expiry_minutes
         )
 
     # =========================================================================
