@@ -64,7 +64,7 @@ DEFAULT_CONFIG = {
     'TELEGRAM_CHAT_IDS': [],
     'SYMBOLS': get_mt5_symbols('gft'),  # Only trained symbols (10)
     'TIMEFRAME': 'M5',
-    'SCAN_INTERVAL': 60,
+    'SCAN_INTERVAL': 15,  # Scalping: scan every 15 seconds
     'MAX_DRAWDOWN_PERCENT': 5.0,
     'DAILY_LOSS_PERCENT': 2.5,
     'MAX_POSITIONS': 3,
@@ -72,6 +72,18 @@ DEFAULT_CONFIG = {
     'DEFAULT_EXECUTION_STYLE': 'market',
     'SLIPPAGE_TOLERANCE': 10,
     'MAX_RETRIES': 3,
+    # Scalping parameters
+    'SCALP_TP_PIPS': {
+        'forex': 15,      # 15 pips for forex pairs
+        'XAUUSD': 300,    # 300 points ($3.00) for gold
+        'XAGUSD': 50,     # 50 points for silver
+    },
+    'SCALP_SL_PIPS': {
+        'forex': 10,      # 10 pips for forex pairs
+        'XAUUSD': 200,    # 200 points ($2.00) for gold
+        'XAGUSD': 30,     # 30 points for silver
+    },
+    'MAX_HOLD_MINUTES': 60,  # Close position after 60 minutes
 }
 
 
@@ -276,6 +288,11 @@ class GFTBot(BaseTradingBot):
         self.slippage_tolerance = config.get('SLIPPAGE_TOLERANCE', 10)
         self.max_retries = config.get('MAX_RETRIES', 3)
 
+        # Scalping parameters
+        self.scalp_tp_pips = config.get('SCALP_TP_PIPS', {'forex': 15, 'XAUUSD': 300, 'XAGUSD': 50})
+        self.scalp_sl_pips = config.get('SCALP_SL_PIPS', {'forex': 10, 'XAUUSD': 200, 'XAGUSD': 30})
+        self.max_hold_minutes = config.get('MAX_HOLD_MINUTES', 60)
+
         # CLEAN TESTING MODE: Trend filter disabled, fixed position sizing
         self.trend_filter = TrendFilter()  # Keep for data but filter_signal always passes
         self.position_sizer = PositionSizer(
@@ -289,6 +306,9 @@ class GFTBot(BaseTradingBot):
 
         # Signal deduplication: {symbol: (direction, timestamp)}
         self._last_signals: Dict[str, tuple] = {}
+
+        # Track position open times for time-based exits: {ticket: open_time}
+        self._position_open_times: Dict[int, datetime] = {}
 
     def _init_connection(self):
         """Initialize MT5 connection (connects for data in paper mode, skips execution)."""
@@ -539,6 +559,118 @@ class GFTBot(BaseTradingBot):
                     f"Size: {min_lot}",
                     level=AlertLevel.INFO
                 )
+
+    # =========================================================================
+    # SCALPING METHODS
+    # =========================================================================
+
+    def _get_scalp_tp_sl(self, symbol: str) -> tuple:
+        """
+        Get TP and SL in points for scalping based on symbol type.
+
+        Args:
+            symbol: Trading symbol
+
+        Returns:
+            Tuple of (tp_points, sl_points)
+        """
+        symbol_upper = symbol.upper()
+
+        # Check for specific metals
+        if 'XAUUSD' in symbol_upper or 'GOLD' in symbol_upper:
+            return (self.scalp_tp_pips.get('XAUUSD', 300), self.scalp_sl_pips.get('XAUUSD', 200))
+        elif 'XAGUSD' in symbol_upper or 'SILVER' in symbol_upper:
+            return (self.scalp_tp_pips.get('XAGUSD', 50), self.scalp_sl_pips.get('XAGUSD', 30))
+        else:
+            # Default to forex pips (convert to points: 1 pip = 10 points for 5-digit brokers)
+            return (self.scalp_tp_pips.get('forex', 15) * 10, self.scalp_sl_pips.get('forex', 10) * 10)
+
+    def _calculate_scalp_levels(self, symbol: str, entry_price: float, direction: str) -> tuple:
+        """
+        Calculate exact TP and SL prices for a scalp trade.
+
+        Args:
+            symbol: Trading symbol
+            entry_price: Entry price
+            direction: 'long' or 'short'
+
+        Returns:
+            Tuple of (take_profit_price, stop_loss_price)
+        """
+        tp_points, sl_points = self._get_scalp_tp_sl(symbol)
+
+        # Get point value for the symbol
+        symbol_info = self.connector.get_symbol_info(symbol) if self.connector else None
+        point = symbol_info.get('point', 0.00001) if symbol_info else 0.00001
+
+        if direction == 'long':
+            tp_price = entry_price + (tp_points * point)
+            sl_price = entry_price - (sl_points * point)
+        else:  # short
+            tp_price = entry_price - (tp_points * point)
+            sl_price = entry_price + (sl_points * point)
+
+        return (round(tp_price, 5), round(sl_price, 5))
+
+    def _check_time_based_exits(self):
+        """
+        Check for positions that have exceeded MAX_HOLD_MINUTES and close them.
+        Should be called periodically (e.g., every minute).
+        """
+        logger = logging.getLogger(__name__)
+
+        if not self.connector or self.paper_mode:
+            return
+
+        try:
+            positions = self.connector.get_positions()
+            now = datetime.now()
+
+            for pos in positions:
+                ticket = pos.get('ticket')
+                if ticket and ticket in self._position_open_times:
+                    open_time = self._position_open_times[ticket]
+                    hold_minutes = (now - open_time).total_seconds() / 60
+
+                    if hold_minutes >= self.max_hold_minutes:
+                        symbol = pos.get('symbol', 'UNKNOWN')
+                        pnl = pos.get('profit', 0)
+                        logger.info(f"[{symbol}] TIME EXIT: Position held {hold_minutes:.0f} min, P&L=${pnl:.2f}")
+
+                        # Close position
+                        if hasattr(self, 'executor') and self.executor:
+                            self.executor.close_position(ticket, "time_exit")
+
+                        # Clean up tracking
+                        del self._position_open_times[ticket]
+
+                        if self.telegram:
+                            self.telegram.send_alert(
+                                f"Time Exit: {symbol}\n"
+                                f"Hold time: {hold_minutes:.0f} min\n"
+                                f"P&L: ${pnl:.2f}",
+                                level=AlertLevel.INFO
+                            )
+        except Exception as e:
+            logger.error(f"Error checking time-based exits: {e}")
+
+    def _track_position_open(self, ticket: int):
+        """Track when a position was opened for time-based exits."""
+        self._position_open_times[ticket] = datetime.now()
+
+    def _cleanup_closed_positions(self):
+        """Remove closed positions from tracking."""
+        if not self.connector:
+            return
+
+        try:
+            open_tickets = {pos.get('ticket') for pos in self.connector.get_positions() if pos.get('ticket')}
+            closed_tickets = [t for t in self._position_open_times.keys() if t not in open_tickets]
+
+            for ticket in closed_tickets:
+                del self._position_open_times[ticket]
+        except Exception:
+            pass
 
 
 # ============================================================================

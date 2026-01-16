@@ -134,7 +134,7 @@ class MT5DataFetcher:
         # Ensure standard columns
         df = df[['time', 'open', 'high', 'low', 'close', 'volume']]
 
-        logger.info(f"[{symbol}] Fetched {len(df)} bars")
+        logger.debug(f"[{symbol}] Fetched {len(df)} bars")
         return df
     
     def get_historical_bars_range(

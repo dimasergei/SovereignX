@@ -109,7 +109,7 @@ class MLSignalAdapter:
 
         return X
 
-    def get_prediction(self, symbol: str, data: dict, timeframe: str = 'H1') -> MLPrediction:
+    def get_prediction(self, symbol: str, data: dict, timeframe: str = 'M5') -> MLPrediction:
         """
         Get ML prediction for a symbol.
 
@@ -185,7 +185,7 @@ class MLSignalAdapter:
 
             # Map direction to string for logging
             dir_str = {-1: 'SELL', 0: 'HOLD', 1: 'BUY'}.get(direction, 'HOLD')
-            logger.info(f'[{symbol}] ML prediction: {dir_str}, confidence={confidence:.2f}, regime={regime}')
+            logger.debug(f'[{symbol}] ML prediction: {dir_str}, confidence={confidence:.2f}, regime={regime}')
 
             return MLPrediction(
                 direction=direction,

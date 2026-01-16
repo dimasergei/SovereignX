@@ -25,8 +25,23 @@ TELEGRAM_CHAT_IDS = [7898079111]
 SYMBOLS = get_mt5_symbols("gft")
 # Results in: ["EURUSD.x", "USDJPY.x", "GBPUSD.x", "USDCHF.x", "AUDUSD.x",
 #              "USDCAD.x", "EURJPY.x", "GBPJPY.x", "XAUUSD.x", "XAGUSD.x"]
-TIMEFRAME = "M15"
-SCAN_INTERVAL = 60
+TIMEFRAME = "M5"        # Scalping: M5 signals
+SCAN_INTERVAL = 15      # Scalping: scan every 15 seconds
+
+# ============================================================================
+# SCALPING PARAMETERS
+# ============================================================================
+SCALP_TP_PIPS = {
+    'forex': 15,      # 15 pips for forex pairs
+    'XAUUSD': 300,    # 300 points ($3.00) for gold
+    'XAGUSD': 50,     # 50 points for silver
+}
+SCALP_SL_PIPS = {
+    'forex': 10,      # 10 pips for forex pairs
+    'XAUUSD': 200,    # 200 points ($2.00) for gold
+    'XAGUSD': 30,     # 30 points for silver
+}
+MAX_HOLD_MINUTES = 60   # Close position after 60 minutes if still open
 
 # ============================================================================
 # GFT COMPLIANCE LIMITS - DISABLED FOR CLEAN MODEL TESTING
