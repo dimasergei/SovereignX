@@ -551,6 +551,22 @@ def run_backtest(days: int = 30):
 # MAIN
 # ============================================================================
 
+def print_banner():
+    """Print the Sovereign V5 ASCII art banner."""
+    print(r"""
+╔══════════════════════════════════════════════════════════════════════════════╗
+║  ███████╗ ██████╗ ██╗   ██╗███████╗██████╗ ███████╗██╗ ██████╗ ███╗   ██╗    ║
+║  ██╔════╝██╔═══██╗██║   ██║██╔════╝██╔══██╗██╔════╝██║██╔════╝ ████╗  ██║    ║
+║  ███████╗██║   ██║██║   ██║█████╗  ██████╔╝█████╗  ██║██║  ███╗██╔██╗ ██║    ║
+║  ╚════██║██║   ██║╚██╗ ██╔╝██╔══╝  ██╔══██╗██╔══╝  ██║██║   ██║██║╚██╗██║    ║
+║  ███████║╚██████╔╝ ╚████╔╝ ███████╗██║  ██║███████╗██║╚██████╔╝██║ ╚████║    ║
+║  ╚══════╝ ╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═╝╚══════╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝ V5 ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                        GFT TRADING BOT - LIVE MODE                           ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+""")
+
+
 def main():
     parser = argparse.ArgumentParser(description="GFT Crypto Trading Bot")
     parser.add_argument('--config', type=str, help='Path to config file (e.g., config/gft_account_1.py)')
@@ -560,6 +576,10 @@ def main():
     parser.add_argument('--debug', action='store_true', help='Enable debug logging')
 
     args = parser.parse_args()
+
+    # Print banner for non-test modes
+    if not args.test:
+        print_banner()
 
     # Configure logging
     level = logging.DEBUG if args.debug else logging.INFO
