@@ -128,6 +128,7 @@ class AccountRiskState:
     daily_starting_equity: float = 0.0  # For GFT daily DD from equity
     daily_pnl: float = 0.0
     daily_date: str = ""
+    last_reset_date: str = ""  # Persisted to prevent multiple resets
 
     # Profit tracking
     total_realized_profit: float = 0.0
@@ -207,8 +208,8 @@ class RiskManager:
         self._atr_history: Dict[str, List[float]] = {}
         self._atr_window = 100
 
-        # Daily reset tracking - prevents multiple resets per day
-        self._last_reset_date: Optional[str] = None
+        # Daily reset tracking - use persisted state field instead of memory-only variable
+        # self._last_reset_date is now stored in self.state.last_reset_date
 
         logger.info(
             f"RiskManager initialized for {rules.firm_type.value}: "
@@ -1405,12 +1406,19 @@ class RiskManager:
         self.state.daily_pnl = 0.0
 
     def _should_reset_daily(self) -> bool:
-        """Check if daily counters should reset based on timezone."""
+        """
+        Check if daily counters should reset based on timezone.
+
+        For GFT: Resets at 5PM Eastern Time.
+        Only returns True ONCE when the boundary is crossed.
+        """
         try:
             import pytz
         except ImportError:
             # Fallback to UTC if pytz not available
             today = date.today().isoformat()
+            if self.state.last_reset_date == today:
+                return False
             return self.state.daily_date != today
 
         tz = pytz.timezone(self.rules.daily_reset_timezone)
@@ -1418,21 +1426,23 @@ class RiskManager:
 
         reset_hour, reset_minute = map(int, self.rules.daily_reset_time.split(":"))
 
-        # Get the last reset time
+        # Get the reset time for today
         today_reset = now.replace(hour=reset_hour, minute=reset_minute, second=0, microsecond=0)
 
         if now >= today_reset:
-            # Reset should have happened today
-            expected_date = now.strftime("%Y-%m-%d")
+            # We're past the reset time today - use today's date as the reset period
+            expected_reset_period = now.strftime("%Y-%m-%d")
         else:
-            # Reset happens later today, use yesterday's date
-            expected_date = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+            # We're before the reset time - still in yesterday's period
+            expected_reset_period = (now - timedelta(days=1)).strftime("%Y-%m-%d")
 
-        # Check if we already reset for this date (prevents multiple resets)
-        if self._last_reset_date == expected_date:
+        # Check if we already reset for this period (prevents multiple resets)
+        # Uses persisted state field so it survives restarts
+        if self.state.last_reset_date == expected_reset_period:
             return False
 
-        return self.state.daily_date != expected_date
+        # Only reset if we haven't already for this period
+        return True
 
     def _reset_daily_tracking_tz(self):
         """Reset daily counters at configured reset time with timezone."""
@@ -1443,34 +1453,45 @@ class RiskManager:
         except ImportError:
             now = datetime.now()
 
-        new_date = now.strftime("%Y-%m-%d")
+        reset_hour, reset_minute = map(int, self.rules.daily_reset_time.split(":"))
+        today_reset = now.replace(hour=reset_hour, minute=reset_minute, second=0, microsecond=0)
 
-        # Prevent duplicate resets
-        if self._last_reset_date == new_date:
-            logger.debug(f"Daily reset already done for {new_date}, skipping")
+        # Calculate the reset period identifier
+        if now >= today_reset:
+            reset_period = now.strftime("%Y-%m-%d")
+        else:
+            reset_period = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+
+        # Prevent duplicate resets - use persisted state field
+        if self.state.last_reset_date == reset_period:
+            logger.debug(f"Daily reset already done for period {reset_period}, skipping")
             return
 
         logger.info(f"Daily reset triggered at {now.isoformat()} (5PM ET boundary crossed)")
 
         # Record yesterday's P&L for consistency rule
-        if self.state.daily_pnl != 0:
+        if self.state.daily_pnl != 0 and self.state.daily_date:
             self.state.daily_profit_distribution[self.state.daily_date] = self.state.daily_pnl
 
             # Check if this was a qualifying trading day (>= 0.5% profit)
-            daily_profit_pct = (self.state.daily_pnl / self.state.initial_balance) * 100
-            if daily_profit_pct >= self.rules.min_profit_per_trading_day_pct:
-                self.state.qualifying_trading_days += 1
-                self.state.trading_days_this_period.append(self.state.daily_date)
-                logger.info(f"Qualifying trading day recorded: {daily_profit_pct:.2f}%")
+            if self.state.initial_balance > 0:
+                daily_profit_pct = (self.state.daily_pnl / self.state.initial_balance) * 100
+                if daily_profit_pct >= self.rules.min_profit_per_trading_day_pct:
+                    self.state.qualifying_trading_days += 1
+                    self.state.trading_days_this_period.append(self.state.daily_date)
+                    logger.info(f"Qualifying trading day recorded: {daily_profit_pct:.2f}%")
 
         # Reset for new day
-        self.state.daily_date = new_date
+        self.state.daily_date = reset_period
         self.state.daily_starting_balance = self.state.current_balance
         self.state.daily_starting_equity = self.state.current_equity
         self.state.daily_pnl = 0.0
 
-        # Mark this date as reset
-        self._last_reset_date = new_date
+        # Mark this period as reset - persisted to state so survives restarts
+        self.state.last_reset_date = reset_period
+
+        # Persist state immediately to prevent duplicate resets after restart
+        self._save_state()
 
     def _update_payout_eligibility(self):
         """Update payout eligibility based on consistency rule and trading days."""

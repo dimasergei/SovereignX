@@ -165,14 +165,17 @@ def validate_config(config: Dict[str, Any]) -> bool:
     if missing_models:
         logger.warning(f"Missing ML models (will run without ML): {missing_models}")
 
-    # Log config summary
+    # Log config summary - use GFT actual limits (6% total, 3% daily)
     logger.info(f"Account: {config.get('ACCOUNT_NAME')}")
     logger.info(f"MT5 Login: {config.get('MT5_LOGIN')}")
     logger.info(f"MT5 Server: {config.get('MT5_SERVER')}")
+    logger.info(f"Strategy: {config.get('STRATEGY', 'ict')}")
     logger.info(f"Symbols: {len(config.get('SYMBOLS', []))} configured")
     logger.info(f"Scan Interval: {config.get('SCAN_INTERVAL', 60)}s")
-    logger.info(f"Max Drawdown: {config.get('MAX_DRAWDOWN_PERCENT', 5.0)}%")
-    logger.info(f"Daily Loss Limit: {config.get('DAILY_LOSS_PERCENT', 2.5)}%")
+    # Show actual GFT firm limits, not config overrides
+    logger.info(f"Max Drawdown: 6.0% (GFT limit, guardian: {config.get('MAX_DRAWDOWN_PERCENT', 5.0)}%)")
+    logger.info(f"Daily Loss Limit: 3.0% (GFT limit, guardian: {config.get('DAILY_LOSS_PERCENT', 2.5)}%)")
+    logger.info(f"Per-Trade Floating: 2.0% (HARD BREACH, guardian: 1.5%)")
     logger.info(f"Telegram: {'Configured' if config.get('TELEGRAM_TOKEN') else 'Not configured'}")
     logger.info("=" * 60)
 

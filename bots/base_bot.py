@@ -145,13 +145,21 @@ class BaseTradingBot(ABC):
         logger.info(f"{'='*60}")
         logger.info(f"Starting {self.account_name}")
         logger.info(f"{'='*60}")
-        
+
         try:
             # Initialize components
             self._init_connection()
             self._init_risk_manager()
-            self._init_ml_components()
-            self._init_signal_generator()
+
+            # Only init ML components if NOT using ICT strategy
+            # ICT strategy is pure price action - no ML required
+            strategy = getattr(self, 'config', {}).get('STRATEGY', 'ml') if hasattr(self, 'config') else 'ml'
+            if strategy != 'ict':
+                self._init_ml_components()
+                self._init_signal_generator()
+            else:
+                logger.info("ICT Strategy mode - skipping ML component initialization")
+
             self._init_telegram()
 
             # Start continuous learning if enabled
