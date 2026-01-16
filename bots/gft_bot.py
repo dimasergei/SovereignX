@@ -47,6 +47,7 @@ from core.position_sizer import PositionSizer
 from monitoring import TelegramConfig, AlertLevel
 from bots.base_bot import BaseTradingBot
 from signals.trend_filter import TrendFilter, TrendDirection
+from config.symbols import get_mt5_symbols
 
 
 # Default configuration (used if no config file provided)
@@ -54,13 +55,14 @@ DEFAULT_CONFIG = {
     'ACCOUNT_NAME': 'GFT_Account1',
     'ACCOUNT_SIZE': 10000.0,
     'FIRM': 'GFT',
+    'BROKER': 'gft',
     'MT5_LOGIN': 12345678,
     'MT5_PASSWORD': 'your_password',
     'MT5_SERVER': 'GoatFundedTrader-Server',
     'MT5_PATH': r'C:\Program Files\MetaTrader 5\terminal64.exe',
     'TELEGRAM_TOKEN': '',
     'TELEGRAM_CHAT_IDS': [],
-    'SYMBOLS': ['XAUUSD.x', 'XAGUSD.x', 'NAS100.x', 'UK100.x', 'SPX500.x', 'EURUSD.x'],
+    'SYMBOLS': get_mt5_symbols('gft'),  # Only trained symbols (10)
     'TIMEFRAME': 'M5',
     'SCAN_INTERVAL': 60,
     'MAX_DRAWDOWN_PERCENT': 5.0,

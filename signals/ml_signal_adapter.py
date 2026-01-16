@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Optional
 import logging
 
+from config.symbols import is_valid_symbol, get_canonical_symbol
+
 logger = logging.getLogger(__name__)
 
 
@@ -107,6 +109,13 @@ class MLSignalAdapter:
         return X
 
     def get_prediction(self, symbol: str, data: dict, timeframe: str = 'H1') -> MLPrediction:
+        # Validate symbol is in training set
+        if not is_valid_symbol(symbol):
+            raise ValueError(f'Symbol {symbol} not in trained set. Use get_canonical_symbol() to check.')
+
+        canonical = get_canonical_symbol(symbol)
+        logger.debug(f'Predicting for {canonical} on {timeframe}')
+
         features = self.engineer.engineer_features_mtf(data, primary_tf=timeframe)
         X = self.normalize(features)
 

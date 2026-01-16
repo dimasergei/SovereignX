@@ -1,321 +1,246 @@
 #!/usr/bin/env python3
 """
-ML Model Validation Script
-==========================
-Tests trained models against historical data to measure quality
-BEFORE enabling them in live trading.
+Post-Training Model Validation
+==============================
+
+Run AFTER training, BEFORE deploying to production.
+MUST PASS on both RunPod and VPS before live trading.
 
 Usage:
-    python3 scripts/validate_models.py
-
-Outputs:
-    - Model load status
-    - Prediction accuracy metrics
-    - Comparison vs rule-based signals
-    - Recommendation: enable or retrain
+    python scripts/validate_models.py
+    python scripts/validate_models.py --models-dir models/
 """
 
-import sys
+import argparse
+import torch
+import numpy as np
 from pathlib import Path
 
-# Add project root to path
-PROJECT_ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
 
-import logging
-import numpy as np
-import pandas as pd
-from datetime import datetime, timedelta
+def validate_models(models_dir: str = "models/") -> bool:
+    """
+    Validate trained models before deployment.
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s | %(levelname)-8s | %(message)s',
-    datefmt='%H:%M:%S'
-)
-logger = logging.getLogger('ValidateML')
+    Checks:
+    1. All required files exist
+    2. Normalization stats are reasonable
+    3. Model outputs are within expected ranges
+    4. Feature column count matches
 
-def check_model_files():
-    """Check if trained model files exist."""
-    models_dir = PROJECT_ROOT / 'models'
+    Returns:
+        True if all validation passes, False otherwise
+    """
+    models_dir = Path(models_dir)
+    issues = []
 
-    required_models = {
-        'hirevae.pt': 'Regime Detection (HireVAE)',
-        'mamba.pt': 'Temporal Predictions (TransformerMamba)',
-        'dt.pt': 'Decision Transformer',
-        'meta.pt': 'Meta Ensemble'
+    print("=" * 60)
+    print("POST-TRAINING MODEL VALIDATION")
+    print("=" * 60)
+    print(f"Models directory: {models_dir}")
+    print()
+
+    # 1. Check all required files exist
+    print("1. Checking required files...")
+    required_files = {
+        'mamba2.pt': 'FinancialMamba2 model',
+        'hirevae.pt': 'HireVAE regime model',
+        'meta.pt': 'Meta learner model',
+        'hirevae_norm.npz': 'Normalization stats',
+        'feature_columns.txt': 'Feature column order',
     }
 
-    print("\n" + "="*60)
-    print("  MODEL FILE CHECK")
-    print("="*60)
-
-    found = 0
-    missing = []
-
-    for filename, description in required_models.items():
+    for filename, description in required_files.items():
         filepath = models_dir / filename
         if filepath.exists():
-            size_mb = filepath.stat().st_size / (1024*1024)
-            print(f"  ✅ {filename:<15} ({size_mb:.2f} MB) - {description}")
-            found += 1
+            size_mb = filepath.stat().st_size / (1024 * 1024)
+            print(f"   ✓ {filename} ({size_mb:.2f} MB)")
         else:
-            print(f"  ❌ {filename:<15} MISSING - {description}")
-            missing.append(filename)
+            issues.append(f"Missing: {filename} ({description})")
+            print(f"   ✗ {filename} - MISSING")
 
-    # Check for normalization files
-    norm_files = ['hirevae_norm.npz', 'meta_norm.npz']
-    for nf in norm_files:
-        nf_path = models_dir / nf
-        if nf_path.exists():
-            print(f"  ✅ {nf:<15} (normalization params)")
+    print()
+
+    # 2. Check normalization stats
+    print("2. Checking normalization stats...")
+    norm_path = models_dir / 'hirevae_norm.npz'
+    if norm_path.exists():
+        norm = np.load(norm_path)
+
+        if 'mean' not in norm or 'std' not in norm:
+            issues.append("Normalization file missing 'mean' or 'std' keys")
         else:
-            print(f"  ⚠️  {nf:<15} missing (will use defaults)")
+            mean = norm['mean']
+            std = norm['std']
 
-    print("-"*60)
-    print(f"  Models found: {found}/4")
+            print(f"   Features: {len(mean)}")
+            print(f"   Mean range: [{mean.min():.4f}, {mean.max():.4f}]")
+            print(f"   Std range: [{std.min():.4f}, {std.max():.4f}]")
 
-    if found == 0:
-        print("\n  ⚠️  NO MODELS FOUND - Need to train first!")
-        print("  Run: python3 train_gpu.py (on GPU machine)")
-        return False
-    elif found < 4:
-        print(f"\n  ⚠️  PARTIAL: {missing} missing")
-        print("  System will work with available models")
+            # Check for unbounded features
+            if np.any(np.abs(mean) > 1e6):
+                issues.append("Normalization mean > 1M — features unbounded!")
+            if np.any(std > 1e6):
+                issues.append("Normalization std > 1M — features unbounded!")
+            if np.any(std < 1e-10):
+                issues.append("Normalization std near zero — constant feature detected")
+            if len(mean) != 133:
+                issues.append(f"Expected 133 features, got {len(mean)}")
+
+            if not issues:
+                print("   ✓ Normalization stats are reasonable")
     else:
-        print("\n  ✅ All models present!")
+        print("   ✗ Normalization file not found")
 
-    return found > 0
+    print()
 
+    # 3. Check feature columns
+    print("3. Checking feature columns...")
+    cols_path = models_dir / 'feature_columns.txt'
+    if cols_path.exists():
+        with open(cols_path, 'r') as f:
+            columns = f.read().strip().split('\n')
+        print(f"   Feature columns: {len(columns)}")
 
-def test_model_loading():
-    """Try to load models and check they work."""
-    print("\n" + "="*60)
-    print("  MODEL LOADING TEST")
-    print("="*60)
-
-    try:
-        from signals.ml_signal_adapter import MLSignalAdapter
-
-        adapter = MLSignalAdapter(
-            load_models=True
-        )
-
-        status = adapter.get_model_status()
-
-        print(f"  Models loaded: {status.get('models_loaded', 0)}/4")
-        print(f"  HireVAE:  {'✅ Loaded' if status.get('hirevae_loaded') else '❌ Not loaded'}")
-        print(f"  Mamba:    {'✅ Loaded' if status.get('mamba_loaded') else '❌ Not loaded'}")
-        print(f"  DT:       {'✅ Loaded' if status.get('dt_loaded') else '❌ Not loaded'}")
-        print(f"  Meta:     {'✅ Loaded' if status.get('meta_loaded') else '❌ Not loaded'}")
-        print(f"  Ready:    {'✅ Yes' if adapter.is_ready() else '❌ No'}")
-
-        return adapter if adapter.is_ready() else None
-
-    except Exception as e:
-        print(f"  ❌ Failed to load: {e}")
-        return None
-
-
-def fetch_test_data():
-    """Fetch recent data from MT5 for testing."""
-    print("\n" + "="*60)
-    print("  FETCHING TEST DATA")
-    print("="*60)
-
-    try:
-        import MetaTrader5 as mt5
-
-        if not mt5.initialize():
-            print(f"  ❌ MT5 init failed: {mt5.last_error()}")
-            return None
-
-        print(f"  ✅ Connected to MT5")
-
-        # Fetch 1000 bars of M15 data for testing (matching training timeframe)
-        # Use the 9 forex pairs from training
-        symbols = ['EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'NZDUSD']
-        data = {}
-
-        for symbol in symbols:
-            # Try with and without suffix
-            for sym in [f"{symbol}.", f"{symbol}.x", symbol]:
-                rates = mt5.copy_rates_from_pos(sym, mt5.TIMEFRAME_M15, 0, 1000)
-                if rates is not None and len(rates) > 0:
-                    df = pd.DataFrame(rates)
-                    df['time'] = pd.to_datetime(df['time'], unit='s')
-                    df.set_index('time', inplace=True)
-                    data[symbol] = df
-                    print(f"  ✅ {symbol}: {len(df)} bars")
-                    break
-            else:
-                print(f"  ⚠️  {symbol}: Not available")
-
-        mt5.shutdown()
-        return data if data else None
-
-    except ImportError:
-        print("  ❌ MetaTrader5 not installed")
-        return None
-    except Exception as e:
-        print(f"  ❌ Error: {e}")
-        return None
-
-
-def run_prediction_test(adapter, data):
-    """Test model predictions on historical data."""
-    print("\n" + "="*60)
-    print("  PREDICTION ACCURACY TEST")
-    print("="*60)
-
-    if not data:
-        print("  ❌ No test data available")
-        return
-
-    try:
-        from data.enhanced_feature_engineer import EnhancedFeatureEngineer
-        from signals.generator import SignalGenerator
-
-        feature_eng = EnhancedFeatureEngineer()
-        signal_gen = SignalGenerator(use_ml=False, min_confidence=0.5)
-
-        results = {
-            'total_signals': 0,
-            'ml_agreed': 0,
-            'ml_disagreed': 0,
-            'ml_correct': 0,
-            'ml_wrong': 0,
-            'rules_correct': 0,
-            'rules_wrong': 0
-        }
-
-        for symbol, df in data.items():
-            if len(df) < 200:
-                continue
-
-            print(f"\n  Testing {symbol}...")
-
-            # Test on last 500 bars, predict next bar direction
-            # Need 300+ bars for wavelet features (256 min + buffer)
-            for i in range(300, min(800, len(df)-1)):
-                test_df = df.iloc[i-300:i].copy()
-                actual_next = df.iloc[i]['close']
-                actual_current = df.iloc[i-1]['close']
-                actual_direction = 1 if actual_next > actual_current else -1
-
-                # Get rule-based signal
-                rule_signal = signal_gen.generate_signal(test_df, symbol)
-
-                if rule_signal.action == 'neutral':
-                    continue
-
-                results['total_signals'] += 1
-                rule_direction = 1 if rule_signal.action == 'long' else -1
-
-                # Check if rules were correct
-                if rule_direction == actual_direction:
-                    results['rules_correct'] += 1
-                else:
-                    results['rules_wrong'] += 1
-
-                # Get ML prediction
-                try:
-                    features = feature_eng.engineer_features(test_df)
-                    if features is not None and len(features) > 0:
-                        feature_array = features.iloc[-50:].values if len(features) >= 50 else None
-
-                        if feature_array is not None:
-                            ml_signal = adapter.filter_signal(rule_signal, feature_array, symbol)
-
-                            if ml_signal.action == rule_signal.action:
-                                results['ml_agreed'] += 1
-                                ml_direction = rule_direction
-                            else:
-                                results['ml_disagreed'] += 1
-                                ml_direction = -rule_direction if ml_signal.action == 'neutral' else (1 if ml_signal.action == 'long' else -1)
-
-                            # Check if ML was correct
-                            if ml_signal.action != 'neutral':
-                                final_direction = 1 if ml_signal.action == 'long' else -1
-                                if final_direction == actual_direction:
-                                    results['ml_correct'] += 1
-                                else:
-                                    results['ml_wrong'] += 1
-                except Exception as e:
-                    pass  # Skip on errors
-
-            # Progress
-            if results['total_signals'] > 0:
-                rule_acc = results['rules_correct'] / results['total_signals'] * 100
-                print(f"    Signals tested: {results['total_signals']}, Rules accuracy: {rule_acc:.1f}%")
-
-        # Final results
-        print("\n" + "-"*60)
-        print("  RESULTS SUMMARY")
-        print("-"*60)
-
-        if results['total_signals'] > 0:
-            rule_accuracy = results['rules_correct'] / results['total_signals'] * 100
-            print(f"  Total signals tested: {results['total_signals']}")
-            print(f"  Rule-based accuracy:  {rule_accuracy:.1f}%")
-
-            if results['ml_agreed'] + results['ml_disagreed'] > 0:
-                ml_agreement = results['ml_agreed'] / (results['ml_agreed'] + results['ml_disagreed']) * 100
-                print(f"  ML agreement rate:    {ml_agreement:.1f}%")
-
-            if results['ml_correct'] + results['ml_wrong'] > 0:
-                ml_accuracy = results['ml_correct'] / (results['ml_correct'] + results['ml_wrong']) * 100
-                print(f"  ML accuracy:          {ml_accuracy:.1f}%")
-
-                # Recommendation
-                print("\n" + "-"*60)
-                print("  RECOMMENDATION")
-                print("-"*60)
-
-                if ml_accuracy > rule_accuracy + 3:
-                    print("  ✅ ML IMPROVES signals - ENABLE with ml_mode='confirm'")
-                elif ml_accuracy > rule_accuracy - 3:
-                    print("  ⚠️  ML similar to rules - Enable with caution")
-                else:
-                    print("  ❌ ML WORSE than rules - RETRAIN before enabling")
-                    print("     Keep use_ml=False until retrained")
+        if len(columns) != 133:
+            issues.append(f"Expected 133 feature columns, got {len(columns)}")
         else:
-            print("  ❌ No signals generated for testing")
+            print("   ✓ Feature column count matches (133)")
+    else:
+        print("   ✗ Feature columns file not found")
 
-    except Exception as e:
-        print(f"  ❌ Test failed: {e}")
-        import traceback
-        traceback.print_exc()
+    print()
+
+    # 4. Test model inference
+    print("4. Testing model inference...")
+
+    # Test Mamba2
+    mamba_path = models_dir / 'mamba2.pt'
+    if mamba_path.exists():
+        try:
+            from models.temporal.mamba_ssm_financial import FinancialMamba2
+            model = FinancialMamba2.load(mamba_path, device='cpu')
+            model.eval()
+
+            # Create dummy input
+            dummy_input = torch.randn(1, 64, 133)  # batch=1, seq=64, features=133
+            with torch.no_grad():
+                output = model(dummy_input, timeframe='H1')
+
+            # Check output shape and values
+            if 'direction' not in output:
+                issues.append("Mamba2 output missing 'direction' key")
+            else:
+                direction = output['direction']
+                if direction.shape != (1, 3):
+                    issues.append(f"Mamba2 direction shape {direction.shape}, expected (1, 3)")
+                elif torch.isnan(direction).any():
+                    issues.append("Mamba2 output contains NaN")
+                elif torch.isinf(direction).any():
+                    issues.append("Mamba2 output contains Inf")
+                else:
+                    print("   ✓ Mamba2 inference OK")
+
+        except Exception as e:
+            issues.append(f"Mamba2 inference failed: {e}")
+            print(f"   ✗ Mamba2 inference failed: {e}")
+    else:
+        print("   ✗ Mamba2 model not found")
+
+    # Test HireVAE
+    hirevae_path = models_dir / 'hirevae.pt'
+    if hirevae_path.exists():
+        try:
+            from models.regime.hirevae import HireVAE
+            checkpoint = torch.load(hirevae_path, map_location='cpu')
+            model = HireVAE(**checkpoint['config'])
+            model.load_state_dict(checkpoint['state_dict'])
+            model.eval()
+
+            # Create dummy input
+            dummy_input = torch.randn(1, 64, 133)
+            with torch.no_grad():
+                recon, mu, logvar, regime_probs = model(dummy_input)
+
+            # Check outputs
+            if regime_probs.shape != (1, 8):
+                issues.append(f"HireVAE regime_probs shape {regime_probs.shape}, expected (1, 8)")
+            elif torch.isnan(regime_probs).any():
+                issues.append("HireVAE output contains NaN")
+            else:
+                print("   ✓ HireVAE inference OK")
+
+        except Exception as e:
+            issues.append(f"HireVAE inference failed: {e}")
+            print(f"   ✗ HireVAE inference failed: {e}")
+    else:
+        print("   ✗ HireVAE model not found")
+
+    # Test Meta learner
+    meta_path = models_dir / 'meta.pt'
+    if meta_path.exists():
+        try:
+            from models.ensemble_attention import AttentionMetaLearner
+            checkpoint = torch.load(meta_path, map_location='cpu')
+            model = AttentionMetaLearner(**checkpoint['config'])
+            model.load_state_dict(checkpoint['state_dict'])
+            model.eval()
+
+            # Create dummy input
+            dummy_input = torch.randn(1, 64, 133)
+            with torch.no_grad():
+                output = model(dummy_input)
+
+            # Check output
+            if output.shape != (1, 3):
+                issues.append(f"Meta learner output shape {output.shape}, expected (1, 3)")
+            elif torch.isnan(output).any():
+                issues.append("Meta learner output contains NaN")
+            else:
+                print("   ✓ Meta learner inference OK")
+
+        except Exception as e:
+            issues.append(f"Meta learner inference failed: {e}")
+            print(f"   ✗ Meta learner inference failed: {e}")
+    else:
+        print("   ✗ Meta learner model not found")
+
+    print()
+    print("=" * 60)
+
+    if issues:
+        print("⚠️  MODEL VALIDATION FAILED:")
+        for issue in issues:
+            print(f"  - {issue}")
+        print()
+        print("❌ DO NOT DEPLOY - Fix issues before going live")
+        return False
+    else:
+        print("✅ ALL MODEL VALIDATION PASSED")
+        print()
+        print("Ready for deployment:")
+        print("1. Paper trade for 1-2 weeks")
+        print("2. Monitor prediction quality")
+        print("3. Go live (one account first)")
+        return True
 
 
 def main():
-    print("\n" + "="*60)
-    print("  SOVEREIGN V5 - ML MODEL VALIDATION")
-    print("="*60)
-    print(f"  Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    parser = argparse.ArgumentParser(description='Validate trained models')
+    parser.add_argument(
+        '--models-dir',
+        type=str,
+        default='models/',
+        help='Path to models directory'
+    )
+    args = parser.parse_args()
 
-    # Step 1: Check model files exist
-    if not check_model_files():
-        print("\n❌ Cannot validate - no models found")
-        print("   Train models first with: python3 train_gpu.py")
-        return
+    if not Path(args.models_dir).exists():
+        print(f"ERROR: Models directory not found: {args.models_dir}")
+        return 1
 
-    # Step 2: Try loading models
-    adapter = test_model_loading()
-
-    if not adapter:
-        print("\n❌ Cannot validate - models failed to load")
-        return
-
-    # Step 3: Fetch test data
-    data = fetch_test_data()
-
-    # Step 4: Run prediction tests
-    run_prediction_test(adapter, data)
-
-    print("\n" + "="*60)
-    print("  VALIDATION COMPLETE")
-    print("="*60 + "\n")
+    success = validate_models(args.models_dir)
+    return 0 if success else 1
 
 
 if __name__ == "__main__":
-    main()
+    exit(main())

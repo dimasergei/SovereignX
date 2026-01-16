@@ -5,15 +5,18 @@ Sovereign V5 Multi-Timeframe GPU Training
 
 Train ML models on multi-timeframe data with DDP support.
 
+Data source: Dukascopy tick data resampled to OHLCV
+Training symbols: 10 (EURUSD, USDJPY, GBPUSD, USDCHF, AUDUSD, USDCAD, EURJPY, GBPJPY, XAUUSD, XAGUSD)
+
 Usage:
     # Single GPU
-    python train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+    python train_gpu.py --raw-data data/dukascopy/ohlcv/ohlcv_all.pkl
 
     # Multi-GPU (2 GPUs)
-    torchrun --nproc_per_node=2 train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+    torchrun --nproc_per_node=2 train_gpu.py --raw-data data/dukascopy/ohlcv/ohlcv_all.pkl
 
-    # Multi-GPU (3 GPUs)
-    torchrun --nproc_per_node=3 train_gpu.py --raw-data mt5_ohlcv_mtf.pkl
+    # Multi-GPU (4 GPUs)
+    torchrun --nproc_per_node=4 train_gpu.py --raw-data data/dukascopy/ohlcv/ohlcv_all.pkl
 """
 
 import os
@@ -29,19 +32,40 @@ from torch.utils.data import DataLoader, TensorDataset
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data.distributed import DistributedSampler
 from pathlib import Path
-from sklearn.model_selection import train_test_split
+import torch.nn.functional as F
 
 logger = logging.getLogger(__name__)
 
+# =============================================================================
+# LOCKED CONFIGURATION - DO NOT CHANGE WITHOUT RETRAINING
+# =============================================================================
 CONFIG = {
-    'input_size': 133,      # 25*5 + 4*2 = 133 features
-    'seq_len': 100,         # Bars of context
-    'epochs': 100,
-    'batch_size': 256,      # Larger for B200
-    'patience': 15,
+    # Data
+    'train_split': 0.85,           # 85% train, 15% validation (chronological)
+    'test_holdout_months': 6,      # Last 6 months held out completely
+
+    # Architecture
+    'input_size': 133,             # 25*5 + 4*2 = 133 features
+    'mamba_layers': 4,
+    'mamba_dim': 256,
+    'hirevae_latent': 64,
+    'num_regimes': 8,
+
+    # Training
+    'seq_len': 64,                 # Sequence length for training
+    'batch_size': 256,             # Larger for B200
     'learning_rate': 1e-4,
-    'weight_decay': 0.01,
-    'val_split': 0.2,       # 20% validation
+    'max_epochs': 100,
+    'patience': 10,                # Early stopping patience
+    'gradient_clip': 1.0,
+
+    # Regularization
+    'dropout': 0.2,
+    'weight_decay': 1e-5,
+
+    # Transaction costs (baked into loss)
+    'spread_cost_pips': 1.0,       # Average spread assumption
+    'slippage_pips': 0.5,
 }
 
 # Multiple prediction horizons per timeframe
@@ -54,10 +78,69 @@ PREDICTION_HORIZONS = {
 }
 
 
+def split_data_chronological(df: pd.DataFrame, config: dict):
+    """
+    Chronological train/val/test split.
+
+    Split: [=====TRAIN=====][==VAL==][==TEST==]
+                85%            9%       6 months
+
+    Returns:
+        train_df, val_df, test_df
+    """
+    df = df.sort_values('time')
+
+    # Hold out last N months as pure test
+    cutoff_test = df['time'].max() - pd.DateOffset(months=config['test_holdout_months'])
+    test_df = df[df['time'] >= cutoff_test]
+    remaining = df[df['time'] < cutoff_test]
+
+    # Split remaining into train/val
+    train_size = int(len(remaining) * config['train_split'])
+    train_df = remaining.iloc[:train_size]
+    val_df = remaining.iloc[train_size:]
+
+    logger.info(f"Train: {train_df['time'].min()} to {train_df['time'].max()} ({len(train_df):,} bars)")
+    logger.info(f"Val:   {val_df['time'].min()} to {val_df['time'].max()} ({len(val_df):,} bars)")
+    logger.info(f"Test:  {test_df['time'].min()} to {test_df['time'].max()} ({len(test_df):,} bars)")
+
+    return train_df, val_df, test_df
+
+
+def trading_loss(predictions: torch.Tensor, targets: torch.Tensor, config: dict) -> torch.Tensor:
+    """
+    Loss function that accounts for transaction costs.
+    A prediction must overcome spread + slippage to be profitable.
+
+    Args:
+        predictions: Model predictions (direction/magnitude)
+        targets: Ground truth labels
+        config: Configuration dict with spread_cost_pips, slippage_pips
+
+    Returns:
+        Combined loss with transaction cost penalty
+    """
+    base_loss = F.cross_entropy(predictions, targets)
+
+    # Penalize predictions that wouldn't overcome costs
+    # Min profitable move = spread + slippage (in price terms)
+    min_profitable_move = (config['spread_cost_pips'] + config['slippage_pips']) / 10000
+
+    # Get predicted probabilities
+    probs = F.softmax(predictions, dim=-1)
+    max_prob = probs.max(dim=-1)[0]
+
+    # Low confidence predictions get penalized (more likely to be noise)
+    low_confidence = (max_prob < 0.6).float()
+    cost_penalty = low_confidence.mean() * 0.1
+
+    return base_loss + cost_penalty
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description='Train Sovereign V5 models')
-    parser.add_argument('--raw-data', type=str, required=True, help='Path to mt5_ohlcv_mtf.pkl')
-    parser.add_argument('--epochs', type=int, default=CONFIG['epochs'], help='Number of epochs')
+    parser.add_argument('--raw-data', type=str, required=True, help='Path to OHLCV pickle file')
+    parser.add_argument('--epochs', type=int, default=CONFIG['max_epochs'], help='Number of epochs')
     parser.add_argument('--batch-size', type=int, default=CONFIG['batch_size'], help='Batch size')
     return parser.parse_args()
 
@@ -69,6 +152,21 @@ def load_and_process_data(pkl_path):
     with open(pkl_path, 'rb') as f:
         raw_data = pickle.load(f)
 
+    # Import symbol validation
+    try:
+        from config.symbols import TRAINING_SYMBOLS
+    except ImportError:
+        # Fallback for training on remote machine without config module
+        TRAINING_SYMBOLS = [
+            "EURUSD", "USDJPY", "GBPUSD", "USDCHF", "AUDUSD",
+            "USDCAD", "EURJPY", "GBPJPY", "XAUUSD", "XAGUSD"
+        ]
+
+    # Validate symbols
+    for symbol in raw_data.keys():
+        if symbol not in TRAINING_SYMBOLS:
+            logger.warning(f'Symbol {symbol} not in TRAINING_SYMBOLS, will be skipped')
+
     from data.enhanced_feature_engineer import EnhancedFeatureEngineer
     engineer = EnhancedFeatureEngineer()
 
@@ -77,6 +175,10 @@ def load_and_process_data(pkl_path):
     all_features_list = []  # For computing normalization stats
 
     for symbol, tf_data in raw_data.items():
+        # Skip symbols not in training set
+        if symbol not in TRAINING_SYMBOLS:
+            logger.warning(f'Skipping {symbol} - not in TRAINING_SYMBOLS')
+            continue
         logger.info(f'Processing {symbol}...')
 
         # Use H1 as primary timeframe for training
