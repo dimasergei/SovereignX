@@ -23,15 +23,14 @@ from config.trading_params import get_params
 logger = logging.getLogger(__name__)
 
 
-# Symbol-specific size multipliers based on Sharpe ratio performance
-# Elite Portfolio - Top 6 by Sharpe ratio
+# CLEAN TESTING MODE: All symbol multipliers set to 1.0 (no favorites)
 SYMBOL_SIZE_MULTIPLIER = {
-    'XAUUSD': 1.2,   # Sharpe 2.70 - Gold, best performer
-    'XAGUSD': 1.2,   # Sharpe 2.30 - Silver, excellent addition
-    'NAS100': 1.15,  # Sharpe 1.54 - Tech index
-    'UK100': 1.1,    # Sharpe 1.24 - FTSE 100
-    'SPX500': 1.1,   # Sharpe 1.09 - S&P 500
-    'EURUSD': 1.0,   # Sharpe 0.90 - Major forex pair
+    'XAUUSD': 1.0,   # DISABLED - was 1.2
+    'XAGUSD': 1.0,   # DISABLED - was 1.2
+    'NAS100': 1.0,   # DISABLED - was 1.15
+    'UK100': 1.0,    # DISABLED - was 1.1
+    'SPX500': 1.0,   # DISABLED - was 1.1
+    'EURUSD': 1.0,   # No change
 }
 
 
@@ -67,22 +66,27 @@ class PositionSizer:
 
     def __init__(
         self,
-        base_risk_pct: float = 0.5,   # 0.5% base - stay under 2% floating breach
-        max_risk_pct: float = 1.0,    # 1% max - conservative for GFT
-        min_risk_pct: float = 0.3,    # Min 0.3%
-        max_positions: int = 10,      # PAPER TRADING DEFAULT: 10 max
-        max_total_risk: float = 10.0, # Allow total exposure
-        max_trade_idea_risk_pct: float = 2.0  # 2% max per symbol
+        base_risk_pct: float = 0.1,   # CLEAN TESTING: Fixed 0.1% per trade
+        max_risk_pct: float = 0.1,    # CLEAN TESTING: Fixed 0.1%
+        min_risk_pct: float = 0.1,    # CLEAN TESTING: Fixed 0.1%
+        max_positions: int = 10,      # Allow many positions
+        max_total_risk: float = 100.0, # DISABLED
+        max_trade_idea_risk_pct: float = 100.0  # DISABLED
     ):
         """
         Initialize position sizer.
 
+        CLEAN TESTING MODE:
+        - Fixed 0.1% risk per trade ($10 on $10K account)
+        - All checks disabled
+        - No scaling based on DD, confidence, or symbol
+
         Args:
-            base_risk_pct: Base risk per trade (0.5%)
-            max_risk_pct: Maximum risk per trade (0.8%)
-            min_risk_pct: Minimum risk per trade (0.2%)
+            base_risk_pct: Base risk per trade (0.1% for clean testing)
+            max_risk_pct: Maximum risk per trade
+            min_risk_pct: Minimum risk per trade
             max_positions: Maximum simultaneous positions
-            max_total_risk: Maximum total risk exposure
+            max_total_risk: Maximum total risk exposure (DISABLED)
         """
         self.base_risk_pct = base_risk_pct
         self.max_risk_pct = max_risk_pct
@@ -130,10 +134,7 @@ class PositionSizer:
         Returns:
             PositionSize with all sizing details
         """
-        # Get asset-specific parameters
-        params = get_params(symbol) if symbol else get_params()
-
-        # Position limit check
+        # CLEAN TESTING MODE: Only check max positions (10)
         if open_positions_count >= self.max_positions:
             return PositionSize(
                 size=0,
@@ -144,58 +145,8 @@ class PositionSizer:
                 reason="max_positions_reached"
             )
 
-        # Total risk limit check
-        if current_total_risk >= self.max_total_risk:
-            return PositionSize(
-                size=0,
-                risk_amount=0,
-                risk_pct=0,
-                kelly_fraction=0,
-                regime_adjustment=0,
-                reason="max_total_risk_reached"
-            )
-
-        # Guardian check - DD proximity
-        dd_room = max_drawdown_pct - current_drawdown_pct
-        guardian_buffer = params.get('guardian_buffer', 1.5)
-
-        if dd_room <= guardian_buffer:
-            return PositionSize(
-                size=0,
-                risk_amount=0,
-                risk_pct=0,
-                kelly_fraction=0,
-                regime_adjustment=0,
-                reason="guardian_proximity"
-            )
-
-        # Base risk from params
-        risk_pct = params.get('base_risk_pct', self.base_risk_pct)
-
-        # Adjust for DD proximity
-        if dd_room < 2.5:
-            risk_pct *= 0.5  # Half risk when close to guardian
-        elif dd_room < 3.5:
-            risk_pct *= 0.75  # 75% risk when approaching guardian
-
-        # Apply signal confidence and position size from multi-alpha
-        risk_pct *= signal_confidence * signal_position_size
-
-        # Apply symbol-specific size multiplier
-        size_mult = get_size_multiplier(symbol)
-        risk_pct *= size_mult
-
-        # Cap at limits
-        max_risk = params.get('max_risk_pct', self.max_risk_pct)
-        min_risk = params.get('min_risk_pct', self.min_risk_pct)
-        risk_pct = np.clip(risk_pct, min_risk, max_risk)
-
-        # Kelly adjustment (if we have enough data)
-        kelly = self._calculate_kelly()
-        if kelly > 0:
-            # Use Kelly as a guide, but don't exceed our base sizing
-            kelly_risk = kelly * 0.25 * 100  # Quarter Kelly
-            risk_pct = min(risk_pct, kelly_risk) if kelly_risk > 0 else risk_pct
+        # CLEAN TESTING MODE: Fixed 0.1% risk - NO scaling, NO adjustments
+        risk_pct = 0.1  # Fixed $10 per trade on $10K
 
         # Calculate dollar risk
         risk_amount = account_balance * (risk_pct / 100)
@@ -210,8 +161,8 @@ class PositionSizer:
             size=position_size,
             risk_amount=risk_amount,
             risk_pct=risk_pct,
-            kelly_fraction=kelly,
-            regime_adjustment=1.0,  # Not used in multi-alpha mode
+            kelly_fraction=0,
+            regime_adjustment=1.0,
             reason="approved"
         )
 
@@ -228,40 +179,26 @@ class PositionSizer:
         """
         Simplified calculation for backtest compatibility.
 
+        CLEAN TESTING MODE: Fixed 0.1% risk, no checks except max positions.
+
         Args:
             account_balance: Current account balance
-            current_dd_pct: Current drawdown percentage
-            max_dd_pct: Maximum drawdown limit
+            current_dd_pct: Current drawdown percentage (IGNORED)
+            max_dd_pct: Maximum drawdown limit (IGNORED)
             stop_distance_pct: Stop loss distance as percentage
-            signal_confidence: Signal confidence 0-1
-            signal_position_size: Position size from multi-alpha (0-1)
+            signal_confidence: Signal confidence 0-1 (IGNORED)
+            signal_position_size: Position size from multi-alpha (IGNORED)
             open_positions_count: Number of open positions
 
         Returns:
             Dict with size, risk_amount, risk_pct, reason
         """
-        # Guardian check
-        dd_room = max_dd_pct - current_dd_pct
-        if dd_room < 1.5:  # Less than 1.5% room
-            return {"size": 0, "risk_amount": 0, "risk_pct": 0, "reason": "guardian_proximity"}
-
-        # Position limit check
+        # CLEAN TESTING MODE: Only check max positions
         if open_positions_count >= self.max_positions:
             return {"size": 0, "risk_amount": 0, "risk_pct": 0, "reason": "max_positions"}
 
-        # Base risk adjusted for DD proximity
-        if dd_room < 2.5:
-            risk_pct = self.base_risk_pct * 0.5
-        elif dd_room < 3.5:
-            risk_pct = self.base_risk_pct * 0.75
-        else:
-            risk_pct = self.base_risk_pct
-
-        # Apply signal confidence and position size
-        risk_pct *= signal_confidence * signal_position_size
-
-        # Cap at limits
-        risk_pct = np.clip(risk_pct, self.min_risk_pct, self.max_risk_pct)
+        # Fixed 0.1% risk - no scaling
+        risk_pct = 0.1
 
         # Calculate dollar risk
         risk_amount = account_balance * (risk_pct / 100)
@@ -342,82 +279,23 @@ class PositionSizer:
         """
         Calculate position size with prop firm compliance checks.
 
-        CRITICAL: This method enforces prop firm rules to prevent breaches.
+        CLEAN TESTING MODE: All compliance checks DISABLED.
+        Fixed 0.1% risk per trade.
 
         Args:
             account_balance: Current account balance
             account_equity: Current account equity
             stop_distance_pct: Stop loss distance as percentage of entry
-            signal_confidence: Signal confidence 0-1
-            account_type: "GFT" or "THE5ERS"
-            current_dd_pct: Current drawdown percentage
-            symbol: Trading symbol
+            signal_confidence: Signal confidence 0-1 (IGNORED)
+            account_type: "GFT" or "THE5ERS" (IGNORED)
+            current_dd_pct: Current drawdown percentage (IGNORED)
+            symbol: Trading symbol (IGNORED)
 
         Returns:
             Tuple of (position_dict, rejection_reason or None)
         """
-        is_gft = account_type.upper() == "GFT"
-
-        # GFT-specific limits
-        if is_gft:
-            max_risk_pct = 2.0          # GFT limit
-            guardian_floating_pct = 1.8  # Guardian for -2% floating loss
-            guardian_total_dd = 5.0      # Guardian for 6% total DD
-            guardian_daily_dd = 2.5      # Guardian for 3% daily DD
-        else:
-            # The5ers limits - pushed to actual limits
-            max_risk_pct = 2.0           # Same as paper trading
-            guardian_floating_pct = 10.0 # No per-trade limit
-            guardian_total_dd = 9.9      # Push to limit (actual: 10%)
-            guardian_daily_dd = 4.9      # Push to limit (actual: 5%)
-
-        # Check total DD guardian
-        if current_dd_pct >= guardian_total_dd:
-            return {
-                "size": 0, "risk_amount": 0, "risk_pct": 0,
-                "reason": "total_dd_guardian"
-            }, f"Total DD {current_dd_pct:.1f}% >= guardian {guardian_total_dd}%"
-
-        # GFT CRITICAL: Check if stop distance would breach -2% floating loss
-        if is_gft and stop_distance_pct > guardian_floating_pct:
-            return {
-                "size": 0, "risk_amount": 0, "risk_pct": 0,
-                "reason": "stop_too_wide_for_gft"
-            }, f"Stop {stop_distance_pct:.1f}% would breach GFT -2% floating limit"
-
-        # Calculate base risk
-        dd_room = guardian_total_dd - current_dd_pct
-
-        if dd_room < 1.0:
-            risk_pct = self.min_risk_pct
-        elif dd_room < 2.0:
-            risk_pct = self.base_risk_pct * 0.5
-        elif dd_room < 3.0:
-            risk_pct = self.base_risk_pct * 0.75
-        else:
-            risk_pct = self.base_risk_pct
-
-        # Apply signal confidence
-        risk_pct *= signal_confidence
-
-        # Apply symbol multiplier
-        size_mult = get_size_multiplier(symbol)
-        risk_pct *= size_mult
-
-        # Cap at limits
-        risk_pct = min(risk_pct, max_risk_pct)
-        risk_pct = max(risk_pct, self.min_risk_pct)
-
-        # For GFT: Ensure position won't breach -2% floating loss
-        if is_gft:
-            # Max position size where full stop = 1.8% equity loss
-            max_risk_for_floating = guardian_floating_pct
-            if risk_pct > max_risk_for_floating:
-                logger.warning(
-                    f"Reducing risk from {risk_pct:.2f}% to {max_risk_for_floating}% "
-                    f"for GFT floating loss compliance"
-                )
-                risk_pct = max_risk_for_floating
+        # CLEAN TESTING MODE: Fixed 0.1% risk, NO compliance checks
+        risk_pct = 0.1
 
         # Calculate dollar risk and position size
         risk_amount = account_equity * (risk_pct / 100)
@@ -433,9 +311,9 @@ class PositionSizer:
             "risk_pct": risk_pct,
             "reason": "approved",
             "compliance": {
-                "account_type": account_type,
-                "max_risk_pct": max_risk_pct,
-                "guardian_floating_pct": guardian_floating_pct,
-                "dd_room": dd_room,
+                "account_type": "CLEAN_TESTING",
+                "max_risk_pct": 100.0,
+                "guardian_floating_pct": 100.0,
+                "dd_room": 100.0,
             }
         }, None

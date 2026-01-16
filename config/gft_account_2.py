@@ -29,26 +29,27 @@ TIMEFRAME = "M15"
 SCAN_INTERVAL = 60
 
 # ============================================================================
-# GFT COMPLIANCE LIMITS - DO NOT MODIFY
+# GFT COMPLIANCE LIMITS - DISABLED FOR CLEAN MODEL TESTING
 # ============================================================================
-MAX_DAILY_DD_PCT = 3.0
-MAX_TOTAL_DD_PCT = 6.0
-MAX_FLOATING_LOSS_PCT = 2.0
-MAX_RISK_PER_TRADE_PCT = 2.0
-DAILY_PROFIT_CAP = 3000
-GUARDIAN_DAILY_DD_PCT = 2.5
-GUARDIAN_TOTAL_DD_PCT = 5.0
-GUARDIAN_FLOATING_PCT = 1.8
-NEWS_BLACKOUT_MINUTES = 5
+# CLEAN TESTING MODE: All filters disabled except model confidence >= 60%
+MAX_DAILY_DD_PCT = 100.0        # DISABLED
+MAX_TOTAL_DD_PCT = 100.0        # DISABLED
+MAX_FLOATING_LOSS_PCT = 100.0   # DISABLED
+MAX_RISK_PER_TRADE_PCT = 100.0  # DISABLED
+DAILY_PROFIT_CAP = 1000000      # DISABLED
+GUARDIAN_DAILY_DD_PCT = 100.0   # DISABLED
+GUARDIAN_TOTAL_DD_PCT = 100.0   # DISABLED
+GUARDIAN_FLOATING_PCT = 100.0   # DISABLED
+NEWS_BLACKOUT_MINUTES = 0       # DISABLED
 LEVERAGE = {"forex": 30, "indices": 10, "commodities": 10}
 
 # ============================================================================
-# TRADING PARAMETERS
+# TRADING PARAMETERS - CLEAN TESTING MODE
 # ============================================================================
-MAX_DRAWDOWN_PERCENT = 5.0
-DAILY_LOSS_PERCENT = 2.5
-MAX_POSITIONS = 3
-MAX_RISK_PER_TRADE = 1.5
+MAX_DRAWDOWN_PERCENT = 100.0    # DISABLED
+DAILY_LOSS_PERCENT = 100.0      # DISABLED
+MAX_POSITIONS = 10              # Allow many positions
+MAX_RISK_PER_TRADE = 0.1        # Fixed 0.1% per trade ($10)
 DEFAULT_EXECUTION_STYLE = "MARKET"
 SLIPPAGE_TOLERANCE = 0.001
 MAX_RETRIES = 3
