@@ -1,7 +1,10 @@
 """
 Crypto Strategy - 24/7 momentum pullbacks + range trading.
 
-Reduced position size due to higher volatility.
+Research-based parameters:
+- Momentum: RSI(5) > 50 with EMA alignment, 2:1 R:R
+- Range: Validated with 3+ S/R touches, 1.5x ATR minimum width
+- Stop losses: 2x ATR for momentum, 1.5x ATR for range
 """
 
 import logging
@@ -9,9 +12,15 @@ from datetime import datetime
 from typing import Dict, Optional
 
 import pandas as pd
+import numpy as np
 
 from .base_strategy import BaseStrategy, LimitOrderSignal
 from config.strategy_params import CRYPTO_PARAMS, LIMIT_ORDER
+from config.trading_constants import (
+    RSI_PERIOD, RSI_MOMENTUM_LEVEL,
+    RANGE_MIN_TOUCHES, RANGE_MIN_WIDTH_ATR_MULT, RANGE_ENTRY_PERCENTILE,
+    ATR_MULT_MOMENTUM, ATR_MULT_RANGE, RR_RATIO_MOMENTUM, RR_RATIO_RANGE
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,18 +29,31 @@ class CryptoStrategy(BaseStrategy):
     """
     Crypto strategy for BTC, ETH, etc.
 
-    Trending Markets (ADX >= 25):
-    - Buy pullbacks to EMA20 in uptrends
-    - Sell pullbacks to EMA20 in downtrends
+    Research-based regime detection:
+    - ADX < 20: True ranging (mean reversion)
+    - ADX 20-30: Choppy (low confidence)
+    - ADX 30-45: Confirmed trend (momentum pullbacks)
+    - ADX > 45: Strong trend (aggressive momentum)
 
-    Ranging Markets (ADX <= 20):
-    - Buy at range bottom (lower 20%)
-    - Sell at range top (upper 20%)
+    Trending Markets (ADX >= 30):
+    - Buy pullbacks to EMA21 in uptrends with RSI(5) > 50
+    - Sell pullbacks to EMA21 in downtrends with RSI(5) < 50
+    - 2x ATR stop loss, 2:1 R:R minimum
+
+    Ranging Markets (ADX < 20):
+    - Requires 3+ S/R touches to validate range
+    - Range width must be >= 1.5x ATR
+    - Buy at range bottom (lower 15%)
+    - Sell at range top (upper 15%)
+    - 1.5x ATR stop loss, 1.5:1 R:R minimum
     """
 
     def __init__(self):
         super().__init__('crypto')
         self.params = CRYPTO_PARAMS
+        # RSI settings from research
+        self.rsi_period = RSI_PERIOD
+        self.rsi_momentum = RSI_MOMENTUM_LEVEL
 
     def should_trade_now(self, symbol: str, current_time: datetime) -> bool:
         """Crypto trades 24/7."""
@@ -47,7 +69,7 @@ class CryptoStrategy(BaseStrategy):
         if df is None or len(df) < 100:
             return None
 
-        # Volatility guard: Skip if 4-hour range exceeds 5%
+        # Volatility guard: Skip if 4-hour range exceeds threshold
         recent_high = df['high'].tail(48).max()  # Last 4 hours
         recent_low = df['low'].tail(48).min()
         range_pct = (recent_high - recent_low) / recent_low if recent_low > 0 else 0
@@ -60,17 +82,31 @@ class CryptoStrategy(BaseStrategy):
         regime_type = regime.get('regime', 'unknown')
         adx = regime.get('adx', 0)
 
-        # Trending markets (ADX >= 25): Only momentum pullbacks WITH the trend
-        if regime_type in ['trending_up', 'trending_down'] and adx >= 25:
+        # Research-based thresholds:
+        # ADX >= 30: Confirmed trend - momentum pullbacks
+        # ADX < 20: True ranging - mean reversion
+        # ADX 20-30: Choppy - trade with caution (lower confidence)
+
+        # Strong/confirmed trends (ADX >= 30): Momentum pullbacks WITH the trend
+        if regime_type in ['trending_up', 'trending_down', 'strong_trend_up', 'strong_trend_down'] and adx >= 30:
             signal = self._momentum_pullback(symbol, df, regime)
             if signal:
                 return signal
             # Don't fall through to range trading when clearly trending
             return None
 
-        # Ranging/choppy markets (ADX < 25): Range trading allowed
-        if adx < 25 or regime_type in ['ranging', 'choppy', 'unknown']:
+        # True ranging market (ADX < 20): Range trading with validation
+        if adx < 20 and regime_type == 'ranging':
             return self._range_trade(symbol, df, regime)
+
+        # Choppy market (ADX 20-30): Can try range trading with lower confidence
+        if 20 <= adx < 30 and regime_type in ['choppy', 'ranging']:
+            signal = self._range_trade(symbol, df, regime)
+            if signal:
+                # Reduce confidence for choppy markets
+                signal.confidence = min(signal.confidence, 0.4)
+                signal.reason = f"Choppy market: {signal.reason}"
+            return signal
 
         return None
 
@@ -81,31 +117,51 @@ class CryptoStrategy(BaseStrategy):
         regime: Dict
     ) -> Optional[LimitOrderSignal]:
         """
-        Trade pullbacks to EMA20 in trending markets.
+        Trade pullbacks to EMA21 in trending markets.
 
-        Entry: Limit at EMA20 level
-        SL: 1.5x ATR beyond EMA
-        TP: 3x ATR in trend direction
+        Research-based entry criteria:
+        - RSI(5) > 50 for long (momentum confirmation)
+        - RSI(5) < 50 for short (momentum confirmation)
+        - Price pulling back to EMA21
+
+        Entry: Limit at EMA21 level
+        SL: 2x ATR beyond EMA (research: wider stops for trends)
+        TP: 4x ATR (2:1 R:R minimum)
         """
-        ema20 = self._calculate_ema(df, self.params.get('pullback_ema', 20))
-        ema50 = self._calculate_ema(df, self.params.get('trend_ema', 50))
+        ema21 = self._calculate_ema(df, self.params.get('pullback_ema', 21))
+        ema55 = self._calculate_ema(df, self.params.get('trend_ema', 55))
         price = df['close'].iloc[-1]
         atr = self._calculate_atr(df)
 
-        min_pullback = self.params.get('min_pullback_pct', 0.5) / 100
-        max_pullback = self.params.get('max_pullback_pct', 2.0) / 100
+        # Calculate RSI for momentum confirmation
+        rsi = self._calculate_rsi(df, self.rsi_period)
 
-        # Uptrend: buy pullback to EMA20
-        if regime.get('regime') == 'trending_up':
-            distance_to_ema = (price - ema20) / ema20
+        min_pullback = self.params.get('min_pullback_pct', 0.3) / 100
+        max_pullback = self.params.get('max_pullback_pct', 2.5) / 100
 
-            # Price within pullback zone (0.5-2% below current, near EMA)
+        # ATR multipliers from research
+        atr_sl = self.params.get('atr_sl_multiplier', ATR_MULT_MOMENTUM)
+        atr_tp = self.params.get('atr_tp_multiplier', ATR_MULT_MOMENTUM * 2)
+        min_rr = self.params.get('min_rr_momentum', RR_RATIO_MOMENTUM)
+
+        regime_type = regime.get('regime', '')
+
+        # Uptrend: buy pullback to EMA21
+        if regime_type in ['trending_up', 'strong_trend_up']:
+            distance_to_ema = (price - ema21) / ema21
+
+            # RSI momentum confirmation: must be above 50
+            if rsi < self.rsi_momentum:
+                logger.debug(f"[{symbol}] Uptrend pullback skipped - RSI {rsi:.1f} < {self.rsi_momentum}")
+                return None
+
+            # Price within pullback zone (near EMA)
             if -max_pullback <= distance_to_ema <= -min_pullback:
-                entry = ema20 * 1.001  # Just above EMA
-                sl = ema20 - (atr * self.params.get('atr_sl_multiplier', 1.5))
-                tp = price + (atr * self.params.get('atr_tp_multiplier', 3.0))
+                entry = ema21 * 1.001  # Just above EMA
+                sl = ema21 - (atr * atr_sl)
+                tp = price + (atr * atr_tp)
 
-                if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 2.0)):
+                if not self._validate_rr(entry, sl, tp, min_rr):
                     return None
 
                 return LimitOrderSignal(
@@ -117,22 +173,27 @@ class CryptoStrategy(BaseStrategy):
                     lot_size=0,
                     expiry_minutes=LIMIT_ORDER.get('crypto_expiry_minutes', 120),
                     strategy='crypto_momentum_pullback',
-                    regime=regime.get('regime'),
+                    regime=regime_type,
                     confidence=regime.get('trend_strength', 0.5),
-                    reason=f"Uptrend pullback to EMA20, ADX={regime.get('adx', 0):.1f}"
+                    reason=f"Uptrend pullback to EMA21, RSI={rsi:.0f}, ADX={regime.get('adx', 0):.1f}"
                 )
 
-        # Downtrend: sell pullback to EMA20
-        if regime.get('regime') == 'trending_down':
-            distance_to_ema = (price - ema20) / ema20
+        # Downtrend: sell pullback to EMA21
+        if regime_type in ['trending_down', 'strong_trend_down']:
+            distance_to_ema = (price - ema21) / ema21
 
-            # Price within pullback zone (0.5-2% above EMA)
+            # RSI momentum confirmation: must be below 50
+            if rsi > self.rsi_momentum:
+                logger.debug(f"[{symbol}] Downtrend pullback skipped - RSI {rsi:.1f} > {self.rsi_momentum}")
+                return None
+
+            # Price within pullback zone (above EMA)
             if min_pullback <= distance_to_ema <= max_pullback:
-                entry = ema20 * 0.999  # Just below EMA
-                sl = ema20 + (atr * self.params.get('atr_sl_multiplier', 1.5))
-                tp = price - (atr * self.params.get('atr_tp_multiplier', 3.0))
+                entry = ema21 * 0.999  # Just below EMA
+                sl = ema21 + (atr * atr_sl)
+                tp = price - (atr * atr_tp)
 
-                if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 2.0)):
+                if not self._validate_rr(entry, sl, tp, min_rr):
                     return None
 
                 return LimitOrderSignal(
@@ -144,12 +205,34 @@ class CryptoStrategy(BaseStrategy):
                     lot_size=0,
                     expiry_minutes=LIMIT_ORDER.get('crypto_expiry_minutes', 120),
                     strategy='crypto_momentum_pullback',
-                    regime=regime.get('regime'),
+                    regime=regime_type,
                     confidence=regime.get('trend_strength', 0.5),
-                    reason=f"Downtrend pullback to EMA20, ADX={regime.get('adx', 0):.1f}"
+                    reason=f"Downtrend pullback to EMA21, RSI={rsi:.0f}, ADX={regime.get('adx', 0):.1f}"
                 )
 
         return None
+
+    def _calculate_rsi(self, df: pd.DataFrame, period: int = 5) -> float:
+        """Calculate RSI for momentum confirmation."""
+        close = df['close'].values
+        if len(close) < period + 1:
+            return 50.0  # Neutral if insufficient data
+
+        delta = np.diff(close)
+        gains = np.where(delta > 0, delta, 0)
+        losses = np.where(delta < 0, -delta, 0)
+
+        # Wilder's smoothing (same as ATR/ADX)
+        avg_gain = np.mean(gains[-period:])
+        avg_loss = np.mean(losses[-period:])
+
+        if avg_loss == 0:
+            return 100.0
+
+        rs = avg_gain / avg_loss
+        rsi = 100 - (100 / (1 + rs))
+
+        return rsi
 
     def _range_trade(
         self,
@@ -160,10 +243,12 @@ class CryptoStrategy(BaseStrategy):
         """
         Trade range extremes in ranging markets.
 
-        Buy at lower 20% of 48-hour range
-        Sell at upper 20% of 48-hour range
+        Research-based validation:
+        - Require 3+ S/R touches to validate range
+        - Range width must be >= 1.5x ATR
+        - Entry in lower/upper 15% of range
 
-        SAFETY: Don't trade against strong trends (ADX >= 25)
+        SAFETY: Don't trade against strong trends (ADX >= 30)
         CRITICAL: Entry prices must be valid for limit orders:
                   - SELL LIMIT >= current ask
                   - BUY LIMIT <= current bid
@@ -192,22 +277,45 @@ class CryptoStrategy(BaseStrategy):
         if current_ask is None:
             current_ask = price + (current_spread / 2) if current_spread else price
 
-        # AGGRESSIVE: Buy at range bottom (lower 30%)
-        # SAFETY: Don't buy in downtrend with strong ADX
-        if price < low + (range_size * 0.3):
-            if regime_type == 'trending_down' and adx >= 25:
+        # ===== RESEARCH-BASED RANGE VALIDATION =====
+
+        # 1. Range width must be >= 1.5x ATR
+        min_width = atr * RANGE_MIN_WIDTH_ATR_MULT
+        if range_size < min_width:
+            logger.debug(f"[{symbol}] Range too narrow: {range_size:.2f} < {min_width:.2f} (1.5x ATR)")
+            return None
+
+        # 2. Count S/R touches (require 3+ to validate range)
+        support_touches = self._count_support_touches(recent, low, atr)
+        resistance_touches = self._count_resistance_touches(recent, high, atr)
+
+        # Entry percentile from research
+        entry_pct = RANGE_ENTRY_PERCENTILE / 100  # 0.15
+
+        # Range trading parameters
+        atr_sl = self.params.get('atr_sl_range', ATR_MULT_RANGE)
+        min_rr = self.params.get('min_rr_range', RR_RATIO_RANGE)
+
+        # Buy at range bottom (lower 15%)
+        if price < low + (range_size * (entry_pct * 2)):  # In lower 30% to check
+            # SAFETY: Don't buy in downtrend with strong ADX
+            if regime_type in ['trending_down', 'strong_trend_down'] and adx >= 30:
                 logger.debug(f"[{symbol}] Skipping range BUY - trending down (ADX={adx:.1f})")
                 return None
 
+            # Validate support level (need 3+ touches)
+            if support_touches < RANGE_MIN_TOUCHES:
+                logger.debug(f"[{symbol}] Range BUY skipped - only {support_touches} support touches (need {RANGE_MIN_TOUCHES}+)")
+                return None
+
             # Calculate entry: must be BELOW current bid for BUY LIMIT
-            entry_target = low + (range_size * 0.15)
-            # Entry must be at or below bid
+            entry_target = low + (range_size * entry_pct)
             entry = min(entry_target, current_bid - (current_spread * 0.1))
 
-            sl = low - (atr * 0.8)
-            tp = low + (range_size * 0.4)
+            sl = low - (atr * atr_sl)
+            tp = low + (range_size * 0.5)  # Target middle of range
 
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.2)):
+            if not self._validate_rr(entry, sl, tp, min_rr):
                 logger.debug(f"[{symbol}] Range BUY R:R too low")
                 return None
 
@@ -226,26 +334,30 @@ class CryptoStrategy(BaseStrategy):
                 expiry_minutes=LIMIT_ORDER.get('crypto_expiry_minutes', 120),
                 strategy='crypto_range',
                 regime='ranging',
-                confidence=0.6,
-                reason=f"Range bottom, entry={entry:.2f} < bid={current_bid:.2f}"
+                confidence=min(0.7, 0.4 + (support_touches * 0.1)),
+                reason=f"Range bottom ({support_touches} touches), entry={entry:.2f} < bid={current_bid:.2f}"
             )
 
-        # AGGRESSIVE: Sell at range top (upper 30%)
-        # SAFETY: Don't sell in uptrend with strong ADX
-        if price > high - (range_size * 0.3):
-            if regime_type == 'trending_up' and adx >= 25:
+        # Sell at range top (upper 15%)
+        if price > high - (range_size * (entry_pct * 2)):  # In upper 30% to check
+            # SAFETY: Don't sell in uptrend with strong ADX
+            if regime_type in ['trending_up', 'strong_trend_up'] and adx >= 30:
                 logger.debug(f"[{symbol}] Skipping range SELL - trending up (ADX={adx:.1f})")
                 return None
 
+            # Validate resistance level (need 3+ touches)
+            if resistance_touches < RANGE_MIN_TOUCHES:
+                logger.debug(f"[{symbol}] Range SELL skipped - only {resistance_touches} resistance touches (need {RANGE_MIN_TOUCHES}+)")
+                return None
+
             # Calculate entry: must be ABOVE current ask for SELL LIMIT
-            entry_target = high - (range_size * 0.15)
-            # Entry must be at or above ask
+            entry_target = high - (range_size * entry_pct)
             entry = max(entry_target, current_ask + (current_spread * 0.1))
 
-            sl = high + (atr * 0.8)
-            tp = high - (range_size * 0.4)
+            sl = high + (atr * atr_sl)
+            tp = high - (range_size * 0.5)  # Target middle of range
 
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.2)):
+            if not self._validate_rr(entry, sl, tp, min_rr):
                 logger.debug(f"[{symbol}] Range SELL R:R too low")
                 return None
 
@@ -264,8 +376,36 @@ class CryptoStrategy(BaseStrategy):
                 expiry_minutes=LIMIT_ORDER.get('crypto_expiry_minutes', 120),
                 strategy='crypto_range',
                 regime='ranging',
-                confidence=0.6,
-                reason=f"Range top, entry={entry:.2f} > ask={current_ask:.2f}"
+                confidence=min(0.7, 0.4 + (resistance_touches * 0.1)),
+                reason=f"Range top ({resistance_touches} touches), entry={entry:.2f} > ask={current_ask:.2f}"
             )
 
         return None
+
+    def _count_support_touches(self, df: pd.DataFrame, support: float, atr: float) -> int:
+        """Count how many times price touched support level (within 0.5 ATR)."""
+        tolerance = atr * 0.5
+        lows = df['low'].values
+        touches = 0
+        last_touch_idx = -10  # Avoid counting consecutive candles
+
+        for i, low in enumerate(lows):
+            if abs(low - support) <= tolerance and i - last_touch_idx >= 5:
+                touches += 1
+                last_touch_idx = i
+
+        return touches
+
+    def _count_resistance_touches(self, df: pd.DataFrame, resistance: float, atr: float) -> int:
+        """Count how many times price touched resistance level (within 0.5 ATR)."""
+        tolerance = atr * 0.5
+        highs = df['high'].values
+        touches = 0
+        last_touch_idx = -10  # Avoid counting consecutive candles
+
+        for i, high in enumerate(highs):
+            if abs(high - resistance) <= tolerance and i - last_touch_idx >= 5:
+                touches += 1
+                last_touch_idx = i
+
+        return touches

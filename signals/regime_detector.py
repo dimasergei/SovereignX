@@ -1,8 +1,14 @@
 """
 Regime Detector - Market regime classification for strategy selection.
 
-Detects: trending_up, trending_down, ranging, choppy
-Uses ADX for trend strength and EMAs for direction.
+Detects: trending_up, trending_down, strong_trend_up, strong_trend_down, ranging, choppy
+Uses ADX for trend strength, +DI/-DI for direction, and EMAs for confirmation.
+
+Research-based thresholds:
+- ADX < 20: True ranging (safe for mean reversion)
+- ADX 20-30: Choppy/transitional (AVOID TRADING)
+- ADX 30-45: Confirmed trend
+- ADX > 45: Strong trend
 """
 
 import logging
@@ -10,7 +16,10 @@ from typing import Dict, Optional
 import pandas as pd
 import numpy as np
 
-from config.strategy_params import INDICATORS
+from config.trading_constants import (
+    ADX_PERIOD, ADX_RANGING_MAX, ADX_TRENDING_MIN, ADX_STRONG_TREND,
+    EMA_FAST, EMA_MEDIUM, EMA_SLOW
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,20 +28,31 @@ class RegimeDetector:
     """
     Detects market regime for strategy selection.
 
-    Regimes:
-    - trending_up: ADX >= 25, price > EMA20 > EMA50
-    - trending_down: ADX >= 25, price < EMA20 < EMA50
-    - ranging: ADX <= 20, clear support/resistance
-    - choppy: ADX 20-25, transitional (avoid trading)
+    Research-based thresholds (crypto needs higher due to baseline volatility):
+    - ADX < 20: True ranging (safe for mean reversion)
+    - ADX 20-30: Choppy/transitional (CAUTION - low confidence)
+    - ADX 30-45: Confirmed trend (momentum strategies)
+    - ADX > 45: Strong trend (aggressive trend following)
+
+    Regimes returned:
+    - strong_trend_up: ADX > 45, +DI > -DI, bullish EMAs
+    - strong_trend_down: ADX > 45, -DI > +DI, bearish EMAs
+    - trending_up: ADX 30-45, +DI > -DI
+    - trending_down: ADX 30-45, -DI > +DI
+    - ranging: ADX < 20 (safe for mean reversion)
+    - choppy: ADX 20-30 (transitional, trade with caution)
     """
 
     def __init__(self, config: Optional[Dict] = None):
         """Initialize with optional config overrides."""
-        self.ema_fast = INDICATORS.get('ema_fast', 20)
-        self.ema_slow = INDICATORS.get('ema_slow', 50)
-        self.adx_period = INDICATORS.get('adx_period', 14)
-        self.adx_trending = INDICATORS.get('adx_trending', 25)
-        self.adx_ranging = INDICATORS.get('adx_ranging', 20)
+        # Use research-based constants
+        self.ema_fast = EMA_FAST  # 8
+        self.ema_medium = EMA_MEDIUM  # 21
+        self.ema_slow = EMA_SLOW  # 55
+        self.adx_period = ADX_PERIOD  # 10
+        self.adx_ranging = ADX_RANGING_MAX  # 20
+        self.adx_trending = ADX_TRENDING_MIN  # 30
+        self.adx_strong = ADX_STRONG_TREND  # 45
 
         if config:
             self.ema_fast = config.get('ema_fast', self.ema_fast)
@@ -65,65 +85,94 @@ class RegimeDetector:
                 'tradeable': False
             }
 
-        # Calculate indicators
-        adx = self._calculate_adx(df)
+        # Calculate indicators including +DI/-DI for direction
+        adx, plus_di, minus_di = self._calculate_adx_with_di(df)
         ema_fast = df['close'].ewm(span=self.ema_fast, adjust=False).mean().iloc[-1]
+        ema_medium = df['close'].ewm(span=self.ema_medium, adjust=False).mean().iloc[-1]
         ema_slow = df['close'].ewm(span=self.ema_slow, adjust=False).mean().iloc[-1]
         price = df['close'].iloc[-1]
 
-        # Determine EMA trend
-        if price > ema_fast > ema_slow:
+        # Determine EMA trend (use 8/21/55 structure)
+        if price > ema_fast > ema_medium > ema_slow:
             ema_trend = 'bullish'
-        elif price < ema_fast < ema_slow:
+        elif price < ema_fast < ema_medium < ema_slow:
             ema_trend = 'bearish'
         else:
             ema_trend = 'neutral'
 
-        # Classify regime - AGGRESSIVE: allow trading in ALL regimes
-        if adx >= self.adx_trending:
-            # Strong trend
-            if ema_trend == 'bullish':
+        # Determine DI trend direction
+        di_bullish = plus_di > minus_di
+        di_bearish = minus_di > plus_di
+
+        # Classify regime using research-based thresholds:
+        # ADX < 20: True ranging (safe for mean reversion)
+        # ADX 20-30: Choppy/transitional (CAUTION)
+        # ADX 30-45: Confirmed trend
+        # ADX > 45: Strong trend
+
+        if adx >= self.adx_strong:
+            # Very strong trend (ADX > 45)
+            if di_bullish and ema_trend == 'bullish':
+                regime = 'strong_trend_up'
+            elif di_bearish and ema_trend == 'bearish':
+                regime = 'strong_trend_down'
+            elif di_bullish:
                 regime = 'trending_up'
-            elif ema_trend == 'bearish':
+            elif di_bearish:
                 regime = 'trending_down'
             else:
-                regime = 'choppy'  # Strong ADX but no clear direction
+                regime = 'choppy'
             tradeable = True
-            strength = min(1.0, (adx - self.adx_trending) / 25)
+            strength = min(1.0, (adx - self.adx_strong) / 20 + 0.8)
+
+        elif adx >= self.adx_trending:
+            # Confirmed trend (ADX 30-45)
+            if di_bullish and ema_trend in ('bullish', 'neutral'):
+                regime = 'trending_up'
+            elif di_bearish and ema_trend in ('bearish', 'neutral'):
+                regime = 'trending_down'
+            else:
+                regime = 'choppy'
+            tradeable = True
+            strength = min(0.8, (adx - self.adx_trending) / 15 + 0.5)
 
         elif adx <= self.adx_ranging:
-            # Clear ranging market
+            # True ranging market (ADX < 20)
             regime = 'ranging'
             tradeable = True
             strength = 1.0 - (adx / self.adx_ranging)
 
         else:
-            # Transitional - STILL TRADEABLE in aggressive mode
+            # Choppy/transitional (ADX 20-30) - CAUTION zone
             regime = 'choppy'
-            tradeable = True  # Was False - now allow trading
-            strength = 0.5
+            tradeable = True  # Allow but with caution
+            strength = 0.3  # Low confidence
 
         return {
             'regime': regime,
             'adx': round(adx, 2),
+            'plus_di': round(plus_di, 2),
+            'minus_di': round(minus_di, 2),
             'trend_strength': round(strength, 2),
             'ema_trend': ema_trend,
             'tradeable': tradeable,
             'ema_fast': round(ema_fast, 5),
+            'ema_medium': round(ema_medium, 5),
             'ema_slow': round(ema_slow, 5),
             'price': round(price, 5),
         }
 
-    def _calculate_adx(self, df: pd.DataFrame) -> float:
+    def _calculate_adx_with_di(self, df: pd.DataFrame) -> tuple:
         """
-        Calculate Average Directional Index (ADX).
+        Calculate ADX with +DI and -DI for trend direction.
 
-        ADX measures trend strength regardless of direction.
+        Returns:
+            Tuple of (adx, plus_di, minus_di)
         """
         period = self.adx_period
 
         if len(df) < period * 2:
-            return 0.0
+            return 0.0, 0.0, 0.0
 
         high = df['high'].values
         low = df['low'].values
@@ -153,7 +202,18 @@ class RegimeDetector:
         dx = 100 * np.abs(plus_di - minus_di) / (plus_di + minus_di + 1e-10)
         adx = self._wilder_smooth(dx, period)
 
-        return adx[-1] if len(adx) > 0 else 0.0
+        if len(adx) > 0:
+            return adx[-1], plus_di[-1], minus_di[-1]
+        return 0.0, 0.0, 0.0
+
+    def _calculate_adx(self, df: pd.DataFrame) -> float:
+        """
+        Calculate Average Directional Index (ADX).
+
+        ADX measures trend strength regardless of direction.
+        """
+        adx, _, _ = self._calculate_adx_with_di(df)
+        return adx
 
     def _wilder_smooth(self, data: np.ndarray, period: int) -> np.ndarray:
         """Wilder's smoothing method (used in ADX/ATR)."""
@@ -169,13 +229,16 @@ class RegimeDetector:
         """Get human-readable regime description."""
         regime = regime_info.get('regime', 'unknown')
         adx = regime_info.get('adx', 0)
-        trend = regime_info.get('ema_trend', 'neutral')
+        plus_di = regime_info.get('plus_di', 0)
+        minus_di = regime_info.get('minus_di', 0)
 
         descriptions = {
-            'trending_up': f"Strong uptrend (ADX={adx:.1f})",
-            'trending_down': f"Strong downtrend (ADX={adx:.1f})",
+            'strong_trend_up': f"Strong uptrend (ADX={adx:.1f}, +DI={plus_di:.1f})",
+            'strong_trend_down': f"Strong downtrend (ADX={adx:.1f}, -DI={minus_di:.1f})",
+            'trending_up': f"Uptrend (ADX={adx:.1f}, +DI={plus_di:.1f})",
+            'trending_down': f"Downtrend (ADX={adx:.1f}, -DI={minus_di:.1f})",
             'ranging': f"Range-bound (ADX={adx:.1f})",
-            'choppy': f"Choppy/transitional (ADX={adx:.1f})",
+            'choppy': f"Choppy/transitional (ADX={adx:.1f}) - CAUTION",
             'unknown': "Insufficient data",
         }
 
