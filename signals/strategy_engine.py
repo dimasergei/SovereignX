@@ -75,6 +75,9 @@ class StrategyEngine:
 
         # Spread tracking
         self.spread_history: Dict[str, List[float]] = defaultdict(list)
+
+        # Logging state - only log when regime changes
+        self._last_logged_state: Dict[str, str] = {}
         self.max_spread_samples = 100
 
         # Regime detector
@@ -333,8 +336,11 @@ class StrategyEngine:
         # Detect regime
         regime = self.regime_detector.detect(df)
 
-        # Log evaluation for visibility
-        logger.info(f"[{symbol}] {asset_class} | ADX={regime.get('adx', 0):.1f} | Regime={regime.get('regime')} | Checking...")
+        # Log only when regime changes (reduce spam)
+        state_key = f"{regime.get('regime')}_{int(regime.get('adx', 0))}"
+        if symbol not in self._last_logged_state or self._last_logged_state[symbol] != state_key:
+            logger.info(f"[{symbol}] {asset_class} | ADX={regime.get('adx', 0):.1f} | Regime={regime.get('regime')}")
+            self._last_logged_state[symbol] = state_key
 
         # Generate signal
         signal = strategy.generate_signal(symbol, df, regime)

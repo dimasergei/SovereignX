@@ -34,7 +34,7 @@ SYMBOLS = [
     # Metals
     'XAGUSD.x', 'XAUUSD.x',
     # Crypto - 24/7 but wide spreads, test carefully
-    'BTCUSD.x', 'ETHUSD.x',
+    'BTCUSD.x', 'ETHUSD.x', 'LTCUSD.x', 'SOLUSD.x', 'BCHUSD.x', 'BNBUSD.x',
 ]
 TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
 SCAN_INTERVAL = 15      # Scan every 15 seconds during kill zones
