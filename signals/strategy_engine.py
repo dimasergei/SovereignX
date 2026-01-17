@@ -9,7 +9,7 @@ All orders are LIMIT orders only.
 """
 
 import logging
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from typing import Dict, List, Optional, Tuple, Any
 from collections import defaultdict
 
@@ -89,6 +89,10 @@ class StrategyEngine:
         self.daily_pnl = 0.0
         self.total_pnl = 0.0
 
+        # Rejection cooldown - prevent spamming invalid signals
+        self._rejection_cooldown: Dict[str, datetime] = {}
+        self._rejection_cooldown_minutes = 5
+
         logger.info(f"StrategyEngine initialized with ${account_balance:.2f} balance")
 
     def update_balance(self, new_balance: float):
@@ -113,6 +117,30 @@ class StrategyEngine:
             self.current_date = today
             self.daily_starting_balance = self.account_balance
             self.daily_pnl = 0.0
+            # Clear rejection cooldowns on new day
+            self._rejection_cooldown.clear()
+
+    def _is_in_rejection_cooldown(self, symbol: str) -> bool:
+        """Check if symbol is in rejection cooldown."""
+        if symbol not in self._rejection_cooldown:
+            return False
+        cooldown_until = self._rejection_cooldown[symbol]
+        if datetime.now() < cooldown_until:
+            return True
+        # Cooldown expired, remove it
+        del self._rejection_cooldown[symbol]
+        return False
+
+    def _mark_rejection_cooldown(self, symbol: str, reason: str):
+        """Mark symbol as in rejection cooldown."""
+        cooldown_until = datetime.now() + timedelta(minutes=self._rejection_cooldown_minutes)
+        self._rejection_cooldown[symbol] = cooldown_until
+        logger.debug(f"[{symbol}] Rejection cooldown until {cooldown_until.strftime('%H:%M:%S')}: {reason}")
+
+    def clear_rejection_cooldown(self, symbol: str):
+        """Clear rejection cooldown for a symbol (e.g., after successful fill)."""
+        if symbol in self._rejection_cooldown:
+            del self._rejection_cooldown[symbol]
 
     def _check_position_limits(self, symbol: str, asset_class: str) -> Tuple[bool, str]:
         """
@@ -299,7 +327,9 @@ class StrategyEngine:
         symbol: str,
         df: pd.DataFrame,
         current_spread: float,
-        current_time: Optional[datetime] = None
+        current_time: Optional[datetime] = None,
+        current_bid: Optional[float] = None,
+        current_ask: Optional[float] = None
     ) -> Optional[LimitOrderSignal]:
         """
         Process a symbol and generate signal if conditions met.
@@ -309,6 +339,8 @@ class StrategyEngine:
             df: OHLCV DataFrame (typically M5 timeframe)
             current_spread: Current spread in price terms
             current_time: Current datetime (defaults to now)
+            current_bid: Current bid price (for limit order validation)
+            current_ask: Current ask price (for limit order validation)
 
         Returns:
             LimitOrderSignal if valid setup found, None otherwise
@@ -321,6 +353,11 @@ class StrategyEngine:
 
             # Daily reset check
             self._check_daily_reset()
+
+            # Check rejection cooldown first (avoid spamming invalid signals)
+            if self._is_in_rejection_cooldown(symbol):
+                logger.debug(f"[{symbol}] In rejection cooldown")
+                return None
 
             # Get asset class
             asset_class = self._get_asset_class(symbol)
@@ -356,6 +393,15 @@ class StrategyEngine:
                 logger.debug(f"[{symbol}] Spread wide: {reason}")
                 return None
 
+            # Get current bid/ask from DataFrame if not provided
+            if current_bid is None or current_ask is None:
+                if 'close' in df.columns and len(df) > 0:
+                    last_close = df['close'].iloc[-1]
+                    # Estimate bid/ask from close and spread
+                    half_spread = current_spread / 2
+                    current_bid = current_bid or (last_close - half_spread)
+                    current_ask = current_ask or (last_close + half_spread)
+
             # Detect regime
             regime = self.regime_detector.detect(df)
 
@@ -365,11 +411,40 @@ class StrategyEngine:
                 logger.info(f"[{symbol}] {asset_class} | ADX={regime.get('adx', 0):.1f} | Regime={regime.get('regime')}")
                 self._last_logged_state[symbol] = state_key
 
+            # Pass bid/ask to strategy via regime dict for validation
+            regime['current_bid'] = current_bid
+            regime['current_ask'] = current_ask
+            regime['current_spread'] = current_spread
+
             # Generate signal
             signal = strategy.generate_signal(symbol, df, regime)
 
             if signal is None:
                 return None
+
+            # Validate limit order price against current bid/ask
+            # SELL LIMIT must be >= current ask
+            # BUY LIMIT must be <= current bid
+            if current_bid is not None and current_ask is not None:
+                direction_lower = signal.direction.lower()
+                entry = signal.entry_price
+
+                if direction_lower in ('sell', 'short'):
+                    if entry < current_ask:
+                        logger.warning(
+                            f"[{symbol}] SELL LIMIT {entry:.5f} below ask {current_ask:.5f} - "
+                            f"invalid entry, applying cooldown"
+                        )
+                        self._mark_rejection_cooldown(symbol, f"SELL entry {entry:.2f} < ask {current_ask:.2f}")
+                        return None
+                elif direction_lower in ('buy', 'long'):
+                    if entry > current_bid:
+                        logger.warning(
+                            f"[{symbol}] BUY LIMIT {entry:.5f} above bid {current_bid:.5f} - "
+                            f"invalid entry, applying cooldown"
+                        )
+                        self._mark_rejection_cooldown(symbol, f"BUY entry {entry:.2f} > bid {current_bid:.2f}")
+                        return None
 
             # Calculate lot size
             signal.lot_size = self._calculate_lot_size(signal, asset_class)
