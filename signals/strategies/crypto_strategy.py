@@ -58,19 +58,21 @@ class CryptoStrategy(BaseStrategy):
             return None
 
         regime_type = regime.get('regime', 'unknown')
+        adx = regime.get('adx', 0)
 
-        # AGGRESSIVE: Try momentum pullback in ALL regimes with trend signal
-        if regime_type in ['trending_up', 'trending_down', 'choppy']:
+        # Trending markets (ADX >= 25): Only momentum pullbacks WITH the trend
+        if regime_type in ['trending_up', 'trending_down'] and adx >= 25:
             signal = self._momentum_pullback(symbol, df, regime)
             if signal:
                 return signal
+            # Don't fall through to range trading when clearly trending
+            return None
 
-        # AGGRESSIVE: Try range trade in ranging, choppy, or unknown
-        if regime_type in ['ranging', 'choppy', 'unknown']:
+        # Ranging/choppy markets (ADX < 25): Range trading allowed
+        if adx < 25 or regime_type in ['ranging', 'choppy', 'unknown']:
             return self._range_trade(symbol, df, regime)
 
-        # Fallback: try range trade anyway
-        return self._range_trade(symbol, df, regime)
+        return None
 
     def _momentum_pullback(
         self,
@@ -160,7 +162,12 @@ class CryptoStrategy(BaseStrategy):
 
         Buy at lower 20% of 48-hour range
         Sell at upper 20% of 48-hour range
+
+        SAFETY: Don't trade against strong trends (ADX >= 25)
         """
+        regime_type = regime.get('regime', 'unknown')
+        adx = regime.get('adx', 0)
+
         lookback = self.params.get('range_lookback_candles', 576)  # 48 hours of M5
 
         high = df['high'].tail(lookback).max()
@@ -170,7 +177,12 @@ class CryptoStrategy(BaseStrategy):
         atr = self._calculate_atr(df)
 
         # AGGRESSIVE: Buy at range bottom (lower 30% - was 20%)
+        # SAFETY: Don't buy in downtrend with strong ADX
         if price < low + (range_size * 0.3):
+            if regime_type == 'trending_down' and adx >= 25:
+                logger.debug(f"[{symbol}] Skipping range BUY - trending down (ADX={adx:.1f})")
+                return None
+
             entry = low + (range_size * 0.15)
             sl = low - (atr * 0.8)  # Tighter SL
             tp = low + (range_size * 0.4)  # Closer TP
@@ -193,7 +205,12 @@ class CryptoStrategy(BaseStrategy):
             )
 
         # AGGRESSIVE: Sell at range top (upper 30% - was 20%)
+        # SAFETY: Don't sell in uptrend with strong ADX
         if price > high - (range_size * 0.3):
+            if regime_type == 'trending_up' and adx >= 25:
+                logger.debug(f"[{symbol}] Skipping range SELL - trending up (ADX={adx:.1f})")
+                return None
+
             entry = high - (range_size * 0.15)
             sl = high + (atr * 0.8)  # Tighter SL
             tp = high - (range_size * 0.4)  # Closer TP

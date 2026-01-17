@@ -71,6 +71,7 @@ class StrategyEngine:
 
         # Position tracking
         self.open_positions: Dict[str, Dict] = {}  # symbol -> position info
+        self.pending_orders: Dict[str, Dict] = {}  # symbol -> pending order info
         self.positions_by_class: Dict[str, int] = defaultdict(int)
 
         # Spread tracking
@@ -236,7 +237,21 @@ class StrategyEngine:
         if asset_class in ['forex_major', 'forex_cross']:
             lot_size = risk_amount / (sl_pips * pip_value / 10)
         elif asset_class == 'crypto':
+            # For crypto, lot_size = units where units * sl_distance = risk_amount
             lot_size = risk_amount / sl_distance
+
+            # SAFETY: Cap position value at 5% of account (avoid massive exposure)
+            # 1 lot = 1 unit of crypto at current price
+            current_price = signal.entry_price
+            max_position_value = self.account_balance * 0.05  # 5% max per position
+            max_lots_by_value = max_position_value / current_price if current_price > 0 else lot_size
+
+            if lot_size > max_lots_by_value:
+                logger.info(
+                    f"[{signal.symbol}] Crypto lot size capped: {lot_size:.2f} -> {max_lots_by_value:.2f} "
+                    f"(max 5% position value = ${max_position_value:.0f})"
+                )
+                lot_size = max_lots_by_value
         else:
             # Stocks, indices, commodities
             lot_size = risk_amount / (sl_distance * pip_value)
@@ -246,6 +261,28 @@ class StrategyEngine:
 
         return round(lot_size, 2)
 
+    def register_pending_order(self, symbol: str, order_info: Dict):
+        """
+        Register a pending order for a symbol.
+
+        Args:
+            symbol: Trading symbol
+            order_info: Order details (direction, price, sl, tp, etc.)
+        """
+        self.pending_orders[symbol] = order_info
+        logger.debug(f"Pending order registered: {symbol}. Total pending: {len(self.pending_orders)}")
+
+    def clear_pending_order(self, symbol: str):
+        """
+        Clear a pending order (filled, cancelled, or expired).
+
+        Args:
+            symbol: Trading symbol
+        """
+        if symbol in self.pending_orders:
+            del self.pending_orders[symbol]
+            logger.debug(f"Pending order cleared: {symbol}. Total pending: {len(self.pending_orders)}")
+
     def register_position(self, symbol: str, position_info: Dict):
         """
         Register a new open position.
@@ -254,6 +291,9 @@ class StrategyEngine:
             symbol: Trading symbol
             position_info: Position details (direction, entry, sl, tp, lot_size, etc.)
         """
+        # Clear any pending order for this symbol (it got filled)
+        self.clear_pending_order(symbol)
+
         asset_class = self._get_asset_class(symbol)
         self.open_positions[symbol] = position_info
         self.positions_by_class[asset_class] += 1
@@ -333,6 +373,11 @@ class StrategyEngine:
             can_trade, reason = self._check_position_limits(symbol, asset_class)
             if not can_trade:
                 logger.debug(f"[{symbol}] Position limit: {reason}")
+                return None
+
+            # Check for existing pending order on this symbol
+            if symbol in self.pending_orders:
+                logger.debug(f"[{symbol}] Already has pending order - skipping")
                 return None
 
             # Check spread (AGGRESSIVE: 3x tolerance)
