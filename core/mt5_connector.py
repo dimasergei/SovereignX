@@ -732,6 +732,29 @@ class MT5Connector:
         if symbol_info is None:
             return {"success": False, "message": f"Cannot get info for {symbol}", "ticket": None}
 
+        # Validate and adjust limit price against current market
+        # SELL LIMIT must be >= ask, BUY LIMIT must be <= bid
+        tick = mt5.symbol_info_tick(symbol)
+        if tick is None:
+            return {"success": False, "message": f"Cannot get tick for {symbol}", "ticket": None}
+
+        original_price = limit_price
+        if direction_lower in ("sell", "short") and limit_price < tick.ask:
+            logger.warning(
+                f"[{symbol}] SELL LIMIT price {limit_price:.5f} < ask {tick.ask:.5f}, "
+                f"adjusting to ask"
+            )
+            limit_price = tick.ask
+        elif direction_lower in ("buy", "long") and limit_price > tick.bid:
+            logger.warning(
+                f"[{symbol}] BUY LIMIT price {limit_price:.5f} > bid {tick.bid:.5f}, "
+                f"adjusting to bid"
+            )
+            limit_price = tick.bid
+
+        if limit_price != original_price:
+            logger.info(f"[{symbol}] Limit price adjusted: {original_price:.5f} -> {limit_price:.5f}")
+
         # Calculate expiration time
         from datetime import datetime, timedelta
         expiry_time = datetime.now() + timedelta(minutes=expiry_minutes)
