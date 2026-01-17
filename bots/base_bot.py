@@ -325,10 +325,18 @@ class BaseTradingBot(ABC):
         if self.risk_manager and self.risk_manager.state:
             starting_balance = self.risk_manager.state.current_balance
 
+        # Get config for reproducibility
+        config = {}
+        if hasattr(self, 'config') and isinstance(self.config, dict):
+            # Filter out sensitive info like passwords
+            config = {k: v for k, v in self.config.items()
+                      if 'PASSWORD' not in k.upper() and 'TOKEN' not in k.upper()}
+
         self.session_reporter = SessionReporter(
             account_name=self.account_name,
             starting_balance=starting_balance,
-            reports_dir="reports"
+            reports_dir="reports",
+            config=config
         )
         logger.info(f"Session reporter initialized for {self.account_name}")
 

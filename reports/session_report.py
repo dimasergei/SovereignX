@@ -3,10 +3,17 @@ Session Report - Trading session analytics and reporting.
 
 Tracks all trades, signals, and risk metrics during a trading session.
 Generates reports on shutdown, daily reset, or manual command.
+
+Reports are designed to be paste-able into Claude for analysis:
+- Comprehensive debug data (errors, warnings, regime changes)
+- Order lifecycle tracking
+- Price snapshots at key moments
+- Auto-generated summary_for_claude field
 """
 
 import json
 import logging
+import time
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, date
 from pathlib import Path
@@ -35,11 +42,16 @@ class TradeRecord:
     regime: Optional[str] = None  # trending_up, ranging, choppy
     adx: Optional[float] = None
     ticket: Optional[int] = None
+    # Additional context for debugging
+    entry_bid: Optional[float] = None
+    entry_ask: Optional[float] = None
+    entry_spread: Optional[float] = None
+    exit_bid: Optional[float] = None
+    exit_ask: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to JSON-serializable dict."""
         d = asdict(self)
-        # Convert datetime to ISO string
         if d['entry_time']:
             d['entry_time'] = d['entry_time'].isoformat()
         if d['exit_time']:
@@ -62,6 +74,10 @@ class SignalRecord:
     lot_size: Optional[float] = None
     sl: Optional[float] = None
     tp: Optional[float] = None
+    # Price context at signal time
+    bid: Optional[float] = None
+    ask: Optional[float] = None
+    spread: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to JSON-serializable dict."""
@@ -73,7 +89,7 @@ class SignalRecord:
 
 @dataclass
 class SessionReport:
-    """Complete session report with all metrics."""
+    """Complete session report with all metrics and debug data."""
     account: str
     session_start: datetime
     session_end: datetime
@@ -117,6 +133,32 @@ class SessionReport:
     trades: List[TradeRecord] = field(default_factory=list)
     signals: List[SignalRecord] = field(default_factory=list)
 
+    # Debug/diagnostic data
+    errors: List[Dict] = field(default_factory=list)  # {timestamp, symbol, error_type, message, context}
+    warnings: List[Dict] = field(default_factory=list)  # {timestamp, symbol, warning_type, message}
+
+    # Market conditions during session
+    regime_changes: List[Dict] = field(default_factory=list)  # {timestamp, symbol, old_regime, new_regime, adx}
+
+    # Order lifecycle events
+    order_events: List[Dict] = field(default_factory=list)  # {timestamp, symbol, event_type, ticket, details}
+
+    # Price snapshots at key moments
+    price_snapshots: List[Dict] = field(default_factory=list)  # {timestamp, symbol, bid, ask, spread, context}
+
+    # System health
+    scan_times_ms: List[int] = field(default_factory=list)
+    mt5_reconnects: int = 0
+    telegram_failures: int = 0
+    total_scan_cycles: int = 0
+    avg_scan_time_ms: float = 0.0
+
+    # Configuration snapshot for reproducibility
+    config_used: Dict = field(default_factory=dict)
+
+    # Auto-generated summary for Claude analysis
+    summary_for_claude: str = ""
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert to JSON-serializable dict."""
         d = {
@@ -150,6 +192,22 @@ class SessionReport:
             'avg_position_size_pct': self.avg_position_size_pct,
             'trades': [t.to_dict() for t in self.trades],
             'signals': [s.to_dict() for s in self.signals],
+            # Debug data
+            'errors': self.errors,
+            'warnings': self.warnings,
+            'regime_changes': self.regime_changes,
+            'order_events': self.order_events,
+            'price_snapshots': self.price_snapshots,
+            # System health
+            'scan_times_ms': self.scan_times_ms[-100:] if len(self.scan_times_ms) > 100 else self.scan_times_ms,
+            'mt5_reconnects': self.mt5_reconnects,
+            'telegram_failures': self.telegram_failures,
+            'total_scan_cycles': self.total_scan_cycles,
+            'avg_scan_time_ms': self.avg_scan_time_ms,
+            # Config
+            'config_used': self.config_used,
+            # Claude summary (at top for easy reading)
+            'summary_for_claude': self.summary_for_claude,
         }
         return d
 
@@ -170,7 +228,8 @@ class SessionReporter:
         self,
         account_name: str,
         starting_balance: float,
-        reports_dir: str = "reports"
+        reports_dir: str = "reports",
+        config: Optional[Dict] = None
     ):
         """
         Initialize session reporter.
@@ -179,12 +238,14 @@ class SessionReporter:
             account_name: Account identifier (e.g., GFT_10K_1)
             starting_balance: Account balance at session start
             reports_dir: Directory to save report files
+            config: Configuration dict to store for reproducibility
         """
         self.account_name = account_name
         self.starting_balance = starting_balance
         self.current_balance = starting_balance
         self.reports_dir = Path(reports_dir)
         self.reports_dir.mkdir(parents=True, exist_ok=True)
+        self.config = config or {}
 
         self.session_start = datetime.now()
         self.trades: List[TradeRecord] = []
@@ -195,9 +256,155 @@ class SessionReporter:
         self.max_drawdown_pct = 0.0
         self.peak_balance = starting_balance
         self.max_concurrent_positions = 0
-        self.position_sizes: List[float] = []  # Track position sizes as % of balance
+        self.position_sizes: List[float] = []
+
+        # Debug data
+        self.errors: List[Dict] = []
+        self.warnings: List[Dict] = []
+        self.regime_changes: List[Dict] = []
+        self.order_events: List[Dict] = []
+        self.price_snapshots: List[Dict] = []
+
+        # System health
+        self.scan_times_ms: List[int] = []
+        self.mt5_reconnects = 0
+        self.telegram_failures = 0
+
+        # Regime tracking (for detecting changes)
+        self._last_regimes: Dict[str, str] = {}
+
+        # Track repeated SL hits for cooldown detection
+        self._recent_sl_hits: Dict[str, List[datetime]] = {}
 
         logger.info(f"SessionReporter initialized for {account_name} with ${starting_balance:.2f}")
+
+    def set_config(self, config: Dict):
+        """Store configuration for reproducibility."""
+        self.config = config
+
+    def log_error(
+        self,
+        error_type: str,
+        message: str,
+        symbol: Optional[str] = None,
+        context: Optional[Dict] = None
+    ):
+        """Log an error for debugging."""
+        self.errors.append({
+            'timestamp': datetime.now().isoformat(),
+            'symbol': symbol,
+            'error_type': error_type,
+            'message': message,
+            'context': context or {}
+        })
+        logger.error(f"[{symbol or 'SYSTEM'}] {error_type}: {message}")
+
+    def log_warning(
+        self,
+        warning_type: str,
+        message: str,
+        symbol: Optional[str] = None
+    ):
+        """Log a warning for debugging."""
+        self.warnings.append({
+            'timestamp': datetime.now().isoformat(),
+            'symbol': symbol,
+            'warning_type': warning_type,
+            'message': message
+        })
+        logger.warning(f"[{symbol or 'SYSTEM'}] {warning_type}: {message}")
+
+    def log_regime_change(
+        self,
+        symbol: str,
+        old_regime: str,
+        new_regime: str,
+        adx: float
+    ):
+        """Log a regime change for debugging."""
+        self.regime_changes.append({
+            'timestamp': datetime.now().isoformat(),
+            'symbol': symbol,
+            'old_regime': old_regime,
+            'new_regime': new_regime,
+            'adx': adx
+        })
+        logger.info(f"[{symbol}] Regime change: {old_regime} -> {new_regime} (ADX={adx:.1f})")
+
+    def check_regime_change(self, symbol: str, regime: str, adx: float):
+        """Check if regime changed and log if so."""
+        old_regime = self._last_regimes.get(symbol)
+        if old_regime and old_regime != regime:
+            self.log_regime_change(symbol, old_regime, regime, adx)
+        self._last_regimes[symbol] = regime
+
+    def log_order_event(
+        self,
+        symbol: str,
+        event_type: str,
+        ticket: Optional[int] = None,
+        details: Optional[Dict] = None
+    ):
+        """
+        Log an order lifecycle event.
+
+        event_type: placed, filled, rejected, cancelled, expired, sl_hit, tp_hit
+        """
+        self.order_events.append({
+            'timestamp': datetime.now().isoformat(),
+            'symbol': symbol,
+            'event_type': event_type,
+            'ticket': ticket,
+            'details': details or {}
+        })
+        logger.debug(f"[{symbol}] Order event: {event_type} (ticket={ticket})")
+
+        # Track SL hits for cooldown detection
+        if event_type == 'sl_hit':
+            if symbol not in self._recent_sl_hits:
+                self._recent_sl_hits[symbol] = []
+            self._recent_sl_hits[symbol].append(datetime.now())
+            # Keep only last hour
+            cutoff = datetime.now()
+            self._recent_sl_hits[symbol] = [
+                t for t in self._recent_sl_hits[symbol]
+                if (cutoff - t).total_seconds() < 3600
+            ]
+
+    def log_price_snapshot(
+        self,
+        symbol: str,
+        bid: float,
+        ask: float,
+        context: str
+    ):
+        """
+        Log price snapshot at key moments.
+
+        context: signal_generated, order_placed, order_filled, trade_closed
+        """
+        self.price_snapshots.append({
+            'timestamp': datetime.now().isoformat(),
+            'symbol': symbol,
+            'bid': bid,
+            'ask': ask,
+            'spread': ask - bid,
+            'context': context
+        })
+
+    def log_scan_time(self, duration_ms: int):
+        """Log how long a scan cycle took."""
+        self.scan_times_ms.append(duration_ms)
+
+    def log_mt5_reconnect(self):
+        """Log an MT5 reconnection."""
+        self.mt5_reconnects += 1
+        self.log_warning('mt5_reconnect', 'MT5 connection was restored')
+
+    def log_telegram_failure(self, error: str):
+        """Log a Telegram send failure."""
+        self.telegram_failures += 1
+        self.log_error('telegram_failure', error)
 
     def log_signal(
         self,
@@ -211,24 +418,11 @@ class SessionReporter:
         rejection_reason: Optional[str] = None,
         lot_size: Optional[float] = None,
         sl: Optional[float] = None,
-        tp: Optional[float] = None
+        tp: Optional[float] = None,
+        bid: Optional[float] = None,
+        ask: Optional[float] = None
     ):
-        """
-        Log a generated signal.
-
-        Args:
-            symbol: Trading symbol
-            direction: buy/sell
-            entry_price: Intended entry price
-            strategy: Strategy that generated signal
-            regime: Market regime at signal time
-            adx: ADX value at signal time
-            outcome: placed, rejected_price, rejected_trend, etc.
-            rejection_reason: If rejected, why
-            lot_size: Calculated lot size (if placed)
-            sl: Stop loss price (if placed)
-            tp: Take profit price (if placed)
-        """
+        """Log a generated signal."""
         record = SignalRecord(
             timestamp=datetime.now(),
             symbol=symbol,
@@ -241,13 +435,33 @@ class SessionReporter:
             rejection_reason=rejection_reason,
             lot_size=lot_size,
             sl=sl,
-            tp=tp
+            tp=tp,
+            bid=bid,
+            ask=ask,
+            spread=(ask - bid) if bid and ask else None
         )
         self.signals.append(record)
 
+        # Check regime change
+        self.check_regime_change(symbol, regime, adx)
+
+        # Log price snapshot
+        if bid and ask:
+            self.log_price_snapshot(symbol, bid, ask, 'signal_generated')
+
         if outcome == 'placed':
+            self.log_order_event(symbol, 'placed', details={
+                'direction': direction,
+                'entry_price': entry_price,
+                'strategy': strategy
+            })
             logger.debug(f"Signal logged: {symbol} {direction} @ {entry_price:.5f} - PLACED")
         else:
+            self.log_order_event(symbol, 'rejected', details={
+                'reason': rejection_reason,
+                'direction': direction,
+                'entry_price': entry_price
+            })
             logger.debug(f"Signal logged: {symbol} {direction} @ {entry_price:.5f} - {outcome}: {rejection_reason}")
 
     def log_trade_open(
@@ -261,23 +475,11 @@ class SessionReporter:
         strategy: Optional[str] = None,
         regime: Optional[str] = None,
         adx: Optional[float] = None,
-        ticket: Optional[int] = None
+        ticket: Optional[int] = None,
+        bid: Optional[float] = None,
+        ask: Optional[float] = None
     ):
-        """
-        Log a trade open.
-
-        Args:
-            symbol: Trading symbol
-            direction: buy/sell
-            entry_price: Actual entry price
-            lot_size: Position size
-            sl: Stop loss price
-            tp: Take profit price
-            strategy: Strategy that generated the trade
-            regime: Market regime
-            adx: ADX value
-            ticket: MT5 ticket number
-        """
+        """Log a trade open."""
         record = TradeRecord(
             symbol=symbol,
             direction=direction,
@@ -289,7 +491,10 @@ class SessionReporter:
             strategy=strategy,
             regime=regime,
             adx=adx,
-            ticket=ticket
+            ticket=ticket,
+            entry_bid=bid,
+            entry_ask=ask,
+            entry_spread=(ask - bid) if bid and ask else None
         )
         self.open_trades[symbol] = record
 
@@ -302,6 +507,18 @@ class SessionReporter:
         if len(self.open_trades) > self.max_concurrent_positions:
             self.max_concurrent_positions = len(self.open_trades)
 
+        # Log order event
+        self.log_order_event(symbol, 'filled', ticket, {
+            'direction': direction,
+            'entry_price': entry_price,
+            'lot_size': lot_size,
+            'strategy': strategy
+        })
+
+        # Log price snapshot
+        if bid and ask:
+            self.log_price_snapshot(symbol, bid, ask, 'order_filled')
+
         logger.info(f"Trade opened: {symbol} {direction} {lot_size} lots @ {entry_price:.5f}")
 
     def log_trade_close(
@@ -310,23 +527,14 @@ class SessionReporter:
         exit_price: float,
         pnl: float,
         exit_reason: str,
-        ticket: Optional[int] = None
+        ticket: Optional[int] = None,
+        bid: Optional[float] = None,
+        ask: Optional[float] = None
     ):
-        """
-        Log a trade close.
-
-        Args:
-            symbol: Trading symbol
-            exit_price: Actual exit price
-            pnl: Realized PnL
-            exit_reason: tp_hit, sl_hit, manual, expired
-            ticket: MT5 ticket number (to match with open trade)
-        """
-        # Find the open trade
+        """Log a trade close."""
         trade = self.open_trades.pop(symbol, None)
 
         if trade is None:
-            # Trade wasn't tracked (maybe opened before reporter started)
             logger.warning(f"Trade close for {symbol} but no open trade found")
             trade = TradeRecord(
                 symbol=symbol,
@@ -346,6 +554,8 @@ class SessionReporter:
         trade.pnl_pct = (pnl / self.current_balance) * 100 if self.current_balance > 0 else 0
         trade.duration_minutes = int((trade.exit_time - trade.entry_time).total_seconds() / 60)
         trade.exit_reason = exit_reason
+        trade.exit_bid = bid
+        trade.exit_ask = ask
         if ticket:
             trade.ticket = ticket
 
@@ -362,36 +572,138 @@ class SessionReporter:
             if current_dd > self.max_drawdown_pct:
                 self.max_drawdown_pct = current_dd
 
+        # Log order event
+        self.log_order_event(symbol, exit_reason, ticket, {
+            'exit_price': exit_price,
+            'pnl': pnl,
+            'duration_minutes': trade.duration_minutes
+        })
+
+        # Log price snapshot
+        if bid and ask:
+            self.log_price_snapshot(symbol, bid, ask, 'trade_closed')
+
         logger.info(f"Trade closed: {symbol} @ {exit_price:.5f} | PnL: ${pnl:+.2f} ({exit_reason})")
 
     def update_balance(self, balance: float):
         """Update current balance (for tracking drawdown)."""
-        old_balance = self.current_balance
         self.current_balance = balance
-
         if balance > self.peak_balance:
             self.peak_balance = balance
-
-        # Update drawdown
         if self.peak_balance > 0:
             current_dd = ((self.peak_balance - balance) / self.peak_balance) * 100
             if current_dd > self.max_drawdown_pct:
                 self.max_drawdown_pct = current_dd
 
     def update_signal_outcome(self, symbol: str, outcome: str):
-        """
-        Update outcome of the most recent signal for a symbol.
-
-        Args:
-            symbol: Trading symbol
-            outcome: New outcome (filled, expired, cancelled)
-        """
-        # Find most recent signal for this symbol
+        """Update outcome of the most recent signal for a symbol."""
         for signal in reversed(self.signals):
             if signal.symbol == symbol and signal.outcome == 'placed':
                 signal.outcome = outcome
+                self.log_order_event(symbol, outcome)
                 logger.debug(f"Signal outcome updated: {symbol} -> {outcome}")
                 return
+
+    def _generate_summary_for_claude(self, report: 'SessionReport') -> str:
+        """Generate natural language summary for Claude analysis."""
+        lines = []
+
+        # Session overview
+        duration_hours = (report.session_end - report.session_start).total_seconds() / 3600
+        lines.append(
+            f"Session ran {duration_hours:.1f} hours on {report.account}. "
+            f"{report.total_trades} trades taken, {report.winning_trades} win {report.losing_trades} losses, "
+            f"net ${report.net_pnl:+.2f} ({report.net_pnl_pct:+.2f}%)."
+        )
+
+        # Main issues
+        issues = []
+
+        # Check for high rejection rate
+        if report.signals_placed > 0:
+            rejection_rate = report.signals_rejected / (report.signals_placed + report.signals_rejected) * 100
+            if rejection_rate > 50:
+                top_rejections = sorted(report.rejection_breakdown.items(), key=lambda x: -x[1])[:3]
+                rejection_str = ", ".join(f"{r[0]} ({r[1]})" for r in top_rejections)
+                issues.append(
+                    f"High rejection rate ({rejection_rate:.0f}%): {rejection_str}"
+                )
+
+        # Check for losing strategies
+        for strategy, data in report.strategy_breakdown.items():
+            if data['pnl'] < 0 and data['trades'] >= 2:
+                issues.append(
+                    f"Strategy '{strategy}' lost ${abs(data['pnl']):.2f} on {data['trades']} trades "
+                    f"({data['win_rate']:.0f}% win rate)"
+                )
+
+        # Check for repeated SL hits on same symbol
+        sl_hits_by_symbol: Dict[str, int] = {}
+        for event in report.order_events:
+            if event['event_type'] == 'sl_hit':
+                sym = event['symbol']
+                sl_hits_by_symbol[sym] = sl_hits_by_symbol.get(sym, 0) + 1
+
+        for sym, count in sl_hits_by_symbol.items():
+            if count >= 2:
+                issues.append(f"{sym} hit SL {count} times (potential re-entry issue)")
+
+        # Check for trades during high ADX
+        high_adx_range_trades = []
+        for t in report.trades:
+            if t.strategy and 'range' in t.strategy.lower() and t.adx and t.adx >= 25 and t.pnl < 0:
+                high_adx_range_trades.append(t)
+
+        if high_adx_range_trades:
+            adx_values = [t.adx for t in high_adx_range_trades]
+            issues.append(
+                f"{len(high_adx_range_trades)} range trades lost during trending markets "
+                f"(ADX {min(adx_values):.0f}-{max(adx_values):.0f})"
+            )
+
+        # Check for errors
+        if report.errors:
+            error_types = {}
+            for e in report.errors:
+                et = e['error_type']
+                error_types[et] = error_types.get(et, 0) + 1
+            error_str = ", ".join(f"{k} ({v})" for k, v in error_types.items())
+            issues.append(f"Errors encountered: {error_str}")
+
+        # Check system health
+        if report.mt5_reconnects > 0:
+            issues.append(f"MT5 reconnected {report.mt5_reconnects} times")
+
+        if issues:
+            lines.append("\nMain issues:")
+            for issue in issues:
+                lines.append(f"- {issue}")
+
+        # Potential fixes
+        fixes = []
+
+        # Suggest ADX threshold increase if range trading during trends
+        if high_adx_range_trades:
+            fixes.append("Increase ADX threshold for range trading from 25 to 30")
+
+        # Suggest cooldown if repeated SL hits
+        for sym, count in sl_hits_by_symbol.items():
+            if count >= 2:
+                fixes.append(f"Add cooldown after SL hit for {sym}, not just rejection")
+                break
+
+        # Suggest price recalculation if many price rejections
+        price_rejections = report.rejection_breakdown.get('price_invalid', 0) + \
+                          report.rejection_breakdown.get('rejected_price', 0)
+        if price_rejections > 5:
+            fixes.append("Recalculate entry zone each scan instead of using stale price")
+
+        if fixes:
+            lines.append("\nPotential fixes needed:")
+            for fix in fixes:
+                lines.append(f"- {fix}")
+
+        return "\n".join(lines)
 
     def generate_report(self) -> SessionReport:
         """Generate complete session report."""
@@ -424,17 +736,21 @@ class SessionReporter:
         for t in closed_trades:
             strategy = t.strategy or 'unknown'
             if strategy not in strategy_breakdown:
-                strategy_breakdown[strategy] = {'trades': 0, 'pnl': 0.0, 'wins': 0}
+                strategy_breakdown[strategy] = {'trades': 0, 'pnl': 0.0, 'wins': 0, 'losses': 0, 'avg_adx': []}
             strategy_breakdown[strategy]['trades'] += 1
             strategy_breakdown[strategy]['pnl'] += t.pnl
             if t.pnl > 0:
                 strategy_breakdown[strategy]['wins'] += 1
+            else:
+                strategy_breakdown[strategy]['losses'] += 1
+            if t.adx:
+                strategy_breakdown[strategy]['avg_adx'].append(t.adx)
 
-        # Calculate win rates for strategies
         for strategy, data in strategy_breakdown.items():
             data['win_rate'] = (data['wins'] / data['trades'] * 100) if data['trades'] > 0 else 0
             data['pnl'] = round(data['pnl'], 2)
             data['win_rate'] = round(data['win_rate'], 1)
+            data['avg_adx'] = round(sum(data['avg_adx']) / len(data['avg_adx']), 1) if data['avg_adx'] else 0
 
         # Symbol breakdown
         symbol_breakdown: Dict[str, Dict] = {}
@@ -446,7 +762,6 @@ class SessionReporter:
             if t.pnl > 0:
                 symbol_breakdown[t.symbol]['wins'] += 1
 
-        # Calculate win rates for symbols
         for symbol, data in symbol_breakdown.items():
             data['win_rate'] = (data['wins'] / data['trades'] * 100) if data['trades'] > 0 else 0
             data['pnl'] = round(data['pnl'], 2)
@@ -454,6 +769,10 @@ class SessionReporter:
 
         # Average position size
         avg_position_size_pct = sum(self.position_sizes) / len(self.position_sizes) if self.position_sizes else 0
+
+        # System health stats
+        total_scan_cycles = len(self.scan_times_ms)
+        avg_scan_time_ms = sum(self.scan_times_ms) / len(self.scan_times_ms) if self.scan_times_ms else 0
 
         report = SessionReport(
             account=self.account_name,
@@ -485,30 +804,37 @@ class SessionReporter:
             max_concurrent_positions=self.max_concurrent_positions,
             avg_position_size_pct=round(avg_position_size_pct, 2),
             trades=self.trades,
-            signals=self.signals
+            signals=self.signals,
+            # Debug data
+            errors=self.errors,
+            warnings=self.warnings,
+            regime_changes=self.regime_changes,
+            order_events=self.order_events,
+            price_snapshots=self.price_snapshots,
+            # System health
+            scan_times_ms=self.scan_times_ms,
+            mt5_reconnects=self.mt5_reconnects,
+            telegram_failures=self.telegram_failures,
+            total_scan_cycles=total_scan_cycles,
+            avg_scan_time_ms=round(avg_scan_time_ms, 1),
+            # Config
+            config_used=self.config,
         )
+
+        # Generate Claude summary
+        report.summary_for_claude = self._generate_summary_for_claude(report)
 
         return report
 
     def save_report(self, report: Optional[SessionReport] = None) -> str:
-        """
-        Save report to JSON file.
-
-        Args:
-            report: Report to save (generates if not provided)
-
-        Returns:
-            Path to saved report file
-        """
+        """Save report to JSON file."""
         if report is None:
             report = self.generate_report()
 
-        # Generate filename
         timestamp = report.session_end.strftime("%Y%m%d_%H%M%S")
         filename = f"session_{self.account_name}_{timestamp}.json"
         filepath = self.reports_dir / filename
 
-        # Save to file
         with open(filepath, 'w') as f:
             json.dump(report.to_dict(), f, indent=2)
 
@@ -520,12 +846,10 @@ class SessionReporter:
         if report is None:
             report = self.generate_report()
 
-        # Format time range
         start_str = report.session_start.strftime("%H:%M")
         end_str = report.session_end.strftime("%H:%M")
         date_str = report.session_start.strftime("%Y-%m-%d")
 
-        # Build summary
         lines = [
             "=" * 80,
             f"SESSION REPORT: {report.account} | {date_str} {start_str} - {end_str} EST",
@@ -539,14 +863,12 @@ class SessionReporter:
             f"{report.signals_rejected} rejected",
         ]
 
-        # Rejection breakdown
         if report.rejection_breakdown:
             rejections = ", ".join(f"{k} ({v})" for k, v in sorted(
                 report.rejection_breakdown.items(), key=lambda x: -x[1]
             ))
             lines.append(f"Rejections: {rejections}")
 
-        # Strategy breakdown
         if report.strategy_breakdown:
             lines.append("BY STRATEGY:")
             for strategy, data in sorted(report.strategy_breakdown.items(), key=lambda x: x[1]['pnl']):
@@ -555,42 +877,44 @@ class SessionReporter:
                     f"{data['win_rate']:.0f}% win rate"
                 )
 
-        # Symbol breakdown
         if report.symbol_breakdown:
             lines.append("BY SYMBOL:")
             for symbol, data in sorted(report.symbol_breakdown.items(), key=lambda x: x[1]['pnl']):
                 lines.append(f"  {symbol}: {data['trades']} trades, ${data['pnl']:+.2f}")
 
-        # Risk metrics
         lines.append(
             f"RISK: Max DD {report.max_drawdown_pct:.1f}% | "
             f"Max positions: {report.max_concurrent_positions} | "
             f"Avg size: {report.avg_position_size_pct:.1f}%"
         )
+
+        # System health
+        if report.errors or report.mt5_reconnects or report.telegram_failures:
+            lines.append(
+                f"HEALTH: {len(report.errors)} errors | {report.mt5_reconnects} MT5 reconnects | "
+                f"{report.telegram_failures} telegram failures"
+            )
+
         lines.append("=" * 80)
 
-        # Print to console
+        # Add Claude summary
+        if report.summary_for_claude:
+            lines.append("\nSUMMARY FOR ANALYSIS:")
+            lines.append(report.summary_for_claude)
+            lines.append("=" * 80)
+
         summary = "\n".join(lines)
         print(summary)
-
-        # Also log it
         logger.info(f"\n{summary}")
 
         return summary
 
     def reset_session(self, new_starting_balance: Optional[float] = None):
-        """
-        Reset for new session (e.g., at 5 PM EST daily reset).
-
-        Args:
-            new_starting_balance: New starting balance (uses current if not provided)
-        """
-        # Generate and save report for current session first
+        """Reset for new session (e.g., at 5 PM EST daily reset)."""
         report = self.generate_report()
         self.save_report(report)
         self.print_summary(report)
 
-        # Reset tracking
         self.starting_balance = new_starting_balance or self.current_balance
         self.peak_balance = self.starting_balance
         self.session_start = datetime.now()
@@ -600,5 +924,15 @@ class SessionReporter:
         self.max_drawdown_pct = 0.0
         self.max_concurrent_positions = 0
         self.position_sizes = []
+        self.errors = []
+        self.warnings = []
+        self.regime_changes = []
+        self.order_events = []
+        self.price_snapshots = []
+        self.scan_times_ms = []
+        self.mt5_reconnects = 0
+        self.telegram_failures = 0
+        self._last_regimes = {}
+        self._recent_sl_hits = {}
 
         logger.info(f"Session reset. New starting balance: ${self.starting_balance:.2f}")
