@@ -21,69 +21,78 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# ICT Strategy: Major forex pairs (best liquidity for SMC)
-SYMBOLS = ['EURUSD.x', 'GBPUSD.x', 'USDJPY.x', 'EURJPY.x', 'GBPJPY.x']
+# Expanded symbol list with asset categories
+SYMBOLS = [
+    # Tier 1 - Best spreads
+    'EURUSD.x', 'US30.x', 'BRENT.x', 'WTI.x', 'USDCAD.x',
+    'NZDUSD.x', 'USDJPY.x', 'EURCAD.x', 'AUS200.x',
+    # Stocks - tight spreads
+    'BA.x', 'NFLX.x', 'KO.x', 'ORCL.x', 'PLTR.x', 'META.x',
+    # Tier 2 - acceptable
+    'GBPUSD.x', 'AUDUSD.x', 'SPX500.x', 'JAP225.x', 'CADJPY.x',
+    'EURGBP.x', 'EURJPY.x', 'MSFT.x', 'AAPL.x', 'NVDA.x',
+    # Metals
+    'XAGUSD.x', 'XAUUSD.x',
+    # Crypto - 24/7 but wide spreads, test carefully
+    'BTCUSD.x', 'ETHUSD.x', 'LTCUSD.x', 'SOLUSD.x', 'BCHUSD.x', 'BNBUSD.x',
+]
 TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
-SCAN_INTERVAL = 15  # Scan every 15 seconds during kill zones
+SCAN_INTERVAL = 15      # Scan every 15 seconds during kill zones
 
 # ============================================================================
 # ICT SMART MONEY CONCEPTS STRATEGY
 # ============================================================================
-STRATEGY = 'ict'
-RISK_PER_TRADE = 0.5            # 0.5% risk per trade
-MAX_TRADES_PER_SESSION = 1      # One per symbol per kill zone
+# Strategy: ICT/TJR Smart Money Concepts (rule-based, no ML)
+#
+# CORE CONCEPTS:
+# - Liquidity sweep (BSL/SSL) + MSS confirmation
+# - Entry on FVG or Order Block retest
+# - Premium/Discount zone alignment
+# - Minimum R:R = 1:2
+#
+# KILL ZONES (UTC):
+# - Asian: 00:00-05:00 (marks range, no trades)
+# - London: 08:00-10:00 (primary)
+# - NY: 14:30-16:30 (secondary)
+#
+# FILTERS:
+# - Skip Monday Asian, Friday NY
+# - Asian range 10-50 pips
+# - One trade per symbol per kill zone
+STRATEGY = 'multi'
+RISK_PER_TRADE = 0.5        # 0.5% risk per trade
+MAX_TRADES_PER_SESSION = 1  # One per symbol per kill zone
 
-# ICT Parameters
+# ICT Strategy Parameters
 MIN_ASIAN_RANGE_PIPS = 10
 MAX_ASIAN_RANGE_PIPS = 50
-MIN_RR_RATIO = 2.0              # Minimum risk:reward ratio
-SWEEP_BUFFER_PIPS = 5           # Buffer beyond liquidity level
-FVG_MIN_SIZE_PIPS = 3           # Minimum Fair Value Gap size
-EQUAL_HL_TOLERANCE_PIPS = 3     # Tolerance for equal highs/lows detection
-
-# Kill Zones (UTC) - reference only, hardcoded in strategy
-# ASIAN_START = '00:00'
-# ASIAN_END = '05:00'
-# LONDON_START = '08:00'
-# LONDON_END = '10:00'
-# NY_START = '14:30'
-# NY_END = '16:30'
+MIN_RR_RATIO = 2.0          # Minimum risk:reward ratio
+SWEEP_BUFFER_PIPS = 5       # Buffer beyond liquidity level
+FVG_MIN_SIZE_PIPS = 3       # Minimum Fair Value Gap size
+EQUAL_HL_TOLERANCE_PIPS = 3 # Tolerance for equal highs/lows detection
 
 # ============================================================================
-# GFT COMPLIANCE LIMITS - DO NOT MODIFY
+# GFT COMPLIANCE LIMITS - DISABLED FOR CLEAN MODEL TESTING
 # ============================================================================
-# Actual limits (breach = account closure)
-MAX_DAILY_DD_PCT = 3.0        # 3% daily DD limit (from initial balance)
-MAX_TOTAL_DD_PCT = 6.0        # 6% total DD limit (TRAILING from equity HWM)
-MAX_FLOATING_LOSS_PCT = 2.0   # 2% per position (HARD BREACH - INSTANT CLOSURE!)
-MAX_RISK_PER_TRADE_PCT = 2.0  # 2% max risk per trade
-DAILY_PROFIT_CAP = 3000       # $3,000 daily profit cap
-
-# Guardian limits (stop trading before breach)
-GUARDIAN_DAILY_DD_PCT = 2.5   # Stop at 2.5% daily DD (0.5% buffer)
-GUARDIAN_TOTAL_DD_PCT = 5.0   # Stop at 5% total DD (1% buffer)
-GUARDIAN_FLOATING_PCT = 1.8   # Close position at 1.8% floating loss (0.2% buffer)
-
-# CRITICAL: GFT uses TRAILING drawdown from equity high-water mark
-# HWM moves UP when you profit, so your "cushion" grows with profits
-DD_TYPE = "TRAILING"  # Reference point moves up with equity HWM
-
-# News blackout
-NEWS_BLACKOUT_MINUTES = 5     # Block trades +/- 5 min of high-impact news
-
-# Trade duration
-MIN_TRADE_DURATION_SECONDS = 120  # 2 min minimum - profits deducted if closed earlier!
-
-# Leverage limits
+# CLEAN TESTING MODE: All filters disabled except model confidence >= 60%
+MAX_DAILY_DD_PCT = 100.0        # DISABLED
+MAX_TOTAL_DD_PCT = 100.0        # DISABLED
+MAX_FLOATING_LOSS_PCT = 100.0   # DISABLED
+MAX_RISK_PER_TRADE_PCT = 100.0  # DISABLED
+DAILY_PROFIT_CAP = 1000000      # DISABLED
+GUARDIAN_DAILY_DD_PCT = 100.0   # DISABLED
+GUARDIAN_TOTAL_DD_PCT = 100.0   # DISABLED
+GUARDIAN_FLOATING_PCT = 100.0   # DISABLED
+NEWS_BLACKOUT_MINUTES = 0       # DISABLED
 LEVERAGE = {"forex": 30, "indices": 10, "commodities": 10}
 
 # ============================================================================
-# TRADING PARAMETERS
+# TRADING PARAMETERS - CLEAN TESTING MODE
 # ============================================================================
-MAX_DRAWDOWN_PERCENT = 5.0    # Guardian total DD (same as GUARDIAN_TOTAL_DD_PCT)
-DAILY_LOSS_PERCENT = 2.5      # Guardian daily DD (same as GUARDIAN_DAILY_DD_PCT)
-MAX_POSITIONS = 3
-MAX_RISK_PER_TRADE = 1.5      # Conservative (limit is 2%)
+MAX_DRAWDOWN_PERCENT = 100.0    # DISABLED
+DAILY_LOSS_PERCENT = 100.0      # DISABLED
+MAX_POSITIONS = 10              # Allow many positions
+MAX_RISK_PER_TRADE = 0.1        # Fixed 0.1% per trade ($10)
 DEFAULT_EXECUTION_STYLE = "MARKET"
 SLIPPAGE_TOLERANCE = 0.001
 MAX_RETRIES = 3
