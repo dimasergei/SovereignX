@@ -309,6 +309,7 @@ class StrategyEngine:
 
         # Check trading hours
         if not strategy.should_trade_now(symbol, current_time):
+            logger.debug(f"[{symbol}] Outside trading hours")
             return None
 
         # Check drawdown limits
@@ -320,17 +321,20 @@ class StrategyEngine:
         # Check position limits
         can_trade, reason = self._check_position_limits(symbol, asset_class)
         if not can_trade:
-            logger.debug(f"Position limit for {symbol}: {reason}")
+            logger.debug(f"[{symbol}] Position limit: {reason}")
             return None
 
-        # Check spread
+        # Check spread (AGGRESSIVE: 3x tolerance)
         spread_ok, reason = self._check_spread(symbol, current_spread)
         if not spread_ok:
-            logger.debug(f"Spread check failed for {symbol}: {reason}")
+            logger.debug(f"[{symbol}] Spread wide: {reason}")
             return None
 
         # Detect regime
         regime = self.regime_detector.detect(df)
+
+        # Log evaluation for visibility
+        logger.info(f"[{symbol}] {asset_class} | ADX={regime.get('adx', 0):.1f} | Regime={regime.get('regime')} | Checking...")
 
         # Generate signal
         signal = strategy.generate_signal(symbol, df, regime)

@@ -79,7 +79,7 @@ class RegimeDetector:
         else:
             ema_trend = 'neutral'
 
-        # Classify regime
+        # Classify regime - AGGRESSIVE: allow trading in ALL regimes
         if adx >= self.adx_trending:
             # Strong trend
             if ema_trend == 'bullish':
@@ -98,9 +98,9 @@ class RegimeDetector:
             strength = 1.0 - (adx / self.adx_ranging)
 
         else:
-            # Transitional - avoid
+            # Transitional - STILL TRADEABLE in aggressive mode
             regime = 'choppy'
-            tradeable = False
+            tradeable = True  # Was False - now allow trading
             strength = 0.5
 
         return {
