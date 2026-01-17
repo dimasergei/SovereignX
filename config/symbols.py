@@ -7,7 +7,7 @@ Production config for multi-asset strategy engine.
 from typing import Dict, List, Any
 
 
-# All tradeable symbols
+# All tradeable symbols (also used for training)
 SYMBOLS: List[str] = [
     # Forex Major - tight spreads, high liquidity
     'EURUSD.x', 'USDJPY.x', 'GBPUSD.x', 'USDCAD.x', 'AUDUSD.x', 'NZDUSD.x', 'USDCHF.x',
@@ -25,6 +25,9 @@ SYMBOLS: List[str] = [
     'AAPL.x', 'MSFT.x', 'NVDA.x', 'META.x', 'AMZN.x', 'TSLA.x',
     'NFLX.x', 'BA.x', 'KO.x', 'ORCL.x', 'PLTR.x',
 ]
+
+# Training symbols (same as trading symbols)
+TRAINING_SYMBOLS: List[str] = SYMBOLS
 
 
 # Symbol metadata for position sizing and spread filtering
