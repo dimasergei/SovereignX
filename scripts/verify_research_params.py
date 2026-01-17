@@ -248,11 +248,11 @@ def verify_trailing_stop():
         initial_stop=45000
     )
 
+    errors = []
+
     # Price goes up - stop should trail
     manager.update("BTCUSD", 55000)
     state = manager.get_state("BTCUSD")
-
-    errors = []
 
     if state.peak_price != 55000:
         errors.append(f"peak_price should be 55000, got {state.peak_price}")
@@ -264,11 +264,18 @@ def verify_trailing_stop():
     if abs(state.current_stop - expected_stop) > 1:
         errors.append(f"current_stop should be ~{expected_stop}, got {state.current_stop}")
 
-    # Test that stop doesn't go down
+    # Test that stop doesn't decrease when price drops (but doesn't make new high)
     manager.update("BTCUSD", 52000)
     state = manager.get_state("BTCUSD")
-    if state.current_stop < expected_stop:
-        errors.append("Stop should not decrease when price drops")
+    if state.current_stop != expected_stop:
+        errors.append(f"Stop should stay at {expected_stop} when price drops, got {state.current_stop}")
+
+    # Test that stop rises when price makes new high
+    manager.update("BTCUSD", 60000)
+    state = manager.get_state("BTCUSD")
+    new_expected_stop = 60000 * 0.80  # 48000
+    if abs(state.current_stop - new_expected_stop) > 1:
+        errors.append(f"current_stop should be ~{new_expected_stop} after new high, got {state.current_stop}")
 
     manager.remove_position("BTCUSD")
 
@@ -280,8 +287,9 @@ def verify_trailing_stop():
 
     print("Trailing stop manager:")
     print(f"  - Position registered correctly")
-    print(f"  - Stop trails up with price (20% from peak)")
+    print(f"  - Stop set to 20% below peak ({expected_stop})")
     print(f"  - Stop does not decrease when price drops")
+    print(f"  - Stop rises to {new_expected_stop} when price makes new high (60000)")
     print("PASSED")
     return True
 

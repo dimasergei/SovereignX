@@ -73,33 +73,33 @@ class TrailingStopManager:
             # Long position: trail upward
             if current_price > pos.peak_price:
                 pos.peak_price = current_price
+                pos.trailing_active = True
 
                 # Calculate trailing stop (20% below peak)
                 trailing_stop = pos.peak_price * (1 - TRAILING_STOP_PERCENT)
 
-                # Only raise stop, never lower
-                if trailing_stop > pos.current_stop:
+                # Update stop - trailing replaces initial once active
+                if trailing_stop != pos.current_stop:
                     old_stop = pos.current_stop
                     pos.current_stop = trailing_stop
-                    pos.trailing_active = True
                     new_stop = trailing_stop
-                    logger.info(f"[{symbol}] Trailing stop raised: {old_stop:.5f} -> {new_stop:.5f} (peak={pos.peak_price:.5f})")
+                    logger.info(f"[{symbol}] Trailing stop updated: {old_stop:.5f} -> {new_stop:.5f} (peak={pos.peak_price:.5f})")
 
         else:  # sell/short
             # Short position: trail downward
             if current_price < pos.peak_price:
                 pos.peak_price = current_price
+                pos.trailing_active = True
 
                 # Calculate trailing stop (20% above trough)
                 trailing_stop = pos.peak_price * (1 + TRAILING_STOP_PERCENT)
 
-                # Only lower stop, never raise
-                if trailing_stop < pos.current_stop:
+                # Update stop - trailing replaces initial once active
+                if trailing_stop != pos.current_stop:
                     old_stop = pos.current_stop
                     pos.current_stop = trailing_stop
-                    pos.trailing_active = True
                     new_stop = trailing_stop
-                    logger.info(f"[{symbol}] Trailing stop lowered: {old_stop:.5f} -> {new_stop:.5f} (trough={pos.peak_price:.5f})")
+                    logger.info(f"[{symbol}] Trailing stop updated: {old_stop:.5f} -> {new_stop:.5f} (trough={pos.peak_price:.5f})")
 
         return new_stop
 
