@@ -151,14 +151,22 @@ class BaseTradingBot(ABC):
             self._init_connection()
             self._init_risk_manager()
 
-            # Only init ML components if NOT using ICT strategy
-            # ICT strategy is pure price action - no ML required
-            strategy = getattr(self, 'config', {}).get('STRATEGY', 'ml') if hasattr(self, 'config') else 'ml'
-            if strategy != 'ict':
+            # Only init ML components if NOT using ICT or multi strategy
+            # ICT and multi strategies are rule-based - no ML required
+            strategy = 'ml'
+            if hasattr(self, 'config'):
+                if isinstance(self.config, dict):
+                    strategy = self.config.get('STRATEGY', 'ml')
+                else:
+                    strategy = getattr(self.config, 'STRATEGY', 'ml')
+
+            if strategy == 'multi':
+                logger.info("Multi-Strategy mode - skipping ML component initialization")
+            elif strategy == 'ict':
+                logger.info("ICT Strategy mode - skipping ML component initialization")
+            else:
                 self._init_ml_components()
                 self._init_signal_generator()
-            else:
-                logger.info("ICT Strategy mode - skipping ML component initialization")
 
             self._init_telegram()
 

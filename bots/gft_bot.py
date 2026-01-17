@@ -144,27 +144,30 @@ def validate_config(config: Dict[str, Any]) -> bool:
     if config.get('MT5_LOGIN') and not isinstance(config['MT5_LOGIN'], int):
         errors.append(f"MT5_LOGIN must be an integer, got {type(config['MT5_LOGIN'])}")
 
-    # Validate symbols
-    from config.symbols import TRAINING_SYMBOLS, get_canonical_symbol
-    invalid_symbols = []
-    for symbol in config.get('SYMBOLS', []):
-        canonical = get_canonical_symbol(symbol)
-        if canonical not in TRAINING_SYMBOLS:
-            invalid_symbols.append(symbol)
+    # Validate symbols (only for ML-based strategies, not multi-strategy)
+    strategy = config.get('STRATEGY', 'ict')
+    if strategy != 'multi':
+        from config.symbols import TRAINING_SYMBOLS, get_canonical_symbol
+        invalid_symbols = []
+        for symbol in config.get('SYMBOLS', []):
+            canonical = get_canonical_symbol(symbol)
+            if canonical not in TRAINING_SYMBOLS:
+                invalid_symbols.append(symbol)
 
-    if invalid_symbols:
-        logger.warning(f"Symbols not in training set (may have reduced accuracy): {invalid_symbols}")
+        if invalid_symbols:
+            logger.warning(f"Symbols not in training set (may have reduced accuracy): {invalid_symbols}")
 
-    # Validate ML models exist
-    models_dir = Path('models')
-    required_models = ['mamba.pt']
-    missing_models = []
-    for model in required_models:
-        if not (models_dir / model).exists():
-            missing_models.append(model)
+    # Validate ML models exist (only for ML-based strategies)
+    if strategy not in ['multi', 'ict']:
+        models_dir = Path('models')
+        required_models = ['mamba.pt']
+        missing_models = []
+        for model in required_models:
+            if not (models_dir / model).exists():
+                missing_models.append(model)
 
-    if missing_models:
-        logger.warning(f"Missing ML models (will run without ML): {missing_models}")
+        if missing_models:
+            logger.warning(f"Missing ML models (will run without ML): {missing_models}")
 
     # Log config summary - use GFT actual limits (6% total, 3% daily)
     logger.info(f"Account: {config.get('ACCOUNT_NAME')}")
@@ -251,18 +254,34 @@ class GFTBot(BaseTradingBot):
 
         # Log strategy and limits on startup
         logger = logging.getLogger(__name__)
+        strategy_name = config.get('STRATEGY', 'ict')
+
+        # Dynamic banner based on strategy
+        if strategy_name == 'multi':
+            banner_title = "GFT BOT - MULTI-STRATEGY ENGINE"
+        elif strategy_name == 'ict':
+            banner_title = "GFT BOT - ICT SMART MONEY CONCEPTS"
+        else:
+            banner_title = "GFT BOT - ML TRADING"
+
         logger.info("=" * 60)
-        logger.info("GFT BOT - ICT SMART MONEY CONCEPTS")
+        logger.info(banner_title)
         logger.info("=" * 60)
         logger.info(f"  Account: {config['ACCOUNT_NAME']}")
         logger.info(f"  Paper Mode: {paper_mode}")
-        logger.info(f"  Strategy: {config.get('STRATEGY', 'ict')}")
-        logger.info(f"  Symbols: {config['SYMBOLS']}")
+        logger.info(f"  Strategy: {strategy_name}")
+        logger.info(f"  Symbols: {len(config['SYMBOLS'])} configured")
         logger.info(f"  Risk per Trade: {config.get('RISK_PER_TRADE', 0.5)}%")
-        logger.info(f"  Min R:R Ratio: {config.get('MIN_RR_RATIO', 2.0)}")
-        logger.info("  Kill Zones (UTC):")
-        logger.info("    - London: 08:00-10:00")
-        logger.info("    - NY: 14:30-16:30")
+
+        if strategy_name == 'ict':
+            logger.info(f"  Min R:R Ratio: {config.get('MIN_RR_RATIO', 2.0)}")
+            logger.info("  Kill Zones (UTC):")
+            logger.info("    - London: 08:00-10:00")
+            logger.info("    - NY: 14:30-16:30")
+        elif strategy_name == 'multi':
+            logger.info("  Per-asset-class optimization enabled")
+            logger.info("  All entries via LIMIT orders")
+
         logger.info("=" * 60)
         logger.info(f"  Max Total DD: {firm_rules.max_overall_drawdown_pct}%")
         logger.info(f"  Max Daily DD: {firm_rules.max_daily_loss_pct}%")
@@ -295,18 +314,34 @@ class GFTBot(BaseTradingBot):
         self.slippage_tolerance = config.get('SLIPPAGE_TOLERANCE', 10)
         self.max_retries = config.get('MAX_RETRIES', 3)
 
-        # ICT Strategy with config parameters
-        ict_config = {
-            'MIN_ASIAN_RANGE_PIPS': config.get('MIN_ASIAN_RANGE_PIPS', 10),
-            'MAX_ASIAN_RANGE_PIPS': config.get('MAX_ASIAN_RANGE_PIPS', 50),
-            'MIN_RR_RATIO': config.get('MIN_RR_RATIO', 2.0),
-            'SWEEP_BUFFER_PIPS': config.get('SWEEP_BUFFER_PIPS', 5),
-            'FVG_MIN_SIZE_PIPS': config.get('FVG_MIN_SIZE_PIPS', 3),
-        }
-        self.strategy = ICTStrategy(ict_config)
-        self.ict_state = ICTState()  # Track pending limit orders
+        # Initialize strategy based on STRATEGY config
+        self.strategy_name = config.get('STRATEGY', 'ict')
+        self.using_multi_strategy = (self.strategy_name == 'multi')
         self.risk_per_trade = config.get('RISK_PER_TRADE', 0.5)
         self.timeframes = config.get('TIMEFRAMES', ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'])
+
+        if self.using_multi_strategy:
+            # Multi-strategy engine - per-asset-class optimization
+            from signals.strategy_engine import StrategyEngine
+            self.strategy_engine = StrategyEngine(
+                account_balance=config['ACCOUNT_SIZE']
+            )
+            self.ict_state = None  # Not used with multi-strategy
+            self.strategy = None   # Not used with multi-strategy
+            logger.info("Multi-strategy engine initialized")
+        else:
+            # ICT Strategy with config parameters
+            ict_config = {
+                'MIN_ASIAN_RANGE_PIPS': config.get('MIN_ASIAN_RANGE_PIPS', 10),
+                'MAX_ASIAN_RANGE_PIPS': config.get('MAX_ASIAN_RANGE_PIPS', 50),
+                'MIN_RR_RATIO': config.get('MIN_RR_RATIO', 2.0),
+                'SWEEP_BUFFER_PIPS': config.get('SWEEP_BUFFER_PIPS', 5),
+                'FVG_MIN_SIZE_PIPS': config.get('FVG_MIN_SIZE_PIPS', 3),
+            }
+            self.strategy = ICTStrategy(ict_config)
+            self.ict_state = ICTState()  # Track pending limit orders
+            self.strategy_engine = None  # Not used with ICT
+            logger.info("ICT Strategy initialized")
 
         # Position sizing
         self.position_sizer = PositionSizer(
@@ -415,18 +450,11 @@ class GFTBot(BaseTradingBot):
 
     def _analyze_and_trade(self, symbol: str):
         """
-        Analyze symbol using ICT Smart Money Concepts and place LIMIT orders.
+        Analyze symbol and place LIMIT orders.
 
-        ICT FLOW:
-        1. Check/manage pending limit orders first
-        2. Get HTF bias (H4/D1)
-        3. Check kill zone active
-        4. Mark Asian range
-        5. Find liquidity levels
-        6. Detect liquidity sweep
-        7. Confirm with MSS
-        8. Find entry zone (FVG/OB)
-        9. Place LIMIT order at zone (don't chase)
+        Routes to appropriate strategy based on STRATEGY config:
+        - 'multi': Uses StrategyEngine with per-asset-class optimization
+        - 'ict': Uses ICT Smart Money Concepts
         """
         if self.paper_mode:
             self._paper_analyze_and_trade(symbol)
@@ -439,6 +467,12 @@ class GFTBot(BaseTradingBot):
             logger.debug(f"[{symbol}] Market closed, skipping")
             return
 
+        # Route to appropriate strategy
+        if self.using_multi_strategy:
+            self._multi_strategy_analyze(symbol)
+            return
+
+        # ICT Strategy flow
         try:
             # STEP 1: Check pending limit orders first
             self._check_pending_orders(symbol)
@@ -572,6 +606,143 @@ class GFTBot(BaseTradingBot):
 
         except Exception as e:
             logger.error(f"[{symbol}] Error in analyze_and_trade: {e}", exc_info=True)
+
+    def _multi_strategy_analyze(self, symbol: str):
+        """
+        Analyze symbol using multi-strategy engine.
+
+        Routes to per-asset-class strategies:
+        - Forex: Session breakouts + mean reversion
+        - Crypto: 24/7 momentum + range trading
+        - Stocks: Gap trading + momentum
+        - Indices: Gap fade + trend following
+        - Commodities: Pure trend following
+        """
+        logger = logging.getLogger(__name__)
+
+        try:
+            # Check if already have position in this symbol
+            positions = self.connector.get_positions(symbol)
+            if positions:
+                logger.debug(f"[{symbol}] Already have position")
+                return
+
+            # Fetch data
+            df = self.data_fetcher.get_historical_bars(symbol, 'M5', 500)
+            if df is None or len(df) < 100:
+                logger.debug(f"[{symbol}] Insufficient data")
+                return
+
+            # Get current spread
+            tick = self.connector.get_tick(symbol)
+            if tick is None:
+                logger.debug(f"[{symbol}] No tick data")
+                return
+
+            from config.symbols import price_to_pips, get_asset_class
+            current_spread = price_to_pips(symbol, tick.ask - tick.bid)
+            asset_class = get_asset_class(symbol)
+
+            logger.debug(f"[{symbol}] {asset_class} | Checking strategy...")
+
+            # Get account balance for position sizing
+            account_info = self.connector.get_account_info()
+
+            # Update strategy engine balance
+            self.strategy_engine.update_balance(account_info['balance'])
+
+            # Process symbol through strategy engine
+            signal = self.strategy_engine.process_symbol(
+                symbol=symbol,
+                df=df,
+                current_spread=current_spread
+            )
+
+            if signal is None:
+                return
+
+            # Get symbol info for lot validation
+            symbol_info = self.connector.get_symbol_info(symbol)
+            if not symbol_info:
+                return
+
+            # Validate lot size
+            vol_step = symbol_info.get('volume_step', 0.01)
+            lots = round(signal.lot_size / vol_step) * vol_step
+            vol_min = symbol_info.get('volume_min', 0.01)
+            if lots < vol_min:
+                logger.debug(f"[{symbol}] Position size too small: {lots} < {vol_min}")
+                return
+
+            # Validate trade with risk manager
+            direction = 'buy' if signal.direction == 'BUY' else 'sell'
+            valid, violation, msg = self.risk_manager.validate_trade(
+                symbol=symbol,
+                lot_size=lots,
+                direction=direction,
+                entry_price=signal.entry_price,
+                stop_loss=signal.stop_loss,
+                take_profit=signal.take_profit
+            )
+
+            if not valid:
+                logger.warning(f"[{symbol}] Trade rejected: {msg}")
+                return
+
+            # Log signal
+            logger.info(
+                f"[{symbol}] {signal.strategy.upper()} LIMIT: {signal.direction} @ {signal.entry_price:.5f}\n"
+                f"  SL: {signal.stop_loss:.5f} | TP: {signal.take_profit:.5f}\n"
+                f"  Lots: {lots:.2f} | Expiry: {signal.expiry_minutes}min\n"
+                f"  Regime: {signal.regime} | Confidence: {signal.confidence:.2f}\n"
+                f"  Reason: {signal.reason}"
+            )
+
+            # Place limit order
+            result = self.connector.place_limit_order(
+                symbol=symbol,
+                direction=direction,
+                volume=lots,
+                limit_price=signal.entry_price,
+                sl=signal.stop_loss,
+                tp=signal.take_profit,
+                expiry_minutes=signal.expiry_minutes,
+                comment=f"MULTI_{signal.strategy}"
+            )
+
+            if result.get('success'):
+                self._trades_executed_today += 1
+                order_ticket = result.get('ticket')
+
+                # Register position with strategy engine
+                self.strategy_engine.register_position(symbol, {
+                    'ticket': order_ticket,
+                    'direction': direction,
+                    'entry': signal.entry_price,
+                    'sl': signal.stop_loss,
+                    'tp': signal.take_profit,
+                    'lots': lots,
+                    'strategy': signal.strategy
+                })
+
+                logger.info(f"[{symbol}] Limit order placed: Ticket #{order_ticket}")
+
+                if self.telegram:
+                    self.telegram.send_alert(
+                        f"MULTI {signal.direction} LIMIT {symbol}\n"
+                        f"Strategy: {signal.strategy}\n"
+                        f"Limit Price: {signal.entry_price:.5f}\n"
+                        f"SL: {signal.stop_loss:.5f}\n"
+                        f"TP: {signal.take_profit:.5f}\n"
+                        f"Regime: {signal.regime}\n"
+                        f"Expiry: {signal.expiry_minutes}min",
+                        level=AlertLevel.INFO
+                    )
+            else:
+                logger.error(f"[{symbol}] Limit order failed: {result.get('message')}")
+
+        except Exception as e:
+            logger.error(f"[{symbol}] Error in multi_strategy_analyze: {e}", exc_info=True)
 
     def _check_pending_orders(self, symbol: str):
         """

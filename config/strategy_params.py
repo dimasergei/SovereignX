@@ -92,6 +92,7 @@ CRYPTO_PARAMS = {
     'trend_ema': 50,
     'min_pullback_pct': 0.5,       # Price must pull back at least 0.5%
     'max_pullback_pct': 2.0,       # But not more than 2%
+    'max_range_pct': 5.0,          # Skip if 4-hour range exceeds 5% (too volatile)
     'range_lookback_hours': 48,    # Hours for range detection
     'range_lookback_candles': 576, # M5 candles for 48 hours
     'min_rr': 2.0,

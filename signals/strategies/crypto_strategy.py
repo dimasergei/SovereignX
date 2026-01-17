@@ -47,6 +47,16 @@ class CryptoStrategy(BaseStrategy):
         if df is None or len(df) < 100:
             return None
 
+        # Volatility guard: Skip if 4-hour range exceeds 5%
+        recent_high = df['high'].tail(48).max()  # Last 4 hours
+        recent_low = df['low'].tail(48).min()
+        range_pct = (recent_high - recent_low) / recent_low if recent_low > 0 else 0
+
+        max_range_pct = self.params.get('max_range_pct', 5.0) / 100
+        if range_pct > max_range_pct:
+            logger.debug(f"[{symbol}] Range too volatile: {range_pct*100:.1f}% > {max_range_pct*100:.0f}%")
+            return None
+
         regime_type = regime.get('regime', 'unknown')
 
         if regime_type in ['trending_up', 'trending_down']:
