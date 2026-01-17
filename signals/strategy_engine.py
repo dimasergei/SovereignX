@@ -295,66 +295,73 @@ class StrategyEngine:
         Returns:
             LimitOrderSignal if valid setup found, None otherwise
         """
-        if current_time is None:
-            current_time = datetime.now()
+        logger.debug(f"[{symbol}] Starting scan...")
 
-        # Daily reset check
-        self._check_daily_reset()
+        try:
+            if current_time is None:
+                current_time = datetime.now()
 
-        # Get asset class
-        asset_class = self._get_asset_class(symbol)
+            # Daily reset check
+            self._check_daily_reset()
 
-        # Get appropriate strategy
-        strategy = self.strategies.get(asset_class)
-        if strategy is None:
-            logger.warning(f"No strategy for asset class: {asset_class}")
+            # Get asset class
+            asset_class = self._get_asset_class(symbol)
+
+            # Get appropriate strategy
+            strategy = self.strategies.get(asset_class)
+            if strategy is None:
+                logger.warning(f"No strategy for asset class: {asset_class}")
+                return None
+
+            # Check trading hours
+            if not strategy.should_trade_now(symbol, current_time):
+                logger.debug(f"[{symbol}] Outside trading hours")
+                return None
+
+            # Check drawdown limits
+            can_trade, reason = self._check_drawdown_limits()
+            if not can_trade:
+                logger.warning(f"Drawdown limit prevents trading: {reason}")
+                return None
+
+            # Check position limits
+            can_trade, reason = self._check_position_limits(symbol, asset_class)
+            if not can_trade:
+                logger.debug(f"[{symbol}] Position limit: {reason}")
+                return None
+
+            # Check spread (AGGRESSIVE: 3x tolerance)
+            spread_ok, reason = self._check_spread(symbol, current_spread)
+            if not spread_ok:
+                logger.debug(f"[{symbol}] Spread wide: {reason}")
+                return None
+
+            # Detect regime
+            regime = self.regime_detector.detect(df)
+
+            # Log only when regime changes (reduce spam)
+            state_key = f"{regime.get('regime')}_{int(regime.get('adx', 0))}"
+            if symbol not in self._last_logged_state or self._last_logged_state[symbol] != state_key:
+                logger.info(f"[{symbol}] {asset_class} | ADX={regime.get('adx', 0):.1f} | Regime={regime.get('regime')}")
+                self._last_logged_state[symbol] = state_key
+
+            # Generate signal
+            signal = strategy.generate_signal(symbol, df, regime)
+
+            if signal is None:
+                return None
+
+            # Calculate lot size
+            signal.lot_size = self._calculate_lot_size(signal, asset_class)
+
+            logger.info(f"Signal generated: {signal.symbol} {signal.direction} "
+                        f"@ {signal.entry_price:.5f}, lot={signal.lot_size:.2f}")
+
+            return signal
+
+        except Exception as e:
+            logger.error(f"[{symbol}] Scan failed: {e}", exc_info=True)
             return None
-
-        # Check trading hours
-        if not strategy.should_trade_now(symbol, current_time):
-            logger.debug(f"[{symbol}] Outside trading hours")
-            return None
-
-        # Check drawdown limits
-        can_trade, reason = self._check_drawdown_limits()
-        if not can_trade:
-            logger.warning(f"Drawdown limit prevents trading: {reason}")
-            return None
-
-        # Check position limits
-        can_trade, reason = self._check_position_limits(symbol, asset_class)
-        if not can_trade:
-            logger.debug(f"[{symbol}] Position limit: {reason}")
-            return None
-
-        # Check spread (AGGRESSIVE: 3x tolerance)
-        spread_ok, reason = self._check_spread(symbol, current_spread)
-        if not spread_ok:
-            logger.debug(f"[{symbol}] Spread wide: {reason}")
-            return None
-
-        # Detect regime
-        regime = self.regime_detector.detect(df)
-
-        # Log only when regime changes (reduce spam)
-        state_key = f"{regime.get('regime')}_{int(regime.get('adx', 0))}"
-        if symbol not in self._last_logged_state or self._last_logged_state[symbol] != state_key:
-            logger.info(f"[{symbol}] {asset_class} | ADX={regime.get('adx', 0):.1f} | Regime={regime.get('regime')}")
-            self._last_logged_state[symbol] = state_key
-
-        # Generate signal
-        signal = strategy.generate_signal(symbol, df, regime)
-
-        if signal is None:
-            return None
-
-        # Calculate lot size
-        signal.lot_size = self._calculate_lot_size(signal, asset_class)
-
-        logger.info(f"Signal generated: {signal.symbol} {signal.direction} "
-                    f"@ {signal.entry_price:.5f}, lot={signal.lot_size:.2f}")
-
-        return signal
 
     def process_symbols(
         self,
@@ -371,6 +378,9 @@ class StrategyEngine:
         Returns:
             List of valid signals
         """
+        symbols_list = list(symbols_data.keys())
+        logger.info(f"Scanning {len(symbols_list)} symbols: {symbols_list}")
+
         signals = []
 
         for symbol, (df, spread) in symbols_data.items():
@@ -379,7 +389,7 @@ class StrategyEngine:
                 if signal:
                     signals.append(signal)
             except Exception as e:
-                logger.error(f"Error processing {symbol}: {e}")
+                logger.error(f"Error processing {symbol}: {e}", exc_info=True)
 
         # Sort by confidence (highest first)
         signals.sort(key=lambda s: s.confidence, reverse=True)
