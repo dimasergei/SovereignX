@@ -231,6 +231,15 @@ class RiskManager:
         self.state.current_balance = balance
         self.state.current_equity = equity
 
+        # Initialize daily starting values if not set (first run or missing state)
+        # This ensures DD is calculated from today's actual starting balance, not 0 or initial_balance
+        if self.state.daily_starting_balance == 0:
+            self.state.daily_starting_balance = balance
+            logger.info(f"Initialized daily_starting_balance to ${balance:.2f}")
+        if self.state.daily_starting_equity == 0:
+            self.state.daily_starting_equity = equity
+            logger.info(f"Initialized daily_starting_equity to ${equity:.2f}")
+
         # Update high water marks
         if balance > self.state.highest_balance:
             self.state.highest_balance = balance
