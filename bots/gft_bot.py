@@ -640,7 +640,7 @@ class GFTBot(BaseTradingBot):
                 return
 
             from config.symbols import price_to_pips, get_asset_class
-            current_spread = price_to_pips(symbol, tick.ask - tick.bid)
+            current_spread = price_to_pips(symbol, tick['ask'] - tick['bid'])
             asset_class = get_asset_class(symbol)
 
             logger.debug(f"[{symbol}] {asset_class} | Checking strategy...")
