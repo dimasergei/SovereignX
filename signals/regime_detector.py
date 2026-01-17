@@ -144,6 +144,8 @@ class RegimeDetector:
 
         # Smoothed averages (Wilder's smoothing)
         atr = self._wilder_smooth(tr, period)
+        # Prevent divide-by-zero
+        atr = np.maximum(atr, 1e-10)
         plus_di = 100 * self._wilder_smooth(plus_dm, period) / atr
         minus_di = 100 * self._wilder_smooth(minus_dm, period) / atr
 

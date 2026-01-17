@@ -87,13 +87,18 @@ class StrategyEngine:
         logger.info(f"StrategyEngine initialized with ${account_balance:.2f} balance")
 
     def update_balance(self, new_balance: float):
-        """Update account balance after trade close."""
+        """Update account balance (only logs on significant change)."""
         pnl = new_balance - self.account_balance
-        self.account_balance = new_balance
-        self.daily_pnl += pnl
-        self.total_pnl = new_balance - self.starting_balance
 
-        logger.info(f"Balance updated: ${new_balance:.2f} (Daily PnL: ${self.daily_pnl:.2f})")
+        # Only update and log if balance actually changed
+        if abs(pnl) > 0.01:
+            self.account_balance = new_balance
+            self.daily_pnl += pnl
+            self.total_pnl = new_balance - self.starting_balance
+            logger.info(f"Balance updated: ${new_balance:.2f} (PnL: ${pnl:+.2f}, Daily: ${self.daily_pnl:+.2f})")
+        else:
+            # Silently update balance without logging
+            self.account_balance = new_balance
 
     def _check_daily_reset(self):
         """Reset daily tracking at start of new day."""
