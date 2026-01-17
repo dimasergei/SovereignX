@@ -82,8 +82,8 @@ def get_price_decimals(symbol: str) -> int:
     # Indices
     elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100']):
         return 2
-    # Crypto
-    elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+    # Crypto (BTC, ETH, LTC, SOL, BCH, BNB, XRP, DOGE, ADA, DOT, AVAX, LINK, MATIC)
+    elif any(c in symbol_upper for c in ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC']):
         return 2
     # Default
     return 2
@@ -138,8 +138,8 @@ def get_contract_size(symbol: str) -> float:
     if any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100', 'DAX', 'USTEC', 'DOW']):
         return 1.0  # Index points
 
-    # Crypto
-    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+    # Crypto (BTC, ETH, LTC, SOL, BCH, BNB, XRP, DOGE, ADA, DOT, AVAX, LINK, MATIC)
+    if any(c in symbol_upper for c in ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC']):
         return 1.0  # 1 coin per lot
 
     # Default for unknown symbols

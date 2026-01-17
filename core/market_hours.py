@@ -179,8 +179,9 @@ def get_next_market_open(symbol: str, current_time: Optional[datetime] = None) -
 
     symbol_upper = symbol.upper()
 
-    # Crypto is always open
-    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+    # Crypto is always open (BTC, ETH, LTC, SOL, BCH, BNB, XRP, DOGE, ADA, DOT, AVAX, LINK, MATIC)
+    crypto_patterns = ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC']
+    if any(pattern in symbol_upper for pattern in crypto_patterns):
         return None
 
     # For forex, find next Sunday 5pm or Monday if currently closed

@@ -7,6 +7,10 @@ Production config for multi-asset strategy engine.
 from typing import Dict, List, Any
 
 
+# Crypto patterns for symbol detection - use this consistently across codebase
+CRYPTO_PATTERNS = ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC']
+
+
 # All tradeable symbols (also used for training)
 SYMBOLS: List[str] = [
     # Forex Major - tight spreads, high liquidity
@@ -14,7 +18,7 @@ SYMBOLS: List[str] = [
     # Forex Cross - acceptable spreads
     'EURJPY.x', 'EURCAD.x', 'EURGBP.x', 'CADJPY.x',
     # Crypto - 24/7, reduced size
-    'BTCUSD.x', 'ETHUSD.x',
+    'BTCUSD.x', 'ETHUSD.x', 'LTCUSD.x', 'SOLUSD.x', 'BCHUSD.x', 'BNBUSD.x',
     # Indices
     'US30.x', 'SPX500.x', 'NAS100.x', 'AUS200.x', 'JAP225.x',
     # Commodities
@@ -56,6 +60,10 @@ SYMBOL_METADATA: Dict[str, Dict[str, Any]] = {
     # Crypto (measure in points/dollars)
     'BTCUSD.x': {'class': 'crypto', 'avg_spread': 120.0, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2, 'pip_multiplier': 1},
     'ETHUSD.x': {'class': 'crypto', 'avg_spread': 8.0, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2, 'pip_multiplier': 1},
+    'LTCUSD.x': {'class': 'crypto', 'avg_spread': 1.5, 'pip_value': 1.0, 'min_sl_pips': 10, 'digits': 2, 'pip_multiplier': 1},
+    'SOLUSD.x': {'class': 'crypto', 'avg_spread': 0.5, 'pip_value': 1.0, 'min_sl_pips': 5, 'digits': 2, 'pip_multiplier': 1},
+    'BCHUSD.x': {'class': 'crypto', 'avg_spread': 3.0, 'pip_value': 1.0, 'min_sl_pips': 20, 'digits': 2, 'pip_multiplier': 1},
+    'BNBUSD.x': {'class': 'crypto', 'avg_spread': 2.0, 'pip_value': 1.0, 'min_sl_pips': 15, 'digits': 2, 'pip_multiplier': 1},
 
     # Indices (measure in points)
     'US30.x': {'class': 'index', 'avg_spread': 3.0, 'pip_value': 1.0, 'min_sl_pips': 30, 'digits': 1, 'pip_multiplier': 1},
@@ -143,3 +151,16 @@ def get_canonical_symbol(mt5_symbol: str) -> str:
 def is_valid_symbol(symbol: str) -> bool:
     """Check if symbol is in our configured set."""
     return symbol in SYMBOL_METADATA or symbol in SYMBOLS
+
+
+def is_crypto_symbol(symbol: str) -> bool:
+    """
+    Check if a symbol is a cryptocurrency.
+
+    Uses CRYPTO_PATTERNS for consistent detection across the codebase.
+    Works with any suffix (.x, .r, etc.) and is case-insensitive.
+    """
+    if not symbol:
+        return False
+    upper = symbol.upper()
+    return any(pattern in upper for pattern in CRYPTO_PATTERNS)
