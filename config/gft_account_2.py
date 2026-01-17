@@ -21,8 +21,21 @@ ACCOUNT_TYPE = "GFT"
 TELEGRAM_TOKEN = "8263208731:AAGR7fGUWXZhzRv_p8SQE7X7K8eqowp6Sjg"
 TELEGRAM_CHAT_IDS = [7898079111]
 
-# ICT Strategy: Major forex pairs (best liquidity for SMC)
-SYMBOLS = ['EURUSD.x', 'GBPUSD.x', 'USDJPY.x']
+# Expanded symbol list with asset categories
+SYMBOLS = [
+    # Tier 1 - Best spreads
+    'EURUSD.x', 'US30.x', 'BRENT.x', 'WTI.x', 'USDCAD.x',
+    'NZDUSD.x', 'USDJPY.x', 'EURCAD.x', 'AUS200.x',
+    # Stocks - tight spreads
+    'BA.x', 'NFLX.x', 'KO.x', 'ORCL.x', 'PLTR.x', 'META.x',
+    # Tier 2 - acceptable
+    'GBPUSD.x', 'AUDUSD.x', 'SPX500.x', 'JAP225.x', 'CADJPY.x',
+    'EURGBP.x', 'EURJPY.x', 'MSFT.x', 'AAPL.x', 'NVDA.x',
+    # Metals
+    'XAGUSD.x', 'XAUUSD.x',
+    # Crypto - 24/7 but wide spreads, test carefully
+    'BTCUSD.x', 'ETHUSD.x',
+]
 TIMEFRAMES = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1']  # Multi-timeframe analysis
 SCAN_INTERVAL = 15      # Scan every 15 seconds during kill zones
 

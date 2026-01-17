@@ -1,0 +1,389 @@
+"""
+Strategy Engine - Main orchestrator for multi-strategy trading.
+
+Routes symbols to appropriate strategies, manages position limits,
+checks spreads, and enforces drawdown limits.
+
+All orders are LIMIT orders only.
+"""
+
+import logging
+from datetime import datetime, date
+from typing import Dict, List, Optional, Tuple, Any
+from collections import defaultdict
+
+import pandas as pd
+
+from config.symbols import SYMBOL_METADATA
+from config.strategy_params import (
+    RISK_CONFIG,
+    POSITION_LIMITS,
+    DRAWDOWN_LIMITS,
+    SPREAD_CONFIG,
+)
+from signals.regime_detector import RegimeDetector
+from signals.strategies import (
+    LimitOrderSignal,
+    ForexStrategy,
+    CryptoStrategy,
+    StockStrategy,
+    IndexStrategy,
+    CommodityStrategy,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class StrategyEngine:
+    """
+    Main strategy orchestrator.
+
+    Responsibilities:
+    - Route symbols to appropriate strategy based on asset class
+    - Check spread before generating signals
+    - Enforce position limits (per symbol, per class, total)
+    - Track and enforce daily/total drawdown limits
+    - Calculate lot sizes based on risk parameters
+    """
+
+    def __init__(self, account_balance: float = 100000.0):
+        """
+        Initialize strategy engine.
+
+        Args:
+            account_balance: Starting account balance for risk calculations
+        """
+        self.account_balance = account_balance
+        self.starting_balance = account_balance
+        self.daily_starting_balance = account_balance
+        self.current_date = date.today()
+
+        # Initialize strategies
+        self.strategies = {
+            'forex_major': ForexStrategy(),
+            'forex_cross': ForexStrategy(),
+            'crypto': CryptoStrategy(),
+            'stock': StockStrategy(),
+            'index': IndexStrategy(),
+            'commodity': CommodityStrategy(),
+            'metal': CommodityStrategy(),
+        }
+
+        # Position tracking
+        self.open_positions: Dict[str, Dict] = {}  # symbol -> position info
+        self.positions_by_class: Dict[str, int] = defaultdict(int)
+
+        # Spread tracking
+        self.spread_history: Dict[str, List[float]] = defaultdict(list)
+        self.max_spread_samples = 100
+
+        # Regime detector
+        self.regime_detector = RegimeDetector()
+
+        # Drawdown tracking
+        self.daily_pnl = 0.0
+        self.total_pnl = 0.0
+
+        logger.info(f"StrategyEngine initialized with ${account_balance:.2f} balance")
+
+    def update_balance(self, new_balance: float):
+        """Update account balance after trade close."""
+        pnl = new_balance - self.account_balance
+        self.account_balance = new_balance
+        self.daily_pnl += pnl
+        self.total_pnl = new_balance - self.starting_balance
+
+        logger.info(f"Balance updated: ${new_balance:.2f} (Daily PnL: ${self.daily_pnl:.2f})")
+
+    def _check_daily_reset(self):
+        """Reset daily tracking at start of new day."""
+        today = date.today()
+        if today != self.current_date:
+            logger.info(f"New trading day: {today}. Resetting daily tracking.")
+            self.current_date = today
+            self.daily_starting_balance = self.account_balance
+            self.daily_pnl = 0.0
+
+    def _check_drawdown_limits(self) -> Tuple[bool, str]:
+        """
+        Check if drawdown limits are breached.
+
+        Returns:
+            Tuple of (can_trade, reason)
+        """
+        # Daily drawdown check
+        daily_dd_pct = abs(min(0, self.daily_pnl)) / self.daily_starting_balance * 100
+        max_daily = DRAWDOWN_LIMITS.get('daily_max_pct', 3.0)
+
+        if daily_dd_pct >= max_daily:
+            return False, f"Daily drawdown limit reached: {daily_dd_pct:.2f}% >= {max_daily}%"
+
+        # Total drawdown check
+        total_dd_pct = abs(min(0, self.total_pnl)) / self.starting_balance * 100
+        max_total = DRAWDOWN_LIMITS.get('total_max_pct', 6.0)
+
+        if total_dd_pct >= max_total:
+            return False, f"Total drawdown limit reached: {total_dd_pct:.2f}% >= {max_total}%"
+
+        return True, ""
+
+    def _check_position_limits(self, symbol: str, asset_class: str) -> Tuple[bool, str]:
+        """
+        Check if position limits allow new trade.
+
+        Args:
+            symbol: Trading symbol
+            asset_class: Asset class of symbol
+
+        Returns:
+            Tuple of (can_trade, reason)
+        """
+        # Check if already have position in this symbol
+        if symbol in self.open_positions:
+            return False, f"Already have position in {symbol}"
+
+        # Check per-class limit
+        max_per_class = POSITION_LIMITS.get('max_per_class', 3)
+        if self.positions_by_class[asset_class] >= max_per_class:
+            return False, f"Max positions for {asset_class}: {max_per_class}"
+
+        # Check total positions
+        max_total = POSITION_LIMITS.get('max_total', 8)
+        if len(self.open_positions) >= max_total:
+            return False, f"Max total positions reached: {max_total}"
+
+        return True, ""
+
+    def _check_spread(self, symbol: str, current_spread: float) -> Tuple[bool, str]:
+        """
+        Check if current spread is acceptable.
+
+        Args:
+            symbol: Trading symbol
+            current_spread: Current spread in price terms
+
+        Returns:
+            Tuple of (acceptable, reason)
+        """
+        # Add to history
+        self.spread_history[symbol].append(current_spread)
+        if len(self.spread_history[symbol]) > self.max_spread_samples:
+            self.spread_history[symbol].pop(0)
+
+        # Get expected average spread from metadata
+        metadata = SYMBOL_METADATA.get(symbol, {})
+        avg_spread = metadata.get('avg_spread', current_spread)
+
+        # Check against multiplier
+        max_multiplier = SPREAD_CONFIG.get('max_spread_multiplier', 2.0)
+        if current_spread > avg_spread * max_multiplier:
+            return False, f"Spread too wide: {current_spread:.5f} > {avg_spread * max_multiplier:.5f}"
+
+        return True, ""
+
+    def _get_asset_class(self, symbol: str) -> str:
+        """Get asset class for symbol from metadata."""
+        metadata = SYMBOL_METADATA.get(symbol, {})
+        return metadata.get('class', 'forex_major')
+
+    def _calculate_lot_size(
+        self,
+        signal: LimitOrderSignal,
+        asset_class: str
+    ) -> float:
+        """
+        Calculate lot size based on risk parameters.
+
+        Args:
+            signal: Generated signal
+            asset_class: Asset class of symbol
+
+        Returns:
+            Calculated lot size
+        """
+        # Get risk percentage for this asset class
+        risk_pct = RISK_CONFIG.get(asset_class, 0.5)
+
+        # Get symbol metadata
+        metadata = SYMBOL_METADATA.get(signal.symbol, {})
+        pip_value = metadata.get('pip_value', 10.0)
+        min_lot = metadata.get('min_lot', 0.01)
+        max_lot = metadata.get('max_lot', 100.0)
+
+        # Calculate risk amount
+        risk_amount = self.account_balance * (risk_pct / 100)
+        sl_distance = abs(signal.entry_price - signal.stop_loss)
+
+        if sl_distance == 0:
+            return min_lot
+
+        # Calculate lot size
+        # For forex: lot_size = risk_amount / (sl_pips * pip_value)
+        # sl_distance is in price, convert to pips varies by asset
+        if asset_class in ['forex_major', 'forex_cross']:
+            sl_pips = sl_distance * 10000  # For 5-digit pairs
+            lot_size = risk_amount / (sl_pips * pip_value / 10)
+        elif asset_class == 'crypto':
+            lot_size = risk_amount / sl_distance
+        else:
+            # Stocks, indices, commodities
+            lot_size = risk_amount / (sl_distance * pip_value)
+
+        # Clamp to valid range
+        lot_size = max(min_lot, min(max_lot, lot_size))
+
+        return round(lot_size, 2)
+
+    def register_position(self, symbol: str, position_info: Dict):
+        """
+        Register a new open position.
+
+        Args:
+            symbol: Trading symbol
+            position_info: Position details (direction, entry, sl, tp, lot_size, etc.)
+        """
+        asset_class = self._get_asset_class(symbol)
+        self.open_positions[symbol] = position_info
+        self.positions_by_class[asset_class] += 1
+
+        logger.info(f"Position registered: {symbol} ({asset_class}). "
+                    f"Total positions: {len(self.open_positions)}")
+
+    def close_position(self, symbol: str, pnl: float):
+        """
+        Close a position and update tracking.
+
+        Args:
+            symbol: Trading symbol
+            pnl: Realized PnL
+        """
+        if symbol in self.open_positions:
+            asset_class = self._get_asset_class(symbol)
+            del self.open_positions[symbol]
+            self.positions_by_class[asset_class] -= 1
+
+            # Update balance
+            self.update_balance(self.account_balance + pnl)
+
+            logger.info(f"Position closed: {symbol}. PnL: ${pnl:.2f}")
+
+    def process_symbol(
+        self,
+        symbol: str,
+        df: pd.DataFrame,
+        current_spread: float,
+        current_time: Optional[datetime] = None
+    ) -> Optional[LimitOrderSignal]:
+        """
+        Process a symbol and generate signal if conditions met.
+
+        Args:
+            symbol: Trading symbol
+            df: OHLCV DataFrame (typically M5 timeframe)
+            current_spread: Current spread in price terms
+            current_time: Current datetime (defaults to now)
+
+        Returns:
+            LimitOrderSignal if valid setup found, None otherwise
+        """
+        if current_time is None:
+            current_time = datetime.now()
+
+        # Daily reset check
+        self._check_daily_reset()
+
+        # Get asset class
+        asset_class = self._get_asset_class(symbol)
+
+        # Get appropriate strategy
+        strategy = self.strategies.get(asset_class)
+        if strategy is None:
+            logger.warning(f"No strategy for asset class: {asset_class}")
+            return None
+
+        # Check trading hours
+        if not strategy.should_trade_now(symbol, current_time):
+            return None
+
+        # Check drawdown limits
+        can_trade, reason = self._check_drawdown_limits()
+        if not can_trade:
+            logger.warning(f"Drawdown limit prevents trading: {reason}")
+            return None
+
+        # Check position limits
+        can_trade, reason = self._check_position_limits(symbol, asset_class)
+        if not can_trade:
+            logger.debug(f"Position limit for {symbol}: {reason}")
+            return None
+
+        # Check spread
+        spread_ok, reason = self._check_spread(symbol, current_spread)
+        if not spread_ok:
+            logger.debug(f"Spread check failed for {symbol}: {reason}")
+            return None
+
+        # Detect regime
+        regime = self.regime_detector.detect(df)
+
+        # Generate signal
+        signal = strategy.generate_signal(symbol, df, regime)
+
+        if signal is None:
+            return None
+
+        # Calculate lot size
+        signal.lot_size = self._calculate_lot_size(signal, asset_class)
+
+        logger.info(f"Signal generated: {signal.symbol} {signal.direction} "
+                    f"@ {signal.entry_price:.5f}, lot={signal.lot_size:.2f}")
+
+        return signal
+
+    def process_symbols(
+        self,
+        symbols_data: Dict[str, Tuple[pd.DataFrame, float]],
+        current_time: Optional[datetime] = None
+    ) -> List[LimitOrderSignal]:
+        """
+        Process multiple symbols and return all valid signals.
+
+        Args:
+            symbols_data: Dict of symbol -> (DataFrame, current_spread)
+            current_time: Current datetime
+
+        Returns:
+            List of valid signals
+        """
+        signals = []
+
+        for symbol, (df, spread) in symbols_data.items():
+            try:
+                signal = self.process_symbol(symbol, df, spread, current_time)
+                if signal:
+                    signals.append(signal)
+            except Exception as e:
+                logger.error(f"Error processing {symbol}: {e}")
+
+        # Sort by confidence (highest first)
+        signals.sort(key=lambda s: s.confidence, reverse=True)
+
+        return signals
+
+    def get_status(self) -> Dict[str, Any]:
+        """Get current engine status for monitoring."""
+        daily_dd_pct = abs(min(0, self.daily_pnl)) / self.daily_starting_balance * 100
+        total_dd_pct = abs(min(0, self.total_pnl)) / self.starting_balance * 100
+
+        return {
+            'account_balance': self.account_balance,
+            'starting_balance': self.starting_balance,
+            'daily_pnl': self.daily_pnl,
+            'total_pnl': self.total_pnl,
+            'daily_drawdown_pct': daily_dd_pct,
+            'total_drawdown_pct': total_dd_pct,
+            'open_positions': len(self.open_positions),
+            'positions_by_class': dict(self.positions_by_class),
+            'max_daily_dd': DRAWDOWN_LIMITS.get('daily_max_pct', 3.0),
+            'max_total_dd': DRAWDOWN_LIMITS.get('total_max_pct', 6.0),
+        }

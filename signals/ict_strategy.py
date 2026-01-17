@@ -22,6 +22,121 @@ logger = logging.getLogger(__name__)
 
 
 # =============================================================================
+# ASSET TYPE CLASSIFICATION
+# =============================================================================
+
+class AssetType:
+    """Asset type constants for symbol classification."""
+    FOREX = 'forex'
+    CRYPTO = 'crypto'
+    STOCK = 'stock'
+    INDEX = 'index'
+    COMMODITY = 'commodity'
+    METAL = 'metal'
+    UNKNOWN = 'unknown'
+
+
+# Symbol patterns for asset classification
+FOREX_PAIRS = {
+    'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD',
+    'EURGBP', 'EURJPY', 'GBPJPY', 'EURCAD', 'EURAUD', 'EURCHF', 'EURNZD',
+    'GBPAUD', 'GBPCAD', 'GBPCHF', 'GBPNZD', 'AUDCAD', 'AUDCHF', 'AUDJPY',
+    'AUDNZD', 'CADJPY', 'CADCHF', 'CHFJPY', 'NZDCAD', 'NZDCHF', 'NZDJPY',
+}
+
+CRYPTO_SYMBOLS = {
+    'BTCUSD', 'ETHUSD', 'LTCUSD', 'XRPUSD', 'BCHUSD', 'BNBUSD', 'SOLUSD',
+    'ADAUSD', 'DOGEUSD', 'DOTUSD', 'MATICUSD', 'AVAXUSD', 'LINKUSD',
+}
+
+INDEX_SYMBOLS = {
+    'US30', 'SPX500', 'NAS100', 'UK100', 'GER40', 'FRA40', 'JAP225',
+    'AUS200', 'ESP35', 'HK50', 'CHINA50', 'EU50',
+}
+
+STOCK_SYMBOLS = {
+    'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META', 'NVDA', 'TSLA', 'BA', 'NFLX',
+    'KO', 'ORCL', 'PLTR', 'AMD', 'INTC', 'DIS', 'V', 'JPM', 'WMT', 'PG',
+}
+
+METAL_SYMBOLS = {'XAUUSD', 'XAGUSD', 'XPTUSD', 'XPDUSD', 'GOLD', 'SILVER'}
+
+COMMODITY_SYMBOLS = {'WTI', 'BRENT', 'USOIL', 'UKOIL', 'NGAS', 'NATGAS'}
+
+# Risk adjustment per asset type (multiplier of base risk)
+ASSET_RISK_MULTIPLIERS = {
+    AssetType.FOREX: 1.0,      # Standard 0.5% risk
+    AssetType.CRYPTO: 0.5,     # Reduce to 0.25% (higher volatility)
+    AssetType.STOCK: 1.0,      # Standard 0.5% risk
+    AssetType.INDEX: 1.0,      # Standard 0.5% risk
+    AssetType.COMMODITY: 1.0,  # Standard 0.5% risk
+    AssetType.METAL: 1.0,      # Standard 0.5% risk
+    AssetType.UNKNOWN: 0.5,    # Conservative for unknown
+}
+
+# Spread multiplier threshold - skip if current > avg * threshold
+SPREAD_VOLATILITY_THRESHOLD = 2.0
+
+
+def get_asset_type(symbol: str) -> str:
+    """
+    Determine the asset type of a trading symbol.
+
+    Args:
+        symbol: Trading symbol (e.g., 'EURUSD.x', 'BTCUSD.x')
+
+    Returns:
+        Asset type string (forex, crypto, stock, index, commodity, metal)
+    """
+    # Remove common suffixes (.x, .r, etc.)
+    base_symbol = symbol.upper().split('.')[0]
+
+    # Check each category
+    if base_symbol in FOREX_PAIRS:
+        return AssetType.FOREX
+
+    if base_symbol in CRYPTO_SYMBOLS:
+        return AssetType.CRYPTO
+
+    if base_symbol in INDEX_SYMBOLS:
+        return AssetType.INDEX
+
+    if base_symbol in STOCK_SYMBOLS:
+        return AssetType.STOCK
+
+    if base_symbol in METAL_SYMBOLS:
+        return AssetType.METAL
+
+    if base_symbol in COMMODITY_SYMBOLS:
+        return AssetType.COMMODITY
+
+    # Fallback heuristics
+    if any(crypto in base_symbol for crypto in ['BTC', 'ETH', 'LTC', 'XRP', 'BNB', 'SOL']):
+        return AssetType.CRYPTO
+
+    if any(idx in base_symbol for idx in ['30', '40', '50', '100', '200', '225', '500']):
+        return AssetType.INDEX
+
+    if base_symbol.startswith('XA') and base_symbol.endswith('USD'):
+        return AssetType.METAL
+
+    # Check forex pattern (6 chars, both halves are currency codes)
+    major_currencies = {'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'AUD', 'CAD', 'NZD'}
+    if len(base_symbol) == 6:
+        base_curr = base_symbol[:3]
+        quote_curr = base_symbol[3:]
+        if base_curr in major_currencies or quote_curr in major_currencies:
+            return AssetType.FOREX
+
+    return AssetType.UNKNOWN
+
+
+def get_risk_multiplier(asset_type: str) -> float:
+    """Get risk multiplier for an asset type."""
+    return ASSET_RISK_MULTIPLIERS.get(asset_type, 0.5)
+
+
+# =============================================================================
 # DATA CLASSES
 # =============================================================================
 
@@ -110,6 +225,9 @@ class ICTSignal:
     entry_zone_top: float = 0.0
     entry_zone_bottom: float = 0.0
     expiry_minutes: int = 60  # Order expiry in minutes (default 1 hour)
+    # Asset-specific fields
+    asset_type: str = AssetType.UNKNOWN
+    risk_multiplier: float = 1.0  # Applied to base risk per trade
 
     def __post_init__(self):
         if self.action == 'neutral':
@@ -146,6 +264,14 @@ class ICTStrategy:
     NY_START = time(14, 30)
     NY_END = time(16, 30)
 
+    # Stock Market Hours (UTC) - US market 9:30 AM - 4 PM EST = 14:30 - 21:00 UTC
+    US_STOCK_OPEN = time(14, 30)
+    US_STOCK_CLOSE = time(21, 0)
+
+    # Index Extended Hours (Futures) - includes pre/post market
+    INDEX_EXTENDED_START = time(8, 0)   # London open
+    INDEX_EXTENDED_END = time(21, 0)    # US close
+
     # Parameters
     MIN_ASIAN_RANGE_PIPS = 10
     MAX_ASIAN_RANGE_PIPS = 50
@@ -174,6 +300,11 @@ class ICTStrategy:
         self._pending_entries: Dict[str, Dict] = {}
         self._session_trades: Dict[str, Dict[str, bool]] = {}
         self._last_reset_date: Optional[date] = None
+
+        # Spread tracking for volatility detection
+        # Stores rolling average spread per symbol: {symbol: [spread_values]}
+        self._spread_history: Dict[str, List[float]] = {}
+        self._spread_history_size = 100  # Keep last 100 spread readings
 
     # =========================================================================
     # MARKET STRUCTURE
@@ -835,6 +966,80 @@ class ICTStrategy:
         return price > equilibrium
 
     # =========================================================================
+    # SPREAD MONITORING
+    # =========================================================================
+
+    def update_spread_history(self, symbol: str, current_spread: float):
+        """
+        Update rolling spread history for a symbol.
+
+        Args:
+            symbol: Trading symbol
+            current_spread: Current spread in pips
+        """
+        if symbol not in self._spread_history:
+            self._spread_history[symbol] = []
+
+        self._spread_history[symbol].append(current_spread)
+
+        # Keep only recent history
+        if len(self._spread_history[symbol]) > self._spread_history_size:
+            self._spread_history[symbol] = self._spread_history[symbol][-self._spread_history_size:]
+
+    def get_average_spread(self, symbol: str) -> Optional[float]:
+        """
+        Get average spread for a symbol from history.
+
+        Returns:
+            Average spread in pips or None if no history
+        """
+        history = self._spread_history.get(symbol, [])
+        if not history:
+            return None
+        return sum(history) / len(history)
+
+    def check_spread_acceptable(
+        self,
+        symbol: str,
+        current_spread: float,
+        threshold_multiplier: float = SPREAD_VOLATILITY_THRESHOLD
+    ) -> Tuple[bool, str]:
+        """
+        Check if current spread is acceptable for trading.
+
+        Skips trade if current spread > average * threshold (volatility spike).
+
+        Args:
+            symbol: Trading symbol
+            current_spread: Current spread in pips
+            threshold_multiplier: Maximum multiple of average spread (default 2.0)
+
+        Returns:
+            Tuple of (is_acceptable, reason_string)
+        """
+        # Always update history
+        self.update_spread_history(symbol, current_spread)
+
+        avg_spread = self.get_average_spread(symbol)
+
+        if avg_spread is None:
+            # Not enough history yet, accept if reasonable absolute value
+            # For forex < 5 pips is usually acceptable
+            if current_spread < 10:
+                return True, f"Spread {current_spread:.1f} pips (building history)"
+            return False, f"Spread {current_spread:.1f} pips too wide (no history baseline)"
+
+        max_acceptable = avg_spread * threshold_multiplier
+
+        if current_spread > max_acceptable:
+            return False, (
+                f"Spread spike: {current_spread:.1f} pips > "
+                f"{max_acceptable:.1f} pips (avg {avg_spread:.1f} x {threshold_multiplier})"
+            )
+
+        return True, f"Spread {current_spread:.1f} pips OK (avg: {avg_spread:.1f})"
+
+    # =========================================================================
     # SESSION/TIME MANAGEMENT
     # =========================================================================
 
@@ -907,18 +1112,58 @@ class ICTStrategy:
 
         return self._asian_range[symbol]
 
-    def check_kill_zone(self) -> Dict:
+    def check_kill_zone(self, asset_type: str = AssetType.FOREX) -> Dict:
         """
-        Check if current time is in a kill zone.
+        Check if current time is in a valid trading window for the asset type.
 
-        Kill Zones (UTC):
-        - London: 08:00-10:00
-        - NY: 14:30-16:30
+        Asset-specific trading windows:
+        - Forex: Standard kill zones (London 08:00-10:00, NY 14:30-16:30 UTC)
+        - Crypto: 24/7 trading (no kill zone filter)
+        - Stock: US market hours only (14:30-21:00 UTC)
+        - Index: Extended hours (08:00-21:00 UTC - London open to US close)
+        - Commodity: London/NY sessions (08:00-10:00, 14:30-16:30 UTC)
+        - Metal: Same as commodity
+
+        Args:
+            asset_type: The type of asset being traded
+
+        Returns:
+            Dict with 'active', 'zone', and optionally 'reason'
         """
         now_utc = datetime.now(pytz.UTC)
         current_time = now_utc.time()
         weekday = now_utc.weekday()
 
+        # Crypto trades 24/7 - always active
+        if asset_type == AssetType.CRYPTO:
+            # Skip weekends for crypto too? Some brokers don't offer weekend trading
+            # For now, allow 24/7
+            return {'active': True, 'zone': 'crypto_24h'}
+
+        # Skip weekends for non-crypto
+        if weekday >= 5:  # Saturday = 5, Sunday = 6
+            return {'active': False, 'zone': None, 'reason': 'weekend'}
+
+        # Stock-specific: US market hours only
+        if asset_type == AssetType.STOCK:
+            if self.US_STOCK_OPEN <= current_time < self.US_STOCK_CLOSE:
+                return {'active': True, 'zone': 'us_market'}
+            return {'active': False, 'zone': None, 'reason': 'outside_stock_hours'}
+
+        # Index-specific: Extended hours (London to US close)
+        if asset_type == AssetType.INDEX:
+            if self.INDEX_EXTENDED_START <= current_time < self.INDEX_EXTENDED_END:
+                # Determine which session we're in
+                if self.LONDON_START <= current_time < self.LONDON_END:
+                    zone = 'london'
+                elif self.NY_START <= current_time < self.NY_END:
+                    zone = 'ny'
+                else:
+                    zone = 'extended'
+                return {'active': True, 'zone': zone}
+            return {'active': False, 'zone': None, 'reason': 'outside_index_hours'}
+
+        # Forex, Commodity, Metal: Standard kill zones
         # Skip Monday Asian (day 0), Friday NY (day 4)
         skip_monday_asian = weekday == 0 and current_time < self.ASIAN_END
         skip_friday_ny = weekday == 4 and current_time >= self.NY_START
@@ -934,7 +1179,7 @@ class ICTStrategy:
         if self.NY_START <= current_time < self.NY_END:
             return {'active': True, 'zone': 'ny'}
 
-        # Check Asian session (marking only, no trades)
+        # Check Asian session (marking only, no trades for forex)
         if self.ASIAN_START <= current_time < self.ASIAN_END:
             return {'active': False, 'zone': 'asian', 'reason': 'marking_only'}
 
@@ -1025,13 +1270,19 @@ class ICTStrategy:
     # MAIN SIGNAL GENERATION
     # =========================================================================
 
-    def generate_signal(self, symbol: str, data: Dict[str, pd.DataFrame]) -> ICTSignal:
+    def generate_signal(
+        self,
+        symbol: str,
+        data: Dict[str, pd.DataFrame],
+        current_spread_pips: Optional[float] = None
+    ) -> ICTSignal:
         """
         Main signal generation using multi-timeframe ICT analysis.
 
         Args:
             symbol: Trading symbol
             data: Dict of DataFrames {'M1': df, 'M5': df, 'M15': df, 'H1': df, 'H4': df, 'D1': df}
+            current_spread_pips: Current spread in pips (optional, for spread check)
 
         Returns:
             ICTSignal with entry details or neutral signal
@@ -1039,7 +1290,11 @@ class ICTStrategy:
         # Check for daily reset
         self._check_daily_reset()
 
-        # Default neutral signal
+        # Determine asset type for this symbol
+        asset_type = get_asset_type(symbol)
+        risk_multiplier = get_risk_multiplier(asset_type)
+
+        # Default neutral signal with asset info
         neutral = ICTSignal(
             action='neutral',
             entry_price=0,
@@ -1050,23 +1305,33 @@ class ICTStrategy:
             reason='',
             confidence=0,
             kill_zone='',
-            entry_type=''
+            entry_type='',
+            asset_type=asset_type,
+            risk_multiplier=risk_multiplier
         )
 
-        # 1. Check kill zone
-        kz = self.check_kill_zone()
+        # 1. Check kill zone (asset-type aware)
+        kz = self.check_kill_zone(asset_type)
         if not kz['active']:
-            neutral.reason = f"Outside kill zone ({kz.get('reason', 'waiting')})"
+            neutral.reason = f"Outside trading window ({kz.get('reason', 'waiting')}) for {asset_type}"
             return neutral
 
         kill_zone = kz['zone']
 
-        # 2. Check if already traded this session
+        # 2. Check spread if provided (skip during volatility spikes)
+        if current_spread_pips is not None:
+            spread_ok, spread_reason = self.check_spread_acceptable(symbol, current_spread_pips)
+            if not spread_ok:
+                neutral.reason = spread_reason
+                logger.warning(f"[{symbol}] Skipping: {spread_reason}")
+                return neutral
+
+        # 3. Check if already traded this session
         if not self._can_trade_session(symbol, kill_zone):
             neutral.reason = f"Already traded {symbol} in {kill_zone} session"
             return neutral
 
-        # 3. Get required dataframes
+        # 4. Get required dataframes
         df_m5 = data.get('M5')
         df_m15 = data.get('M15')
         df_h1 = data.get('H1')
@@ -1077,12 +1342,12 @@ class ICTStrategy:
             neutral.reason = "Missing M5 data"
             return neutral
 
-        # 4. Get HTF bias
+        # 5. Get HTF bias
         htf_bias = 'neutral'
         if df_h4 is not None and df_d1 is not None and not df_h4.empty and not df_d1.empty:
             htf_bias = self.get_htf_bias(df_h4, df_d1, symbol)
 
-        # 5. Get Asian range (use M15 or H1)
+        # 6. Get Asian range (use M15 or H1)
         asian_df = df_m15 if df_m15 is not None and not df_m15.empty else df_h1
         if asian_df is not None:
             self.mark_asian_range(asian_df, symbol)
@@ -1092,11 +1357,11 @@ class ICTStrategy:
             neutral.reason = "No valid Asian range"
             return neutral
 
-        # 6. Find liquidity levels
+        # 7. Find liquidity levels
         liq_df = df_m15 if df_m15 is not None and not df_m15.empty else df_m5
         levels = self.find_liquidity_levels(liq_df, symbol)
 
-        # 7. Check for liquidity sweep
+        # 8. Check for liquidity sweep
         sweep = self.detect_liquidity_sweep(df_m5, levels, symbol)
 
         if not sweep:
@@ -1106,7 +1371,7 @@ class ICTStrategy:
         sweep_direction = sweep['direction']
         swept_level = sweep['level']
 
-        # 8. Confirm alignment with HTF bias (if available)
+        # 9. Confirm alignment with HTF bias (if available)
         confluence = ['SWEEP']
 
         if htf_bias != 'neutral':
@@ -1116,7 +1381,7 @@ class ICTStrategy:
                 neutral.reason = f"Sweep direction ({sweep_direction}) conflicts with HTF bias ({htf_bias})"
                 return neutral
 
-        # 9. Check for MSS confirmation
+        # 10. Check for MSS confirmation
         swings = self.find_swing_points(df_m5, self.SWING_LOOKBACK)
         mss = self.detect_mss(df_m5, swings)
 
@@ -1132,7 +1397,7 @@ class ICTStrategy:
                 neutral.reason = "Waiting for structure confirmation (MSS/CHoCH)"
                 return neutral
 
-        # 10. Find entry zone (FVG or OB)
+        # 11. Find entry zone (FVG or OB)
         fvg = self.find_fair_value_gap(df_m5, sweep_direction)
         ob = self.find_order_block(df_m5, sweep_direction)
 
@@ -1153,7 +1418,7 @@ class ICTStrategy:
             neutral.reason = "No entry zone (FVG/OB) found"
             return neutral
 
-        # 11. Check premium/discount zone
+        # 12. Check premium/discount zone
         eq_data = self.calculate_equilibrium(asian['high'], asian['low'])
         current_price = df_m5['close'].iloc[-1]
 
@@ -1164,7 +1429,7 @@ class ICTStrategy:
             if self.is_in_premium(entry_zone['mid'], eq_data['equilibrium']):
                 confluence.append('PREMIUM')
 
-        # 12. Calculate LIMIT entry price (not market!)
+        # 13. Calculate LIMIT entry price (not market!)
         # ICT methodology: Wait at the zone, don't chase
         limit_entry, zone_top, zone_bottom = self.calculate_limit_entry_price(
             entry_zone, entry_type, sweep_direction
@@ -1191,7 +1456,7 @@ class ICTStrategy:
                 take_profit = asian['low']
             action = 'sell'
 
-        # 13. Calculate R:R from limit entry
+        # 14. Calculate R:R from limit entry
         risk = abs(limit_entry - stop_loss)
         reward = abs(take_profit - limit_entry)
         r_r_ratio = reward / risk if risk > 0 else 0
@@ -1200,13 +1465,13 @@ class ICTStrategy:
             neutral.reason = f"R:R too low ({r_r_ratio:.2f} < {self.MIN_RR_RATIO})"
             return neutral
 
-        # 14. Calculate confidence based on confluence
+        # 15. Calculate confidence based on confluence
         confidence = min(1.0, len(confluence) * 0.2)
 
-        # 15. Calculate order expiry (until end of kill zone)
+        # 16. Calculate order expiry (until end of kill zone)
         expiry_minutes = self.get_kill_zone_expiry_minutes(kill_zone)
 
-        # 16. Build reason string
+        # 17. Build reason string
         reason = f"{kill_zone.title()} sweep + {' + '.join(confluence[1:])}"
 
         # Mark session as traded
@@ -1214,6 +1479,7 @@ class ICTStrategy:
 
         logger.info(
             f"[{symbol}] LIMIT ORDER: {action.upper()} LIMIT @ {limit_entry:.5f}\n"
+            f"  Asset Type: {asset_type} | Risk Multiplier: {risk_multiplier}x\n"
             f"  Entry Zone: {zone_bottom:.5f}-{zone_top:.5f} ({entry_type.upper()})\n"
             f"  Confluence: {confluence}\n"
             f"  SL: {stop_loss:.5f} | TP: {take_profit:.5f}\n"
@@ -1234,7 +1500,9 @@ class ICTStrategy:
             order_type='limit',
             entry_zone_top=zone_top,
             entry_zone_bottom=zone_bottom,
-            expiry_minutes=expiry_minutes
+            expiry_minutes=expiry_minutes,
+            asset_type=asset_type,
+            risk_multiplier=risk_multiplier
         )
 
     # =========================================================================
