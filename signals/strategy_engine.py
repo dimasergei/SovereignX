@@ -86,6 +86,7 @@ class StrategyEngine:
         # Drawdown tracking
         self.daily_pnl = 0.0
         self.total_pnl = 0.0
+        self._dd_warning_logged = False  # Only log DD warning once
 
         logger.info(f"StrategyEngine initialized with ${account_balance:.2f} balance")
 
@@ -133,6 +134,8 @@ class StrategyEngine:
         if total_dd_pct >= max_total:
             return False, f"Total drawdown limit reached: {total_dd_pct:.2f}% >= {max_total}%"
 
+        # Reset warning flag when DD drops back below limit
+        self._dd_warning_logged = False
         return True, ""
 
     def _check_position_limits(self, symbol: str, asset_class: str) -> Tuple[bool, str]:
@@ -321,7 +324,9 @@ class StrategyEngine:
             # Check drawdown limits
             can_trade, reason = self._check_drawdown_limits()
             if not can_trade:
-                logger.warning(f"Drawdown limit prevents trading: {reason}")
+                if not self._dd_warning_logged:
+                    logger.warning(f"Drawdown limit prevents trading: {reason}")
+                    self._dd_warning_logged = True
                 return None
 
             # Check position limits
