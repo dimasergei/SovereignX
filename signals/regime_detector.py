@@ -4,11 +4,11 @@ Regime Detector - Market regime classification for strategy selection.
 Detects: trending_up, trending_down, strong_trend_up, strong_trend_down, ranging, choppy
 Uses ADX for trend strength, +DI/-DI for direction, and EMAs for confirmation.
 
-Research-based thresholds:
-- ADX < 20: True ranging (safe for mean reversion)
-- ADX 20-30: Choppy/transitional (AVOID TRADING)
-- ADX 30-45: Confirmed trend
-- ADX > 45: Strong trend
+Asset-class-specific thresholds:
+- Crypto: ADX trending > 30
+- Forex: ADX trending > 25
+- Metals: ADX trending > 25, ADX ceiling 60 (filter late entries)
+- Indices: ADX trending > 25
 """
 
 import logging
@@ -20,6 +20,7 @@ from config.trading_constants import (
     ADX_PERIOD, ADX_RANGING_MAX, ADX_TRENDING_MIN, ADX_STRONG_TREND,
     EMA_FAST, EMA_MEDIUM, EMA_SLOW
 )
+from config.asset_class_params import get_adx_params, has_adx_ceiling, get_asset_class
 
 logger = logging.getLogger(__name__)
 
@@ -225,12 +226,132 @@ class RegimeDetector:
 
         return result
 
+    def detect_for_symbol(self, symbol: str, df: pd.DataFrame) -> Dict:
+        """
+        Detect market regime using asset-class-specific thresholds.
+
+        Asset-class differences:
+        - Crypto: ADX trending > 30 (higher volatility baseline)
+        - Forex: ADX trending > 25
+        - Metals: ADX trending > 25, ADX ceiling 60 (filter late entries)
+        - Indices: ADX trending > 25
+
+        Args:
+            symbol: Trading symbol (determines asset class)
+            df: DataFrame with OHLCV data
+
+        Returns:
+            Dict with regime info including asset-class-specific adjustments
+        """
+        if df is None or len(df) < self.ema_slow + 10:
+            return {
+                'regime': 'unknown',
+                'adx': 0,
+                'trend_strength': 0,
+                'ema_trend': 'neutral',
+                'tradeable': False,
+                'asset_class': get_asset_class(symbol)
+            }
+
+        # Get asset-class-specific ADX thresholds
+        adx_period, adx_ranging, adx_trending, adx_ceiling = get_adx_params(symbol)
+        asset_class = get_asset_class(symbol)
+
+        # Calculate indicators
+        adx, plus_di, minus_di = self._calculate_adx_with_di(df)
+        ema_fast = df['close'].ewm(span=self.ema_fast, adjust=False).mean().iloc[-1]
+        ema_medium = df['close'].ewm(span=self.ema_medium, adjust=False).mean().iloc[-1]
+        ema_slow = df['close'].ewm(span=self.ema_slow, adjust=False).mean().iloc[-1]
+        price = df['close'].iloc[-1]
+
+        # Check ADX ceiling (metals: filter when ADX > 60)
+        adx_ceiling_exceeded = False
+        if adx_ceiling and adx > adx_ceiling:
+            adx_ceiling_exceeded = True
+            logger.debug(f"[{symbol}] ADX ceiling exceeded: {adx:.1f} > {adx_ceiling}")
+
+        # Determine EMA trend
+        if price > ema_fast > ema_medium > ema_slow:
+            ema_trend = 'bullish'
+        elif price < ema_fast < ema_medium < ema_slow:
+            ema_trend = 'bearish'
+        else:
+            ema_trend = 'neutral'
+
+        # Determine DI trend direction
+        di_bullish = plus_di > minus_di
+        di_bearish = minus_di > plus_di
+
+        # Strong trend threshold (45 for all asset classes)
+        adx_strong = 45
+
+        # Classify regime using ASSET-CLASS-SPECIFIC thresholds
+        if adx >= adx_strong:
+            # Very strong trend
+            if di_bullish and ema_trend == 'bullish':
+                regime = 'strong_trend_up'
+            elif di_bearish and ema_trend == 'bearish':
+                regime = 'strong_trend_down'
+            elif di_bullish:
+                regime = 'trending_up'
+            elif di_bearish:
+                regime = 'trending_down'
+            else:
+                regime = 'choppy'
+            tradeable = not adx_ceiling_exceeded  # Don't trade if ceiling exceeded
+            strength = min(1.0, (adx - adx_strong) / 20 + 0.8)
+
+        elif adx >= adx_trending:
+            # Confirmed trend (asset-class-specific threshold)
+            if di_bullish and ema_trend in ('bullish', 'neutral'):
+                regime = 'trending_up'
+            elif di_bearish and ema_trend in ('bearish', 'neutral'):
+                regime = 'trending_down'
+            else:
+                regime = 'choppy'
+            tradeable = not adx_ceiling_exceeded
+            strength = min(0.8, (adx - adx_trending) / 15 + 0.5)
+
+        elif adx <= adx_ranging:
+            # True ranging market
+            regime = 'ranging'
+            tradeable = True  # Ranging is always tradeable (mean reversion)
+            strength = 1.0 - (adx / adx_ranging)
+
+        else:
+            # Choppy/transitional zone
+            regime = 'choppy'
+            tradeable = True  # Allow but with caution
+            strength = 0.3
+
+        return {
+            'regime': regime,
+            'adx': round(adx, 2),
+            'plus_di': round(plus_di, 2),
+            'minus_di': round(minus_di, 2),
+            'trend_strength': round(strength, 2),
+            'ema_trend': ema_trend,
+            'tradeable': tradeable,
+            'ema_fast': round(ema_fast, 5),
+            'ema_medium': round(ema_medium, 5),
+            'ema_slow': round(ema_slow, 5),
+            'price': round(price, 5),
+            'asset_class': asset_class,
+            'adx_ceiling_exceeded': adx_ceiling_exceeded,
+            'adx_thresholds': {
+                'ranging': adx_ranging,
+                'trending': adx_trending,
+                'ceiling': adx_ceiling
+            }
+        }
+
     def get_regime_description(self, regime_info: Dict) -> str:
         """Get human-readable regime description."""
         regime = regime_info.get('regime', 'unknown')
         adx = regime_info.get('adx', 0)
         plus_di = regime_info.get('plus_di', 0)
         minus_di = regime_info.get('minus_di', 0)
+        asset_class = regime_info.get('asset_class', '')
 
         descriptions = {
             'strong_trend_up': f"Strong uptrend (ADX={adx:.1f}, +DI={plus_di:.1f})",
@@ -242,4 +363,10 @@ class RegimeDetector:
             'unknown': "Insufficient data",
         }
 
-        return descriptions.get(regime, "Unknown regime")
+        desc = descriptions.get(regime, "Unknown regime")
+        if regime_info.get('adx_ceiling_exceeded'):
+            desc += " [ADX CEILING EXCEEDED - NO TRADE]"
+        if asset_class:
+            desc = f"[{asset_class}] {desc}"
+
+        return desc
