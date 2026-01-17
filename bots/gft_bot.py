@@ -651,11 +651,13 @@ class GFTBot(BaseTradingBot):
             # Update strategy engine balance
             self.strategy_engine.update_balance(account_info['balance'])
 
-            # Process symbol through strategy engine
+            # Process symbol through strategy engine (pass bid/ask for limit order validation)
             signal = self.strategy_engine.process_symbol(
                 symbol=symbol,
                 df=df,
-                current_spread=current_spread
+                current_spread=current_spread,
+                current_bid=tick['bid'],
+                current_ask=tick['ask']
             )
 
             if signal is None:

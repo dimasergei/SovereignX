@@ -164,30 +164,56 @@ class CryptoStrategy(BaseStrategy):
         Sell at upper 20% of 48-hour range
 
         SAFETY: Don't trade against strong trends (ADX >= 25)
+        CRITICAL: Entry prices must be valid for limit orders:
+                  - SELL LIMIT >= current ask
+                  - BUY LIMIT <= current bid
         """
         regime_type = regime.get('regime', 'unknown')
         adx = regime.get('adx', 0)
 
+        # Get current bid/ask from regime (passed by strategy_engine)
+        current_bid = regime.get('current_bid')
+        current_ask = regime.get('current_ask')
+        current_spread = regime.get('current_spread', 0)
+
         lookback = self.params.get('range_lookback_candles', 576)  # 48 hours of M5
 
-        high = df['high'].tail(lookback).max()
-        low = df['low'].tail(lookback).min()
+        # Always recalculate range fresh from recent data
+        recent = df.tail(lookback)
+        high = recent['high'].max()
+        low = recent['low'].min()
         range_size = high - low
         price = df['close'].iloc[-1]
         atr = self._calculate_atr(df)
 
-        # AGGRESSIVE: Buy at range bottom (lower 30% - was 20%)
+        # Use current price if bid/ask not available
+        if current_bid is None:
+            current_bid = price - (current_spread / 2) if current_spread else price
+        if current_ask is None:
+            current_ask = price + (current_spread / 2) if current_spread else price
+
+        # AGGRESSIVE: Buy at range bottom (lower 30%)
         # SAFETY: Don't buy in downtrend with strong ADX
         if price < low + (range_size * 0.3):
             if regime_type == 'trending_down' and adx >= 25:
                 logger.debug(f"[{symbol}] Skipping range BUY - trending down (ADX={adx:.1f})")
                 return None
 
-            entry = low + (range_size * 0.15)
-            sl = low - (atr * 0.8)  # Tighter SL
-            tp = low + (range_size * 0.4)  # Closer TP
+            # Calculate entry: must be BELOW current bid for BUY LIMIT
+            entry_target = low + (range_size * 0.15)
+            # Entry must be at or below bid
+            entry = min(entry_target, current_bid - (current_spread * 0.1))
+
+            sl = low - (atr * 0.8)
+            tp = low + (range_size * 0.4)
 
             if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.2)):
+                logger.debug(f"[{symbol}] Range BUY R:R too low")
+                return None
+
+            # Final check: entry must be below bid
+            if entry >= current_bid:
+                logger.debug(f"[{symbol}] Range BUY entry {entry:.2f} >= bid {current_bid:.2f} - skipping")
                 return None
 
             return LimitOrderSignal(
@@ -201,21 +227,31 @@ class CryptoStrategy(BaseStrategy):
                 strategy='crypto_range',
                 regime='ranging',
                 confidence=0.6,
-                reason=f"Range bottom, price in lower 20%"
+                reason=f"Range bottom, entry={entry:.2f} < bid={current_bid:.2f}"
             )
 
-        # AGGRESSIVE: Sell at range top (upper 30% - was 20%)
+        # AGGRESSIVE: Sell at range top (upper 30%)
         # SAFETY: Don't sell in uptrend with strong ADX
         if price > high - (range_size * 0.3):
             if regime_type == 'trending_up' and adx >= 25:
                 logger.debug(f"[{symbol}] Skipping range SELL - trending up (ADX={adx:.1f})")
                 return None
 
-            entry = high - (range_size * 0.15)
-            sl = high + (atr * 0.8)  # Tighter SL
-            tp = high - (range_size * 0.4)  # Closer TP
+            # Calculate entry: must be ABOVE current ask for SELL LIMIT
+            entry_target = high - (range_size * 0.15)
+            # Entry must be at or above ask
+            entry = max(entry_target, current_ask + (current_spread * 0.1))
+
+            sl = high + (atr * 0.8)
+            tp = high - (range_size * 0.4)
 
             if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.2)):
+                logger.debug(f"[{symbol}] Range SELL R:R too low")
+                return None
+
+            # Final check: entry must be above ask
+            if entry <= current_ask:
+                logger.debug(f"[{symbol}] Range SELL entry {entry:.2f} <= ask {current_ask:.2f} - skipping")
                 return None
 
             return LimitOrderSignal(
@@ -229,7 +265,7 @@ class CryptoStrategy(BaseStrategy):
                 strategy='crypto_range',
                 regime='ranging',
                 confidence=0.6,
-                reason=f"Range top, price in upper 20%"
+                reason=f"Range top, entry={entry:.2f} > ask={current_ask:.2f}"
             )
 
         return None
