@@ -59,12 +59,18 @@ class CryptoStrategy(BaseStrategy):
 
         regime_type = regime.get('regime', 'unknown')
 
-        if regime_type in ['trending_up', 'trending_down']:
-            return self._momentum_pullback(symbol, df, regime)
-        elif regime_type == 'ranging':
+        # AGGRESSIVE: Try momentum pullback in ALL regimes with trend signal
+        if regime_type in ['trending_up', 'trending_down', 'choppy']:
+            signal = self._momentum_pullback(symbol, df, regime)
+            if signal:
+                return signal
+
+        # AGGRESSIVE: Try range trade in ranging, choppy, or unknown
+        if regime_type in ['ranging', 'choppy', 'unknown']:
             return self._range_trade(symbol, df, regime)
 
-        return None
+        # Fallback: try range trade anyway
+        return self._range_trade(symbol, df, regime)
 
     def _momentum_pullback(
         self,
@@ -163,13 +169,13 @@ class CryptoStrategy(BaseStrategy):
         price = df['close'].iloc[-1]
         atr = self._calculate_atr(df)
 
-        # Buy at range bottom (lower 20%)
-        if price < low + (range_size * 0.2):
-            entry = low + (range_size * 0.1)
-            sl = low - (atr * 1.0)
-            tp = low + (range_size * 0.5)
+        # AGGRESSIVE: Buy at range bottom (lower 30% - was 20%)
+        if price < low + (range_size * 0.3):
+            entry = low + (range_size * 0.15)
+            sl = low - (atr * 0.8)  # Tighter SL
+            tp = low + (range_size * 0.4)  # Closer TP
 
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 2.0)):
+            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.2)):
                 return None
 
             return LimitOrderSignal(
@@ -186,13 +192,13 @@ class CryptoStrategy(BaseStrategy):
                 reason=f"Range bottom, price in lower 20%"
             )
 
-        # Sell at range top (upper 20%)
-        if price > high - (range_size * 0.2):
-            entry = high - (range_size * 0.1)
-            sl = high + (atr * 1.0)
-            tp = high - (range_size * 0.5)
+        # AGGRESSIVE: Sell at range top (upper 30% - was 20%)
+        if price > high - (range_size * 0.3):
+            entry = high - (range_size * 0.15)
+            sl = high + (atr * 0.8)  # Tighter SL
+            tp = high - (range_size * 0.4)  # Closer TP
 
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 2.0)):
+            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.2)):
                 return None
 
             return LimitOrderSignal(

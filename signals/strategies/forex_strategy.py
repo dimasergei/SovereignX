@@ -69,12 +69,16 @@ class ForexStrategy(BaseStrategy):
         current_time = datetime.now()
         hour = current_time.hour + current_time.minute / 60
 
-        # Session breakout during London/NY
-        if 3.0 <= hour <= 5.0 or 9.5 <= hour <= 11.5:
-            return self._breakout_signal(symbol, df, regime)
+        # AGGRESSIVE: Expanded session hours for breakouts
+        # London: 02:00-07:00, NY: 08:00-15:00
+        if 2.0 <= hour <= 7.0 or 8.0 <= hour <= 15.0:
+            signal = self._breakout_signal(symbol, df, regime)
+            if signal:
+                return signal
 
-        # Mean reversion off-hours (only if ranging)
-        if regime.get('regime') == 'ranging':
+        # AGGRESSIVE: Mean reversion allowed in ALL regimes (not just ranging)
+        # Also try if breakout didn't produce signal
+        if self.params.get('allow_off_hours', True):
             return self._mean_reversion_signal(symbol, df, regime)
 
         return None
@@ -112,19 +116,20 @@ class ForexStrategy(BaseStrategy):
         recent_close = df['close'].tail(6)  # Last 30 min
         momentum = (recent_close.iloc[-1] - recent_close.iloc[0]) / asian_range
 
-        if momentum > 0.3:  # Bullish momentum
+        # AGGRESSIVE: Lower momentum threshold (was 0.3)
+        if momentum > 0.15:  # Bullish momentum
             entry = asian_high + buffer
             sl = asian_low - (atr * 0.5)
-            tp = entry + (asian_range * self.params.get('tp_multiplier', 1.5))
+            tp = entry + (asian_range * self.params.get('tp_multiplier', 1.2))
             direction = 'BUY'
-            confidence = min(1.0, abs(momentum))
+            confidence = min(1.0, abs(momentum) * 2)  # Scale up confidence
 
-        elif momentum < -0.3:  # Bearish momentum
+        elif momentum < -0.15:  # Bearish momentum
             entry = asian_low - buffer
             sl = asian_high + (atr * 0.5)
-            tp = entry - (asian_range * self.params.get('tp_multiplier', 1.5))
+            tp = entry - (asian_range * self.params.get('tp_multiplier', 1.2))
             direction = 'SELL'
-            confidence = min(1.0, abs(momentum))
+            confidence = min(1.0, abs(momentum) * 2)
 
         else:
             return None  # No clear direction
