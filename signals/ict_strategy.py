@@ -18,6 +18,8 @@ import numpy as np
 import pandas as pd
 import pytz
 
+from config.symbols import price_to_pips, get_pip_multiplier
+
 logger = logging.getLogger(__name__)
 
 
@@ -184,6 +186,7 @@ class FairValueGap:
     index: int
     timestamp: datetime
     filled: bool = False
+    symbol: str = 'EURUSD.x'
 
     @property
     def mid(self) -> float:
@@ -192,7 +195,7 @@ class FairValueGap:
 
     @property
     def size_pips(self) -> float:
-        return abs(self.top - self.bottom) * 10000
+        return price_to_pips(self.symbol, self.top - self.bottom)
 
 
 @dataclass
@@ -495,7 +498,7 @@ class ICTStrategy:
 
         return None
 
-    def _check_displacement(self, df: pd.DataFrame, direction: str) -> bool:
+    def _check_displacement(self, df: pd.DataFrame, direction: str, symbol: str = 'EURUSD.x') -> bool:
         """Check if there's strong displacement (momentum) in given direction."""
         if len(df) < 3:
             return False
@@ -503,7 +506,7 @@ class ICTStrategy:
         # Check last 3 candles for strong move
         recent = df.iloc[-3:]
         total_move = abs(recent['close'].iloc[-1] - recent['open'].iloc[0])
-        move_pips = total_move * 10000
+        move_pips = price_to_pips(symbol, total_move)
 
         # Also check if bodies are mostly in same direction
         bullish_bodies = sum(1 for _, row in recent.iterrows() if row['close'] > row['open'])
@@ -758,7 +761,7 @@ class ICTStrategy:
 
         return None
 
-    def find_fair_value_gap(self, df: pd.DataFrame, direction: str) -> Optional[FairValueGap]:
+    def find_fair_value_gap(self, df: pd.DataFrame, direction: str, symbol: str = 'EURUSD.x') -> Optional[FairValueGap]:
         """
         Find Fair Value Gap (3-candle imbalance).
 
@@ -777,27 +780,29 @@ class ICTStrategy:
             if direction == 'bullish':
                 # Bullish FVG: gap between c1 high and c3 low
                 if c1['high'] < c3['low']:
-                    gap_size = (c3['low'] - c1['high']) * 10000
+                    gap_size = price_to_pips(symbol, c3['low'] - c1['high'])
                     if gap_size >= self.FVG_MIN_SIZE_PIPS:
                         return FairValueGap(
                             top=c3['low'],
                             bottom=c1['high'],
                             direction='bullish',
                             index=i + 1,
-                            timestamp=datetime.utcnow()
+                            timestamp=datetime.utcnow(),
+                            symbol=symbol
                         )
 
             else:  # bearish
                 # Bearish FVG: gap between c1 low and c3 high
                 if c1['low'] > c3['high']:
-                    gap_size = (c1['low'] - c3['high']) * 10000
+                    gap_size = price_to_pips(symbol, c1['low'] - c3['high'])
                     if gap_size >= self.FVG_MIN_SIZE_PIPS:
                         return FairValueGap(
                             top=c1['low'],
                             bottom=c3['high'],
                             direction='bearish',
                             index=i + 1,
-                            timestamp=datetime.utcnow()
+                            timestamp=datetime.utcnow(),
+                            symbol=symbol
                         )
 
         return None
@@ -916,7 +921,7 @@ class ICTStrategy:
     # PREMIUM/DISCOUNT ZONES
     # =========================================================================
 
-    def calculate_equilibrium(self, swing_high: float, swing_low: float) -> Dict:
+    def calculate_equilibrium(self, swing_high: float, swing_low: float, symbol: str = 'EURUSD.x') -> Dict:
         """
         Calculate premium/discount zones.
 
@@ -933,7 +938,7 @@ class ICTStrategy:
             'premium_end': swing_high,
             'discount_start': swing_low,
             'discount_end': eq,
-            'range_pips': range_size * 10000
+            'range_pips': price_to_pips(symbol, range_size)
         }
 
     def calculate_ote_zone(self, swing_high: float, swing_low: float, direction: str) -> Dict:
@@ -1090,7 +1095,7 @@ class ICTStrategy:
 
         asian_high = max(highs)
         asian_low = min(lows)
-        range_pips = (asian_high - asian_low) * 10000
+        range_pips = price_to_pips(symbol, asian_high - asian_low)
 
         # Validate range
         if range_pips < self.MIN_ASIAN_RANGE_PIPS:
@@ -1398,7 +1403,7 @@ class ICTStrategy:
                 return neutral
 
         # 11. Find entry zone (FVG or OB)
-        fvg = self.find_fair_value_gap(df_m5, sweep_direction)
+        fvg = self.find_fair_value_gap(df_m5, sweep_direction, symbol)
         ob = self.find_order_block(df_m5, sweep_direction)
 
         entry_zone = None
@@ -1419,7 +1424,7 @@ class ICTStrategy:
             return neutral
 
         # 12. Check premium/discount zone
-        eq_data = self.calculate_equilibrium(asian['high'], asian['low'])
+        eq_data = self.calculate_equilibrium(asian['high'], asian['low'], symbol)
         current_price = df_m5['close'].iloc[-1]
 
         if sweep_direction == 'bullish':

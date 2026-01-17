@@ -31,53 +31,59 @@ TRAINING_SYMBOLS: List[str] = SYMBOLS
 
 
 # Symbol metadata for position sizing and spread filtering
+# pip_multiplier: multiply price_diff by this to get pips
+#   - 5-digit forex: 10000 (1 pip = 0.0001)
+#   - 3-digit forex (JPY): 100 (1 pip = 0.01)
+#   - Crypto/Indices: 1 (measure in points)
+#   - Commodities/Stocks: 100 (measure in cents)
+#   - Metals: 10-100 depending on instrument
 SYMBOL_METADATA: Dict[str, Dict[str, Any]] = {
-    # Forex Major
-    'EURUSD.x': {'class': 'forex_major', 'avg_spread': 1.5, 'pip_value': 10.0, 'min_sl_pips': 10, 'digits': 5},
-    'USDJPY.x': {'class': 'forex_major', 'avg_spread': 1.5, 'pip_value': 9.0, 'min_sl_pips': 10, 'digits': 3},
-    'GBPUSD.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 10.0, 'min_sl_pips': 12, 'digits': 5},
-    'USDCAD.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 7.5, 'min_sl_pips': 12, 'digits': 5},
-    'AUDUSD.x': {'class': 'forex_major', 'avg_spread': 1.8, 'pip_value': 10.0, 'min_sl_pips': 10, 'digits': 5},
-    'NZDUSD.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 10.0, 'min_sl_pips': 10, 'digits': 5},
-    'USDCHF.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 11.0, 'min_sl_pips': 10, 'digits': 5},
+    # Forex Major (5-digit: pip = 0.0001)
+    'EURUSD.x': {'class': 'forex_major', 'avg_spread': 1.5, 'pip_value': 10.0, 'min_sl_pips': 10, 'digits': 5, 'pip_multiplier': 10000},
+    'USDJPY.x': {'class': 'forex_major', 'avg_spread': 1.5, 'pip_value': 9.0, 'min_sl_pips': 10, 'digits': 3, 'pip_multiplier': 100},
+    'GBPUSD.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 10.0, 'min_sl_pips': 12, 'digits': 5, 'pip_multiplier': 10000},
+    'USDCAD.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 7.5, 'min_sl_pips': 12, 'digits': 5, 'pip_multiplier': 10000},
+    'AUDUSD.x': {'class': 'forex_major', 'avg_spread': 1.8, 'pip_value': 10.0, 'min_sl_pips': 10, 'digits': 5, 'pip_multiplier': 10000},
+    'NZDUSD.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 10.0, 'min_sl_pips': 10, 'digits': 5, 'pip_multiplier': 10000},
+    'USDCHF.x': {'class': 'forex_major', 'avg_spread': 2.0, 'pip_value': 11.0, 'min_sl_pips': 10, 'digits': 5, 'pip_multiplier': 10000},
 
     # Forex Cross
-    'EURJPY.x': {'class': 'forex_cross', 'avg_spread': 2.5, 'pip_value': 9.0, 'min_sl_pips': 15, 'digits': 3},
-    'EURCAD.x': {'class': 'forex_cross', 'avg_spread': 3.0, 'pip_value': 7.5, 'min_sl_pips': 15, 'digits': 5},
-    'EURGBP.x': {'class': 'forex_cross', 'avg_spread': 2.5, 'pip_value': 13.0, 'min_sl_pips': 12, 'digits': 5},
-    'CADJPY.x': {'class': 'forex_cross', 'avg_spread': 3.0, 'pip_value': 9.0, 'min_sl_pips': 15, 'digits': 3},
+    'EURJPY.x': {'class': 'forex_cross', 'avg_spread': 2.5, 'pip_value': 9.0, 'min_sl_pips': 15, 'digits': 3, 'pip_multiplier': 100},
+    'EURCAD.x': {'class': 'forex_cross', 'avg_spread': 3.0, 'pip_value': 7.5, 'min_sl_pips': 15, 'digits': 5, 'pip_multiplier': 10000},
+    'EURGBP.x': {'class': 'forex_cross', 'avg_spread': 2.5, 'pip_value': 13.0, 'min_sl_pips': 12, 'digits': 5, 'pip_multiplier': 10000},
+    'CADJPY.x': {'class': 'forex_cross', 'avg_spread': 3.0, 'pip_value': 9.0, 'min_sl_pips': 15, 'digits': 3, 'pip_multiplier': 100},
 
-    # Crypto
-    'BTCUSD.x': {'class': 'crypto', 'avg_spread': 120.0, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2},
-    'ETHUSD.x': {'class': 'crypto', 'avg_spread': 8.0, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2},
+    # Crypto (measure in points/dollars)
+    'BTCUSD.x': {'class': 'crypto', 'avg_spread': 120.0, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2, 'pip_multiplier': 1},
+    'ETHUSD.x': {'class': 'crypto', 'avg_spread': 8.0, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2, 'pip_multiplier': 1},
 
-    # Indices
-    'US30.x': {'class': 'index', 'avg_spread': 3.0, 'pip_value': 1.0, 'min_sl_pips': 30, 'digits': 1},
-    'SPX500.x': {'class': 'index', 'avg_spread': 0.8, 'pip_value': 1.0, 'min_sl_pips': 10, 'digits': 2},
-    'NAS100.x': {'class': 'index', 'avg_spread': 2.0, 'pip_value': 1.0, 'min_sl_pips': 25, 'digits': 1},
-    'AUS200.x': {'class': 'index', 'avg_spread': 3.0, 'pip_value': 1.0, 'min_sl_pips': 20, 'digits': 1},
-    'JAP225.x': {'class': 'index', 'avg_spread': 15.0, 'pip_value': 0.01, 'min_sl_pips': 100, 'digits': 0},
+    # Indices (measure in points)
+    'US30.x': {'class': 'index', 'avg_spread': 3.0, 'pip_value': 1.0, 'min_sl_pips': 30, 'digits': 1, 'pip_multiplier': 1},
+    'SPX500.x': {'class': 'index', 'avg_spread': 0.8, 'pip_value': 1.0, 'min_sl_pips': 10, 'digits': 2, 'pip_multiplier': 1},
+    'NAS100.x': {'class': 'index', 'avg_spread': 2.0, 'pip_value': 1.0, 'min_sl_pips': 25, 'digits': 1, 'pip_multiplier': 1},
+    'AUS200.x': {'class': 'index', 'avg_spread': 3.0, 'pip_value': 1.0, 'min_sl_pips': 20, 'digits': 1, 'pip_multiplier': 1},
+    'JAP225.x': {'class': 'index', 'avg_spread': 15.0, 'pip_value': 0.01, 'min_sl_pips': 100, 'digits': 0, 'pip_multiplier': 1},
 
-    # Commodities
-    'BRENT.x': {'class': 'commodity', 'avg_spread': 0.05, 'pip_value': 10.0, 'min_sl_pips': 30, 'digits': 2},
-    'WTI.x': {'class': 'commodity', 'avg_spread': 0.05, 'pip_value': 10.0, 'min_sl_pips': 30, 'digits': 2},
+    # Commodities (measure in cents, pip = 0.01)
+    'BRENT.x': {'class': 'commodity', 'avg_spread': 0.05, 'pip_value': 10.0, 'min_sl_pips': 30, 'digits': 2, 'pip_multiplier': 100},
+    'WTI.x': {'class': 'commodity', 'avg_spread': 0.05, 'pip_value': 10.0, 'min_sl_pips': 30, 'digits': 2, 'pip_multiplier': 100},
 
     # Metals
-    'XAUUSD.x': {'class': 'metal', 'avg_spread': 0.35, 'pip_value': 1.0, 'min_sl_pips': 100, 'digits': 2},
-    'XAGUSD.x': {'class': 'metal', 'avg_spread': 0.03, 'pip_value': 50.0, 'min_sl_pips': 20, 'digits': 3},
+    'XAUUSD.x': {'class': 'metal', 'avg_spread': 0.35, 'pip_value': 1.0, 'min_sl_pips': 100, 'digits': 2, 'pip_multiplier': 10},
+    'XAGUSD.x': {'class': 'metal', 'avg_spread': 0.03, 'pip_value': 50.0, 'min_sl_pips': 20, 'digits': 3, 'pip_multiplier': 100},
 
-    # Stocks
-    'AAPL.x': {'class': 'stock', 'avg_spread': 0.10, 'pip_value': 1.0, 'min_sl_pips': 200, 'digits': 2},
-    'MSFT.x': {'class': 'stock', 'avg_spread': 0.15, 'pip_value': 1.0, 'min_sl_pips': 300, 'digits': 2},
-    'NVDA.x': {'class': 'stock', 'avg_spread': 0.30, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2},
-    'META.x': {'class': 'stock', 'avg_spread': 0.20, 'pip_value': 1.0, 'min_sl_pips': 400, 'digits': 2},
-    'AMZN.x': {'class': 'stock', 'avg_spread': 0.25, 'pip_value': 1.0, 'min_sl_pips': 300, 'digits': 2},
-    'TSLA.x': {'class': 'stock', 'avg_spread': 0.30, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2},
-    'NFLX.x': {'class': 'stock', 'avg_spread': 0.30, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2},
-    'BA.x': {'class': 'stock', 'avg_spread': 0.15, 'pip_value': 1.0, 'min_sl_pips': 200, 'digits': 2},
-    'KO.x': {'class': 'stock', 'avg_spread': 0.05, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2},
-    'ORCL.x': {'class': 'stock', 'avg_spread': 0.10, 'pip_value': 1.0, 'min_sl_pips': 150, 'digits': 2},
-    'PLTR.x': {'class': 'stock', 'avg_spread': 0.05, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2},
+    # Stocks (measure in cents, pip = 0.01)
+    'AAPL.x': {'class': 'stock', 'avg_spread': 0.10, 'pip_value': 1.0, 'min_sl_pips': 200, 'digits': 2, 'pip_multiplier': 100},
+    'MSFT.x': {'class': 'stock', 'avg_spread': 0.15, 'pip_value': 1.0, 'min_sl_pips': 300, 'digits': 2, 'pip_multiplier': 100},
+    'NVDA.x': {'class': 'stock', 'avg_spread': 0.30, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2, 'pip_multiplier': 100},
+    'META.x': {'class': 'stock', 'avg_spread': 0.20, 'pip_value': 1.0, 'min_sl_pips': 400, 'digits': 2, 'pip_multiplier': 100},
+    'AMZN.x': {'class': 'stock', 'avg_spread': 0.25, 'pip_value': 1.0, 'min_sl_pips': 300, 'digits': 2, 'pip_multiplier': 100},
+    'TSLA.x': {'class': 'stock', 'avg_spread': 0.30, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2, 'pip_multiplier': 100},
+    'NFLX.x': {'class': 'stock', 'avg_spread': 0.30, 'pip_value': 1.0, 'min_sl_pips': 500, 'digits': 2, 'pip_multiplier': 100},
+    'BA.x': {'class': 'stock', 'avg_spread': 0.15, 'pip_value': 1.0, 'min_sl_pips': 200, 'digits': 2, 'pip_multiplier': 100},
+    'KO.x': {'class': 'stock', 'avg_spread': 0.05, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2, 'pip_multiplier': 100},
+    'ORCL.x': {'class': 'stock', 'avg_spread': 0.10, 'pip_value': 1.0, 'min_sl_pips': 150, 'digits': 2, 'pip_multiplier': 100},
+    'PLTR.x': {'class': 'stock', 'avg_spread': 0.05, 'pip_value': 1.0, 'min_sl_pips': 50, 'digits': 2, 'pip_multiplier': 100},
 }
 
 
@@ -89,7 +95,29 @@ def get_symbol_metadata(symbol: str) -> Dict[str, Any]:
         'pip_value': 10.0,
         'min_sl_pips': 20,
         'digits': 5,
+        'pip_multiplier': 10000,  # Default to forex
     })
+
+
+def price_to_pips(symbol: str, price_diff: float) -> float:
+    """
+    Convert a price difference to pips for a given symbol.
+
+    Args:
+        symbol: Trading symbol (e.g., 'EURUSD.x', 'BTCUSD.x')
+        price_diff: Price difference (can be negative)
+
+    Returns:
+        Pip value (always positive)
+    """
+    metadata = get_symbol_metadata(symbol)
+    pip_multiplier = metadata.get('pip_multiplier', 10000)
+    return abs(price_diff) * pip_multiplier
+
+
+def get_pip_multiplier(symbol: str) -> float:
+    """Get pip multiplier for a symbol."""
+    return get_symbol_metadata(symbol).get('pip_multiplier', 10000)
 
 
 def get_asset_class(symbol: str) -> str:

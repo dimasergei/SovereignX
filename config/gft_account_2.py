@@ -59,7 +59,7 @@ SCAN_INTERVAL = 15      # Scan every 15 seconds during kill zones
 # - Skip Monday Asian, Friday NY
 # - Asian range 10-50 pips
 # - One trade per symbol per kill zone
-STRATEGY = 'ict'
+STRATEGY = 'multi'
 RISK_PER_TRADE = 0.5        # 0.5% risk per trade
 MAX_TRADES_PER_SESSION = 1  # One per symbol per kill zone
 

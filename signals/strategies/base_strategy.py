@@ -14,6 +14,7 @@ import pandas as pd
 import numpy as np
 
 from config.strategy_params import INDICATORS, SPREAD_CONFIG
+from config.symbols import price_to_pips, get_pip_multiplier
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +149,7 @@ class BaseStrategy(ABC):
         entry: float,
         sl: float,
         pip_value: float,
+        symbol: str = 'EURUSD.x',
         min_lot: float = 0.01,
         max_lot: float = 100.0
     ) -> float:
@@ -160,6 +162,7 @@ class BaseStrategy(ABC):
             entry: Entry price
             sl: Stop loss price
             pip_value: Value per pip per standard lot
+            symbol: Trading symbol for pip calculation
             min_lot: Minimum lot size
             max_lot: Maximum lot size
 
@@ -172,10 +175,10 @@ class BaseStrategy(ABC):
         if sl_distance == 0:
             return 0.0
 
-        # Calculate lot size
-        # For forex: sl_distance in price = sl_pips * 0.0001
+        # Calculate lot size using proper pip multiplier for the symbol
         # Risk = sl_pips * pip_value * lot_size
-        lot_size = risk_amount / (sl_distance * pip_value * 10000)
+        pip_multiplier = get_pip_multiplier(symbol)
+        lot_size = risk_amount / (sl_distance * pip_value * pip_multiplier)
 
         # Clamp to valid range
         lot_size = max(min_lot, min(max_lot, lot_size))
