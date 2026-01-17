@@ -256,8 +256,8 @@ STOCKS_SYMBOLS = [
 ]
 
 # CRYPTO - Disabled for Forex.com demo (crypto only available on GFT/The5ers)
-CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD"]
-CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x"]  # For paper trading (GFT MT5)
+CRYPTO_SYMBOLS = ["BTCUSD", "ETHUSD", "LTCUSD", "SOLUSD", "BCHUSD", "BNBUSD"]
+CRYPTO_SYMBOLS_PAPER = ["BTCUSD.x", "ETHUSD.x", "LTCUSD.x", "SOLUSD.x", "BCHUSD.x", "BNBUSD.x"]  # For paper trading (GFT MT5)
 CRYPTO_ENABLED = False  # Forex.com demo doesn't have crypto
 
 # FOREX ONLY - matches live trading exactly (no metals, indices, stocks)
@@ -1995,7 +1995,7 @@ class PaperTradingRunner:
                 # Check if we already have max crypto positions (2)
                 crypto_positions = [
                     p for p in the5ers_executor.get_open_positions()
-                    if any(crypto in p.symbol.upper() for crypto in ['BTC', 'ETH'])
+                    if any(crypto in p.symbol.upper() for crypto in ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB'])
                 ]
                 if len(crypto_positions) >= 2:
                     continue
