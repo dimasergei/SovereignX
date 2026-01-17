@@ -38,12 +38,14 @@ def is_market_open(symbol: str, current_time: Optional[datetime] = None) -> bool
 
     # Crypto symbols - always open (24/7)
     crypto_symbols = ['BTCUSD', 'ETHUSD', 'LTCUSD', 'XRPUSD', 'BCHUSD', 'ADAUSD',
-                      'DOTUSD', 'SOLUSD', 'DOGEUSD', 'AVAXUSD', 'LINKUSD', 'MATICUSD']
+                      'DOTUSD', 'SOLUSD', 'DOGEUSD', 'AVAXUSD', 'LINKUSD', 'MATICUSD', 'BNBUSD']
     # Also check for .x suffix (paper trading) and common variations
     if any(symbol_upper.startswith(crypto.replace('USD', '')) for crypto in crypto_symbols):
         logger.debug(f"[{symbol}] Market open: True (crypto 24/7)")
         return True
-    if 'BTC' in symbol_upper or 'ETH' in symbol_upper or 'CRYPTO' in symbol_upper:
+    # Fallback pattern check for any crypto
+    crypto_patterns = ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC', 'CRYPTO']
+    if any(c in symbol_upper for c in crypto_patterns):
         logger.debug(f"[{symbol}] Market open: True (crypto 24/7)")
         return True
 

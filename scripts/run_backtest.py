@@ -59,6 +59,12 @@ SYMBOL_MAP = {
     'ETHUSD.x': 'ETH-USD',
     'SOLUSD': 'SOL-USD',
     'SOLUSD.x': 'SOL-USD',
+    'LTCUSD': 'LTC-USD',
+    'LTCUSD.x': 'LTC-USD',
+    'BNBUSD': 'BNB-USD',
+    'BNBUSD.x': 'BNB-USD',
+    'BCHUSD': 'BCH-USD',
+    'BCHUSD.x': 'BCH-USD',
     # Commodities
     'XAUUSD': 'GC=F',      # Gold futures
     'XAUUSD.x': 'GC=F',

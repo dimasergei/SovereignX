@@ -234,9 +234,9 @@ def generate_synthetic_data(
             # Metals
             base_price = 2000 if 'XAU' in symbol else 25
             volatility = 0.015
-        elif 'BTC' in symbol or 'ETH' in symbol:
+        elif any(c in symbol for c in ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB']):
             # Crypto
-            base_price = 45000 if 'BTC' in symbol else 2500
+            base_price = 45000 if 'BTC' in symbol else (2500 if 'ETH' in symbol else 100)
             volatility = 0.025
         elif any(idx in symbol for idx in ['NAS', 'SPX', 'UK', 'US30']):
             # Indices

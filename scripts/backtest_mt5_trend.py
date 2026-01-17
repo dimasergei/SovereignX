@@ -68,6 +68,10 @@ SYMBOLS = {
     # Crypto
     'BTCUSD.x': {'type': 'crypto', 'spread_pct': 0.001},
     'ETHUSD.x': {'type': 'crypto', 'spread_pct': 0.0015},
+    'LTCUSD.x': {'type': 'crypto', 'spread_pct': 0.002},
+    'SOLUSD.x': {'type': 'crypto', 'spread_pct': 0.002},
+    'BCHUSD.x': {'type': 'crypto', 'spread_pct': 0.002},
+    'BNBUSD.x': {'type': 'crypto', 'spread_pct': 0.002},
 
     # Oil
     'USOIL.x': {'type': 'oil', 'spread_pct': 0.0005},
@@ -81,6 +85,10 @@ SYMBOL_ALTERNATIVES = {
     'GER40.x': ['GER40', 'DE40', 'DAX40', 'GER30'],
     'BTCUSD.x': ['BTCUSD', 'BTC/USD'],
     'ETHUSD.x': ['ETHUSD', 'ETH/USD'],
+    'LTCUSD.x': ['LTCUSD', 'LTC/USD'],
+    'SOLUSD.x': ['SOLUSD', 'SOL/USD'],
+    'BCHUSD.x': ['BCHUSD', 'BCH/USD'],
+    'BNBUSD.x': ['BNBUSD', 'BNB/USD'],
     'USOIL.x': ['USOIL', 'WTI', 'CRUDEOIL', 'USOUSD'],
     'UKOIL.x': ['UKOIL', 'BRENT', 'UKOUSD'],
 }

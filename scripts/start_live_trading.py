@@ -352,8 +352,9 @@ def get_market_type(symbol: str) -> str:
     # Strip broker suffixes (.x for GFT, . for Forex.com)
     symbol_upper = symbol.upper().replace('.X', '').rstrip('.')
 
-    # Crypto
-    if 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+    # Crypto (BTC, ETH, LTC, SOL, BCH, BNB, XRP, DOGE, ADA, DOT, AVAX, LINK, MATIC)
+    crypto_patterns = ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC']
+    if any(c in symbol_upper for c in crypto_patterns):
         return "crypto"
 
     # Stocks
@@ -563,8 +564,8 @@ def get_price_decimals(symbol: str) -> int:
     # Indices
     elif any(idx in symbol_upper for idx in ['NAS', 'SPX', 'US500', 'US30', 'UK100']):
         return 2
-    # Crypto
-    elif 'BTC' in symbol_upper or 'ETH' in symbol_upper:
+    # Crypto (BTC, ETH, LTC, SOL, BCH, BNB, XRP, DOGE, ADA, DOT, AVAX, LINK, MATIC)
+    elif any(c in symbol_upper for c in ['BTC', 'ETH', 'LTC', 'SOL', 'BCH', 'BNB', 'XRP', 'DOGE', 'ADA', 'DOT', 'AVAX', 'LINK', 'MATIC']):
         return 2
     # Default
     return 2
