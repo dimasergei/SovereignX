@@ -2,8 +2,9 @@
 Strategy Engine - Main orchestrator for multi-strategy trading.
 
 Routes symbols to appropriate strategies, manages position limits,
-checks spreads, and enforces drawdown limits.
+and checks spreads.
 
+NOTE: Drawdown limits are enforced by risk_engine.py, not here.
 All orders are LIMIT orders only.
 """
 
@@ -18,7 +19,6 @@ from config.symbols import SYMBOL_METADATA, price_to_pips
 from config.strategy_params import (
     RISK_CONFIG,
     POSITION_LIMITS,
-    DRAWDOWN_LIMITS,
     SPREAD_CONFIG,
 )
 from signals.regime_detector import RegimeDetector
@@ -42,8 +42,9 @@ class StrategyEngine:
     - Route symbols to appropriate strategy based on asset class
     - Check spread before generating signals
     - Enforce position limits (per symbol, per class, total)
-    - Track and enforce daily/total drawdown limits
     - Calculate lot sizes based on risk parameters
+
+    NOTE: Drawdown limits are enforced by risk_engine.py, not here.
     """
 
     def __init__(self, account_balance: float = 100000.0):
@@ -84,10 +85,9 @@ class StrategyEngine:
         # Regime detector
         self.regime_detector = RegimeDetector()
 
-        # Drawdown tracking
+        # PnL tracking (informational only - DD enforcement is in risk_engine.py)
         self.daily_pnl = 0.0
         self.total_pnl = 0.0
-        self._dd_warning_logged = False  # Only log DD warning once
 
         logger.info(f"StrategyEngine initialized with ${account_balance:.2f} balance")
 
@@ -113,31 +113,6 @@ class StrategyEngine:
             self.current_date = today
             self.daily_starting_balance = self.account_balance
             self.daily_pnl = 0.0
-
-    def _check_drawdown_limits(self) -> Tuple[bool, str]:
-        """
-        Check if drawdown limits are breached.
-
-        Returns:
-            Tuple of (can_trade, reason)
-        """
-        # Daily drawdown check
-        daily_dd_pct = abs(min(0, self.daily_pnl)) / self.daily_starting_balance * 100
-        max_daily = DRAWDOWN_LIMITS.get('daily_max_pct', 3.0)
-
-        if daily_dd_pct >= max_daily:
-            return False, f"Daily drawdown limit reached: {daily_dd_pct:.2f}% >= {max_daily}%"
-
-        # Total drawdown check
-        total_dd_pct = abs(min(0, self.total_pnl)) / self.starting_balance * 100
-        max_total = DRAWDOWN_LIMITS.get('total_max_pct', 6.0)
-
-        if total_dd_pct >= max_total:
-            return False, f"Total drawdown limit reached: {total_dd_pct:.2f}% >= {max_total}%"
-
-        # Reset warning flag when DD drops back below limit
-        self._dd_warning_logged = False
-        return True, ""
 
     def _check_position_limits(self, symbol: str, asset_class: str) -> Tuple[bool, str]:
         """
@@ -361,13 +336,8 @@ class StrategyEngine:
                 logger.debug(f"[{symbol}] Outside trading hours")
                 return None
 
-            # Check drawdown limits
-            can_trade, reason = self._check_drawdown_limits()
-            if not can_trade:
-                if not self._dd_warning_logged:
-                    logger.warning(f"Drawdown limit prevents trading: {reason}")
-                    self._dd_warning_logged = True
-                return None
+            # NOTE: Drawdown limits are enforced by risk_engine.py, not here
+            # This avoids duplicate DD logic with different baseline calculations
 
             # Check position limits
             can_trade, reason = self._check_position_limits(symbol, asset_class)
@@ -447,9 +417,13 @@ class StrategyEngine:
         return signals
 
     def get_status(self) -> Dict[str, Any]:
-        """Get current engine status for monitoring."""
-        daily_dd_pct = abs(min(0, self.daily_pnl)) / self.daily_starting_balance * 100
-        total_dd_pct = abs(min(0, self.total_pnl)) / self.starting_balance * 100
+        """Get current engine status for monitoring.
+
+        NOTE: DD values here are informational only.
+        Authoritative DD enforcement is in risk_engine.py.
+        """
+        daily_dd_pct = abs(min(0, self.daily_pnl)) / self.daily_starting_balance * 100 if self.daily_starting_balance > 0 else 0
+        total_dd_pct = abs(min(0, self.total_pnl)) / self.starting_balance * 100 if self.starting_balance > 0 else 0
 
         return {
             'account_balance': self.account_balance,
@@ -460,6 +434,4 @@ class StrategyEngine:
             'total_drawdown_pct': total_dd_pct,
             'open_positions': len(self.open_positions),
             'positions_by_class': dict(self.positions_by_class),
-            'max_daily_dd': DRAWDOWN_LIMITS.get('daily_max_pct', 3.0),
-            'max_total_dd': DRAWDOWN_LIMITS.get('total_max_pct', 6.0),
         }
