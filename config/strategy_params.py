@@ -44,18 +44,28 @@ DRAWDOWN_LIMITS = {
 }
 
 # =============================================================================
-# INDICATOR PARAMETERS (LOOSENED for more signals)
+# INDICATOR PARAMETERS (Research-based - see trading_constants.py for details)
 # =============================================================================
 
 INDICATORS = {
-    'ema_fast': 10,            # Was 20 - faster reaction
-    'ema_slow': 30,            # Was 50 - faster reaction
-    'rsi_period': 14,
-    'rsi_oversold': 40,        # Was 30 - trigger earlier
-    'rsi_overbought': 60,      # Was 70 - trigger earlier
-    'adx_period': 14,
-    'adx_trending': 18,        # Was 25 - more things count as trending
-    'adx_ranging': 30,         # Was 20 - more things count as ranging
+    # EMA structure (Research: 8/21/55 optimal for day trading)
+    'ema_fast': 8,
+    'ema_medium': 21,
+    'ema_slow': 55,
+
+    # RSI (Research: RSI(5) as MOMENTUM indicator, not mean reversion)
+    'rsi_period': 5,
+    'rsi_momentum': 50,        # Buy above 50, sell below 50
+    'rsi_oversold': 30,        # Secondary confirmation only
+    'rsi_overbought': 70,      # Secondary confirmation only
+
+    # ADX (Research: crypto needs higher thresholds)
+    'adx_period': 10,          # Shortened for faster response
+    'adx_ranging': 20,         # ADX < 20 = true ranging
+    'adx_trending': 30,        # ADX >= 30 = confirmed trend
+    'adx_strong': 45,          # ADX >= 45 = strong trend
+
+    # ATR
     'atr_period': 14,
 }
 
@@ -86,20 +96,34 @@ FOREX_PARAMS = {
 }
 
 # =============================================================================
-# CRYPTO STRATEGY PARAMETERS (MORE AGGRESSIVE)
+# CRYPTO STRATEGY PARAMETERS (Research-based)
 # =============================================================================
 
 CRYPTO_PARAMS = {
-    'pullback_ema': 10,            # Was 20 - faster
-    'trend_ema': 30,               # Was 50 - faster
-    'min_pullback_pct': 0.2,       # Was 0.5 - smaller pullbacks OK
-    'max_pullback_pct': 4.0,       # Was 2.0 - bigger pullbacks OK
-    'max_range_pct': 10.0,         # Was 5.0 - allow more volatile
-    'range_lookback_hours': 24,    # Was 48 - shorter lookback
-    'range_lookback_candles': 288, # Was 576 - 24 hours of M5
-    'min_rr': 1.2,                 # Was 2.0 - lower R:R OK
-    'atr_sl_multiplier': 1.2,      # Was 1.5 - tighter stops
-    'atr_tp_multiplier': 2.0,      # Was 3.0 - faster TP
+    # EMAs for pullback detection (Research: 8/21 optimal)
+    'pullback_ema': 21,            # EMA for pullback entry
+    'trend_ema': 55,               # EMA for trend confirmation
+
+    # Pullback settings
+    'min_pullback_pct': 0.3,       # Minimum pullback to EMA
+    'max_pullback_pct': 2.5,       # Maximum pullback to EMA
+
+    # Range trading validation (Research: require 3+ S/R touches)
+    'range_lookback_hours': 48,    # 48 hours
+    'range_lookback_candles': 576, # 48 hours of M5
+    'range_entry_percentile': 15,  # Enter in lower/upper 15%
+    'range_min_width_atr': 1.5,    # Min range width = 1.5x ATR
+    'max_range_pct': 5.0,          # Max 5% volatility for range trading
+
+    # Risk/Reward (Research: momentum 1:2, range 1:1.5)
+    'min_rr_momentum': 2.0,        # R:R for momentum trades
+    'min_rr_range': 1.5,           # R:R for range trades
+    'min_rr': 1.5,                 # Default min R:R
+
+    # ATR multipliers (Research: 2x for momentum, 1.5x for range)
+    'atr_sl_multiplier': 2.0,      # 2x ATR for stop loss
+    'atr_tp_multiplier': 4.0,      # 2:1 R:R minimum
+    'atr_sl_range': 1.5,           # Tighter stops for range trading
 }
 
 # =============================================================================

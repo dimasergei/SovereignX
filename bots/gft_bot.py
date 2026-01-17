@@ -47,10 +47,13 @@ from core import (
 )
 from core.market_hours import is_market_open
 from core.position_sizer import PositionSizer
+from core.trailing_stop import TrailingStopManager
+from core.execution_filter import get_execution_timing
 from monitoring import TelegramConfig, AlertLevel
 from bots.base_bot import BaseTradingBot
 from signals.ict_strategy import ICTStrategy, ICTSignal
 from core.ict_state import ICTState
+from config.trading_constants import TRAILING_STOP_ENABLED, RANGE_MAX_HOLD_HOURS
 
 
 # Default configuration (used if no config file provided)
@@ -352,6 +355,12 @@ class GFTBot(BaseTradingBot):
 
         # Track position open times: {ticket: open_time}
         self._position_open_times: Dict[int, datetime] = {}
+
+        # Track position strategies for time-based exits: {ticket: strategy_name}
+        self._position_strategies: Dict[int, str] = {}
+
+        # Initialize trailing stop manager
+        self.trailing_stop_manager = TrailingStopManager()
 
         # Track trades today for logging
         self._trades_executed_today = 0
@@ -827,9 +836,16 @@ class GFTBot(BaseTradingBot):
             if self.session_reporter:
                 self.session_reporter.update_signal_outcome(symbol, 'filled')
 
-            # Track the position
+            # Track the position with trailing stop and strategy info
             if position_ticket:
-                self._track_position_open(position_ticket)
+                self._track_position_open(
+                    ticket=position_ticket,
+                    symbol=symbol,
+                    direction=pending_order.direction,
+                    entry_price=pending_order.limit_price,
+                    stop_loss=pending_order.stop_loss,
+                    strategy=f"ict_{pending_order.entry_type}"
+                )
 
             if self.telegram:
                 self.telegram.send_alert(
@@ -1102,25 +1118,137 @@ class GFTBot(BaseTradingBot):
 
     def _manage_positions(self):
         """
-        Override to also check for closed positions and log them.
+        Override to manage trailing stops and time-based exits.
         """
+        logger = logging.getLogger(__name__)
+
         # First cleanup closed positions (this logs trade closes)
         self._cleanup_closed_positions()
 
-        # Call parent implementation for trailing stops etc
+        # Skip if no connector (paper mode without MT5)
+        if not self.connector:
+            return
+
+        try:
+            # Get all open positions
+            positions = self.connector.get_positions() or []
+
+            for pos in positions:
+                symbol = pos.get('symbol')
+                ticket = pos.get('ticket')
+                direction = pos.get('type')  # 'buy' or 'sell'
+                entry_price = pos.get('price_open')
+                current_sl = pos.get('sl')
+
+                # Get current price
+                tick = self.connector.get_tick(symbol)
+                if tick is None:
+                    continue
+
+                current_price = tick['bid'] if direction == 'buy' else tick['ask']
+
+                # Update trailing stop
+                if TRAILING_STOP_ENABLED:
+                    new_stop = self.trailing_stop_manager.update(symbol, current_price)
+
+                    if new_stop and new_stop != current_sl:
+                        # Modify order with new stop loss
+                        result = self.connector.modify_position(
+                            ticket=ticket,
+                            stop_loss=new_stop,
+                            take_profit=pos.get('tp')
+                        )
+
+                        if result.get('success'):
+                            logger.info(f"[{symbol}] Trailing stop updated: {current_sl:.5f} -> {new_stop:.5f}")
+                        else:
+                            logger.warning(f"[{symbol}] Failed to update trailing stop: {result.get('message')}")
+
+                # Check time-based exits (for range trades only)
+                self._check_time_based_exits_for_position(ticket, symbol)
+
+        except Exception as e:
+            logger.debug(f"Error in _manage_positions: {e}")
+
+        # Call parent implementation
         super()._manage_positions()
 
-    def _check_time_based_exits(self):
+    def _check_time_based_exits_for_position(self, ticket: int, symbol: str):
         """
-        ICT positions don't have fixed time stops.
-        They run until TP/SL hit. This is intentional per ICT methodology.
-        """
-        # ICT positions hold until TP or SL - no time-based exits
-        pass
+        Check if a position should be closed due to time limits.
 
-    def _track_position_open(self, ticket: int):
-        """Track when a position was opened for time-based exits."""
+        Research: Range trades should exit after 72 hours max.
+        ICT positions hold until TP/SL (no time limit).
+        """
+        logger = logging.getLogger(__name__)
+
+        # Check if this position has a tracked open time
+        if ticket not in self._position_open_times:
+            return
+
+        open_time = self._position_open_times[ticket]
+        strategy = self._position_strategies.get(ticket, '')
+
+        # Only apply time-based exit to range trades
+        if 'range' not in strategy.lower():
+            return
+
+        # Check if position exceeded max hold time
+        hours_open = (datetime.now() - open_time).total_seconds() / 3600
+
+        if hours_open >= RANGE_MAX_HOLD_HOURS:
+            logger.warning(f"[{symbol}] Closing range trade - exceeded {RANGE_MAX_HOLD_HOURS}h max hold time")
+
+            try:
+                result = self.connector.close_position(ticket)
+                if result.get('success'):
+                    logger.info(f"[{symbol}] Time-based exit executed for #{ticket}")
+
+                    if self.telegram:
+                        self.telegram.send_alert(
+                            f"TIME EXIT: {symbol}\n"
+                            f"Position #{ticket} closed after {hours_open:.1f}h\n"
+                            f"Reason: Max hold time exceeded ({RANGE_MAX_HOLD_HOURS}h)",
+                            level=AlertLevel.WARNING
+                        )
+                else:
+                    logger.error(f"[{symbol}] Failed to close position: {result.get('message')}")
+            except Exception as e:
+                logger.error(f"[{symbol}] Error closing time-based exit: {e}")
+
+    def _track_position_open(
+        self,
+        ticket: int,
+        symbol: str = None,
+        direction: str = None,
+        entry_price: float = None,
+        stop_loss: float = None,
+        strategy: str = None
+    ):
+        """
+        Track when a position was opened for time-based exits and trailing stops.
+
+        Args:
+            ticket: Position ticket number
+            symbol: Trading symbol
+            direction: 'buy' or 'sell'
+            entry_price: Entry price
+            stop_loss: Initial stop loss
+            strategy: Strategy name for time-based exit rules
+        """
         self._position_open_times[ticket] = datetime.now()
+
+        if strategy:
+            self._position_strategies[ticket] = strategy
+
+        # Register with trailing stop manager
+        if symbol and direction and entry_price and stop_loss:
+            self.trailing_stop_manager.register_position(
+                symbol=symbol,
+                direction=direction,
+                entry_price=entry_price,
+                initial_stop=stop_loss
+            )
 
     def _cleanup_closed_positions(self):
         """Remove closed positions from tracking and log trade closes."""
@@ -1139,6 +1267,12 @@ class GFTBot(BaseTradingBot):
                 # Try to get the closed position info from history
                 self._log_closed_position(ticket)
                 del self._position_open_times[ticket]
+
+                # Also clean up strategy tracking and trailing stop
+                if ticket in self._position_strategies:
+                    del self._position_strategies[ticket]
+
+                # Note: Trailing stop removal requires symbol, handled in _log_closed_position
 
         except Exception as e:
             logging.getLogger(__name__).debug(f"Error in _cleanup_closed_positions: {e}")
@@ -1186,6 +1320,9 @@ class GFTBot(BaseTradingBot):
                     exit_reason=exit_reason,
                     ticket=ticket
                 )
+
+                # Remove from trailing stop manager
+                self.trailing_stop_manager.remove_position(closing_deal.symbol)
 
                 logging.getLogger(__name__).debug(
                     f"Logged closed position #{ticket}: {closing_deal.symbol} "
