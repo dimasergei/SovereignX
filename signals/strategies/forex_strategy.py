@@ -14,6 +14,7 @@ import pandas as pd
 
 from .base_strategy import BaseStrategy, LimitOrderSignal
 from config.strategy_params import FOREX_PARAMS, LIMIT_ORDER
+from config.symbols import price_to_pips
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +144,7 @@ class ForexStrategy(BaseStrategy):
             strategy='forex_breakout',
             regime='breakout',
             confidence=confidence,
-            reason=f"Asian range breakout {direction}, range={asian_range*10000:.1f}pips"
+            reason=f"Asian range breakout {direction}, range={price_to_pips(symbol, asian_range):.1f}pips"
         )
 
     def _mean_reversion_signal(

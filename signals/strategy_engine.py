@@ -14,7 +14,7 @@ from collections import defaultdict
 
 import pandas as pd
 
-from config.symbols import SYMBOL_METADATA
+from config.symbols import SYMBOL_METADATA, price_to_pips
 from config.strategy_params import (
     RISK_CONFIG,
     POSITION_LIMITS,
@@ -219,9 +219,10 @@ class StrategyEngine:
 
         # Calculate lot size
         # For forex: lot_size = risk_amount / (sl_pips * pip_value)
-        # sl_distance is in price, convert to pips varies by asset
+        # Use price_to_pips for proper conversion across asset classes
+        sl_pips = price_to_pips(signal.symbol, sl_distance)
+
         if asset_class in ['forex_major', 'forex_cross']:
-            sl_pips = sl_distance * 10000  # For 5-digit pairs
             lot_size = risk_amount / (sl_pips * pip_value / 10)
         elif asset_class == 'crypto':
             lot_size = risk_amount / sl_distance

@@ -14,6 +14,8 @@ from datetime import datetime, date
 from typing import Dict, List, Optional, Tuple
 import logging
 
+from config.symbols import price_to_pips
+
 logger = logging.getLogger(__name__)
 
 
@@ -36,6 +38,7 @@ class FairValueGap:
     direction: str  # 'bullish' or 'bearish'
     timestamp: datetime
     filled: bool = False
+    symbol: str = 'EURUSD.x'
 
     @property
     def mid(self) -> float:
@@ -44,8 +47,8 @@ class FairValueGap:
 
     @property
     def size_pips(self) -> float:
-        """Size of the gap in pips (assumes 5-digit broker)."""
-        return abs(self.top - self.bottom) * 10000
+        """Size of the gap in pips."""
+        return price_to_pips(self.symbol, self.top - self.bottom)
 
 
 @dataclass
@@ -69,11 +72,12 @@ class AsianRange:
     high: float
     low: float
     timestamp: date
+    symbol: str = 'EURUSD.x'
 
     @property
     def range_pips(self) -> float:
         """Range size in pips."""
-        return (self.high - self.low) * 10000
+        return price_to_pips(self.symbol, self.high - self.low)
 
     @property
     def mid(self) -> float:
