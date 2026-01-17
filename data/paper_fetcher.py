@@ -42,6 +42,10 @@ CRYPTO_SYMBOLS = {
     'XRPUSD': 'ripple',
     'LTCUSD.x': 'litecoin',
     'LTCUSD': 'litecoin',
+    'BNBUSD.x': 'binancecoin',
+    'BNBUSD': 'binancecoin',
+    'BCHUSD.x': 'bitcoin-cash',
+    'BCHUSD': 'bitcoin-cash',
 }
 
 FOREX_SYMBOLS = {
@@ -119,6 +123,10 @@ class PaperDataFetcher:
             'XRPUSD': 2.20,
             'LTCUSD.x': 105.0,
             'LTCUSD': 105.0,
+            'BNBUSD.x': 700.0,
+            'BNBUSD': 700.0,
+            'BCHUSD.x': 450.0,
+            'BCHUSD': 450.0,
             # Forex
             'EURUSD': 1.0450,
             'EURUSD.x': 1.0450,
@@ -161,6 +169,10 @@ class PaperDataFetcher:
             'XRPUSD': 0.05,
             'LTCUSD.x': 0.04,
             'LTCUSD': 0.04,
+            'BNBUSD.x': 0.04,
+            'BNBUSD': 0.04,
+            'BCHUSD.x': 0.045,
+            'BCHUSD': 0.045,
             # Forex (low volatility)
             'EURUSD': 0.005,
             'EURUSD.x': 0.005,

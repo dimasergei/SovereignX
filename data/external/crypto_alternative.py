@@ -82,6 +82,12 @@ class CryptoAlternativeData:
         "ETHUSD.x": {"coinglass": "ETH", "binance": "ETHUSDT"},
         "SOLUSD": {"coinglass": "SOL", "binance": "SOLUSDT"},
         "SOLUSD.x": {"coinglass": "SOL", "binance": "SOLUSDT"},
+        "LTCUSD": {"coinglass": "LTC", "binance": "LTCUSDT"},
+        "LTCUSD.x": {"coinglass": "LTC", "binance": "LTCUSDT"},
+        "BNBUSD": {"coinglass": "BNB", "binance": "BNBUSDT"},
+        "BNBUSD.x": {"coinglass": "BNB", "binance": "BNBUSDT"},
+        "BCHUSD": {"coinglass": "BCH", "binance": "BCHUSDT"},
+        "BCHUSD.x": {"coinglass": "BCH", "binance": "BCHUSDT"},
     }
 
     def __init__(
