@@ -747,6 +747,8 @@ class MT5Connector:
             safe_comment = "SV5_LIMIT"
 
         # Build order request
+        # Use ORDER_TIME_GTC (Good Till Cancelled) - bot manages expiry
+        # GFT MT5 rejects ORDER_TIME_SPECIFIED
         request = {
             "action": mt5.TRADE_ACTION_PENDING,
             "symbol": symbol,
@@ -755,8 +757,7 @@ class MT5Connector:
             "price": float(limit_price),
             "magic": magic,
             "comment": safe_comment,
-            "type_time": mt5.ORDER_TIME_SPECIFIED,
-            "expiration": expiry_time,
+            "type_time": mt5.ORDER_TIME_GTC,
             "type_filling": filling_mode,
         }
 
@@ -769,7 +770,7 @@ class MT5Connector:
         # Send order
         logger.info(
             f"Placing limit order: {direction.upper()} LIMIT {volume} {symbol} @ {limit_price:.5f} "
-            f"(expires: {expiry_time.isoformat()})"
+            f"(bot-managed expiry: {expiry_minutes}min)"
         )
         result = mt5.order_send(request)
 
