@@ -686,6 +686,17 @@ class GFTBot(BaseTradingBot):
             )
 
             if not valid:
+                # Log rejected signal
+                self.log_signal(
+                    symbol=symbol,
+                    direction=direction,
+                    entry_price=signal.entry_price,
+                    strategy=signal.strategy,
+                    regime=signal.regime,
+                    adx=getattr(signal, 'adx', 0),
+                    outcome='rejected_risk',
+                    rejection_reason=msg
+                )
                 logger.warning(f"[{symbol}] Trade rejected: {msg}")
                 return
 
@@ -714,8 +725,22 @@ class GFTBot(BaseTradingBot):
                 self._trades_executed_today += 1
                 order_ticket = result.get('ticket')
 
-                # Register position with strategy engine
-                self.strategy_engine.register_position(symbol, {
+                # Log signal as placed
+                self.log_signal(
+                    symbol=symbol,
+                    direction=direction,
+                    entry_price=signal.entry_price,
+                    strategy=signal.strategy,
+                    regime=signal.regime,
+                    adx=getattr(signal, 'adx', 0),
+                    outcome='placed',
+                    lot_size=lots,
+                    sl=signal.stop_loss,
+                    tp=signal.take_profit
+                )
+
+                # Register pending order with strategy engine
+                self.strategy_engine.register_pending_order(symbol, {
                     'ticket': order_ticket,
                     'direction': direction,
                     'entry': signal.entry_price,
@@ -739,6 +764,17 @@ class GFTBot(BaseTradingBot):
                         level=AlertLevel.INFO
                     )
             else:
+                # Log signal as rejected
+                self.log_signal(
+                    symbol=symbol,
+                    direction=direction,
+                    entry_price=signal.entry_price,
+                    strategy=signal.strategy,
+                    regime=signal.regime,
+                    adx=getattr(signal, 'adx', 0),
+                    outcome='rejected_order',
+                    rejection_reason=result.get('message', 'order_failed')
+                )
                 logger.error(f"[{symbol}] Limit order failed: {result.get('message')}")
 
         except Exception as e:
@@ -771,6 +807,23 @@ class GFTBot(BaseTradingBot):
                 f"Position #{position_ticket}"
             )
             self.ict_state.remove_pending_limit_order(symbol, reason="filled")
+
+            # Log trade open to session reporter
+            self.log_trade_open(
+                symbol=symbol,
+                direction=pending_order.direction,
+                entry_price=pending_order.limit_price,
+                lot_size=0.01,  # Will be fetched from actual position later
+                sl=pending_order.stop_loss,
+                tp=pending_order.take_profit,
+                strategy=f"ict_{pending_order.entry_type}",
+                regime=pending_order.kill_zone,
+                ticket=position_ticket
+            )
+
+            # Update signal outcome to filled
+            if self.session_reporter:
+                self.session_reporter.update_signal_outcome(symbol, 'filled')
 
             # Track the position
             if position_ticket:
@@ -811,6 +864,10 @@ class GFTBot(BaseTradingBot):
 
             # Remove from tracking regardless
             self.ict_state.remove_pending_limit_order(symbol, reason=reason)
+
+            # Update signal outcome to expired/cancelled
+            if self.session_reporter:
+                self.session_reporter.update_signal_outcome(symbol, 'expired')
 
             if self.telegram:
                 self.telegram.send_alert(
@@ -1041,6 +1098,16 @@ class GFTBot(BaseTradingBot):
         # Default
         return 120
 
+    def _manage_positions(self):
+        """
+        Override to also check for closed positions and log them.
+        """
+        # First cleanup closed positions (this logs trade closes)
+        self._cleanup_closed_positions()
+
+        # Call parent implementation for trailing stops etc
+        super()._manage_positions()
+
     def _check_time_based_exits(self):
         """
         ICT positions don't have fixed time stops.
@@ -1054,18 +1121,77 @@ class GFTBot(BaseTradingBot):
         self._position_open_times[ticket] = datetime.now()
 
     def _cleanup_closed_positions(self):
-        """Remove closed positions from tracking."""
+        """Remove closed positions from tracking and log trade closes."""
         if not self.connector:
             return
 
         try:
-            open_tickets = {pos.get('ticket') for pos in self.connector.get_positions() if pos.get('ticket')}
+            # Get current open positions
+            open_positions = self.connector.get_positions() or []
+            open_tickets = {pos.get('ticket') for pos in open_positions if pos.get('ticket')}
+
+            # Find tickets that were tracked but are no longer open (closed)
             closed_tickets = [t for t in self._position_open_times.keys() if t not in open_tickets]
 
             for ticket in closed_tickets:
+                # Try to get the closed position info from history
+                self._log_closed_position(ticket)
                 del self._position_open_times[ticket]
-        except Exception:
-            pass
+
+        except Exception as e:
+            logging.getLogger(__name__).debug(f"Error in _cleanup_closed_positions: {e}")
+
+    def _log_closed_position(self, ticket: int):
+        """Log a closed position to the session reporter."""
+        try:
+            # Try to get deal history for this position
+            # MT5 stores closed positions as deals
+            import MetaTrader5 as mt5
+
+            # Get deals for this position
+            history = mt5.history_deals_get(position=ticket)
+            if history is None or len(history) == 0:
+                return
+
+            # Find the closing deal
+            closing_deal = None
+            opening_deal = None
+            for deal in history:
+                if deal.entry == mt5.DEAL_ENTRY_OUT:
+                    closing_deal = deal
+                elif deal.entry == mt5.DEAL_ENTRY_IN:
+                    opening_deal = deal
+
+            if closing_deal:
+                # Determine exit reason based on comment
+                exit_reason = 'manual'
+                comment = closing_deal.comment.lower() if closing_deal.comment else ''
+                if 'tp' in comment or 'take profit' in comment:
+                    exit_reason = 'tp_hit'
+                elif 'sl' in comment or 'stop loss' in comment:
+                    exit_reason = 'sl_hit'
+                elif 'expir' in comment:
+                    exit_reason = 'expired'
+
+                # Calculate PnL
+                pnl = closing_deal.profit + closing_deal.swap + closing_deal.commission
+
+                # Log the trade close
+                self.log_trade_close(
+                    symbol=closing_deal.symbol,
+                    exit_price=closing_deal.price,
+                    pnl=pnl,
+                    exit_reason=exit_reason,
+                    ticket=ticket
+                )
+
+                logging.getLogger(__name__).debug(
+                    f"Logged closed position #{ticket}: {closing_deal.symbol} "
+                    f"PnL=${pnl:.2f} ({exit_reason})"
+                )
+
+        except Exception as e:
+            logging.getLogger(__name__).debug(f"Could not log closed position {ticket}: {e}")
 
 
 # ============================================================================

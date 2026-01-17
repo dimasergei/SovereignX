@@ -39,6 +39,7 @@ from signals import SignalGenerator, TradingSignal
 from models import RegimeDetector, MeanReversionModel, EnsembleMetaLearner
 from monitoring import TelegramNotifier, TelegramConfig, AlertLevel
 from config.symbols import is_valid_symbol
+from reports import SessionReporter
 
 # Continuous learning imports (optional)
 try:
@@ -123,6 +124,9 @@ class BaseTradingBot(ABC):
         self.regime_detector: Optional[RegimeDetector] = None
         self.ensemble: Optional[EnsembleMetaLearner] = None
 
+        # Session reporting (initialized after risk manager knows balance)
+        self.session_reporter: Optional[SessionReporter] = None
+
         # Continuous learning components
         self.continuous_learning_enabled = continuous_learning or os.getenv('CONTINUOUS_LEARNING', '').lower() == 'true'
         self.experience_buffer = None
@@ -150,6 +154,7 @@ class BaseTradingBot(ABC):
             # Initialize components
             self._init_connection()
             self._init_risk_manager()
+            self._init_session_reporter()
 
             # Only init ML components if NOT using ICT or multi strategy
             # ICT and multi strategies are rule-based - no ML required
@@ -313,6 +318,20 @@ class BaseTradingBot(ABC):
             self.telegram = TelegramNotifier(self.telegram_config)
             logger.info("Telegram notifications enabled")
 
+    def _init_session_reporter(self):
+        """Initialize session reporting."""
+        # Get starting balance from risk manager
+        starting_balance = self.firm_rules.initial_balance
+        if self.risk_manager and self.risk_manager.state:
+            starting_balance = self.risk_manager.state.current_balance
+
+        self.session_reporter = SessionReporter(
+            account_name=self.account_name,
+            starting_balance=starting_balance,
+            reports_dir="reports"
+        )
+        logger.info(f"Session reporter initialized for {self.account_name}")
+
     def _init_continuous_learning(self):
         """Initialize continuous learning components."""
         if not CONTINUOUS_LEARNING_AVAILABLE:
@@ -411,6 +430,111 @@ class BaseTradingBot(ABC):
 
         except Exception as e:
             logger.error(f"Failed to record trade outcome: {e}")
+
+    def log_trade_open(
+        self,
+        symbol: str,
+        direction: str,
+        entry_price: float,
+        lot_size: float,
+        sl: float,
+        tp: float,
+        strategy: Optional[str] = None,
+        regime: Optional[str] = None,
+        adx: Optional[float] = None,
+        ticket: Optional[int] = None
+    ):
+        """
+        Log a trade open to the session reporter.
+
+        Call this when a trade is opened/filled.
+        """
+        if self.session_reporter:
+            self.session_reporter.log_trade_open(
+                symbol=symbol,
+                direction=direction,
+                entry_price=entry_price,
+                lot_size=lot_size,
+                sl=sl,
+                tp=tp,
+                strategy=strategy,
+                regime=regime,
+                adx=adx,
+                ticket=ticket
+            )
+
+    def log_trade_close(
+        self,
+        symbol: str,
+        exit_price: float,
+        pnl: float,
+        exit_reason: str,
+        ticket: Optional[int] = None
+    ):
+        """
+        Log a trade close to the session reporter.
+
+        Call this when a trade is closed (TP, SL, manual, expired).
+
+        Args:
+            symbol: Trading symbol
+            exit_price: Exit price
+            pnl: Realized PnL
+            exit_reason: tp_hit, sl_hit, manual, expired
+            ticket: Position ticket number
+        """
+        if self.session_reporter:
+            self.session_reporter.log_trade_close(
+                symbol=symbol,
+                exit_price=exit_price,
+                pnl=pnl,
+                exit_reason=exit_reason,
+                ticket=ticket
+            )
+
+    def log_signal(
+        self,
+        symbol: str,
+        direction: str,
+        entry_price: float,
+        strategy: str,
+        regime: str,
+        adx: float,
+        outcome: str,
+        rejection_reason: Optional[str] = None,
+        lot_size: Optional[float] = None,
+        sl: Optional[float] = None,
+        tp: Optional[float] = None
+    ):
+        """
+        Log a generated signal to the session reporter.
+
+        Call this when a signal is generated (placed or rejected).
+
+        Args:
+            symbol: Trading symbol
+            direction: buy/sell
+            entry_price: Intended entry price
+            strategy: Strategy name
+            regime: Market regime
+            adx: ADX value
+            outcome: placed, rejected_price, rejected_trend, etc.
+            rejection_reason: If rejected, why
+        """
+        if self.session_reporter:
+            self.session_reporter.log_signal(
+                symbol=symbol,
+                direction=direction,
+                entry_price=entry_price,
+                strategy=strategy,
+                regime=regime,
+                adx=adx,
+                outcome=outcome,
+                rejection_reason=rejection_reason,
+                lot_size=lot_size,
+                sl=sl,
+                tp=tp
+            )
 
     def _setup_signal_handlers(self):
         """Setup signal handlers for graceful shutdown."""
@@ -727,6 +851,19 @@ class BaseTradingBot(ABC):
     def _daily_reset(self):
         """Daily reset tasks."""
         logger.info("Daily reset...")
+
+        # Reset session reporter (generates report for previous session)
+        if self.session_reporter:
+            try:
+                # Get new starting balance from account state
+                new_balance = self.firm_rules.initial_balance
+                if self.risk_manager and self.risk_manager.state:
+                    new_balance = self.risk_manager.state.current_balance
+
+                self.session_reporter.reset_session(new_starting_balance=new_balance)
+            except Exception as e:
+                logger.error(f"Failed to reset session reporter: {e}")
+
         # Risk manager handles daily tracking reset automatically
     
     def _on_disconnect(self, attempt: int, total: int):
@@ -763,6 +900,27 @@ class BaseTradingBot(ABC):
     def _cleanup(self):
         """Cleanup on shutdown."""
         logger.info("Cleaning up...")
+
+        # Generate session report before shutdown
+        if self.session_reporter:
+            try:
+                report = self.session_reporter.generate_report()
+                self.session_reporter.print_summary(report)
+                report_path = self.session_reporter.save_report(report)
+                logger.info(f"Session report saved to {report_path}")
+
+                # Send summary via Telegram if configured
+                if self.telegram:
+                    summary = (
+                        f"SESSION REPORT: {report.account}\n"
+                        f"Balance: ${report.starting_balance:,.2f} -> ${report.ending_balance:,.2f}\n"
+                        f"Net: ${report.net_pnl:+,.2f} ({report.net_pnl_pct:+.2f}%)\n"
+                        f"Trades: {report.total_trades} | Win: {report.win_rate:.0f}%\n"
+                        f"Signals: {report.total_signals} | Placed: {report.signals_placed}"
+                    )
+                    self.telegram.send_alert(summary, AlertLevel.INFO)
+            except Exception as e:
+                logger.error(f"Failed to generate session report: {e}")
 
         # Stop continuous learner
         if self.continuous_learner:
@@ -842,7 +1000,7 @@ class BaseTradingBot(ABC):
         """Get performance stats."""
         if not self.risk_manager:
             return {}
-        
+
         return {
             'total_trades': self.risk_manager.state.total_trades,
             'win_rate': self.risk_manager.get_win_rate(),
@@ -851,3 +1009,29 @@ class BaseTradingBot(ABC):
             'best_trade': 0,  # Would need trade history
             'worst_trade': 0,
         }
+
+    def get_session_report(self, save: bool = False) -> Optional[str]:
+        """
+        Get current session report summary.
+
+        This is called by Telegram /report command.
+
+        Args:
+            save: If True, also save the report to file
+
+        Returns:
+            Formatted report summary string
+        """
+        if not self.session_reporter:
+            return "Session reporter not initialized"
+
+        try:
+            report = self.session_reporter.generate_report()
+
+            if save:
+                self.session_reporter.save_report(report)
+
+            return self.session_reporter.print_summary(report)
+        except Exception as e:
+            logger.error(f"Failed to generate session report: {e}")
+            return f"Error generating report: {e}"
