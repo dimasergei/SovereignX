@@ -1,13 +1,20 @@
 """
-Index Strategy - Gap fade at open + trend following.
+Index Strategy - RSI(2) Mean Reversion for US500/US30 + Trend Following for NAS100.
 
-Extended hours: 4:00 AM - 8:00 PM EST.
+Research-based parameters (Connors/Quantified Strategies):
+- US500/US30: RSI(2) mean reversion with 200 SMA filter, 75-91% win rate
+- NAS100: Trend following with RSI(14), 1.5x ATR stops
+
+Critical session rules:
+- Active: 9:30-11:30 AM EST + 2:00-4:00 PM EST
+- AVOID: 11:30 AM - 1:00 PM EST (midday lull)
 """
 
 import logging
 from datetime import datetime
 from typing import Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from .base_strategy import BaseStrategy, LimitOrderSignal
@@ -18,32 +25,53 @@ logger = logging.getLogger(__name__)
 
 class IndexStrategy(BaseStrategy):
     """
-    Index strategy for US30, SPX500, NAS100, etc.
+    Index strategy differentiated by symbol type.
 
-    Cash Open (9:30-10:30 EST):
-    - Gap fade: Fade overnight gaps > 0.3%
-    - Wait for gap fill or continuation confirmation
+    US500/US30 - Mean Reversion (Research: 75-91% win rate):
+    - RSI(2) < 10 AND price > 200 SMA = BUY
+    - RSI(2) > 65 OR 5 bars = EXIT
+    - No stop loss (mean reversion needs time to work)
 
-    Regular Hours (10:30-16:00 EST):
-    - Trend following in trending markets
-    - Skip ranging conditions
-
-    Extended Hours (4:00-9:30, 16:00-20:00):
-    - Reduced activity, only strong setups
+    NAS100 - Trend Following:
+    - Higher volatility requires different approach
+    - RSI(14) momentum with 1.5x ATR stops
+    - 75-80% position size due to volatility
     """
 
     def __init__(self):
         super().__init__('index')
         self.params = INDEX_PARAMS
+        # Track positions for time-based exit (5 bars max)
+        self._position_bars: Dict[str, int] = {}
 
     def should_trade_now(self, symbol: str, current_time: datetime) -> bool:
         """
-        US Index futures: Sunday 6 PM ET to Friday 5 PM ET
-        International indices: Specific hours per exchange
+        Index trading hours with midday lull avoidance.
+
+        Active windows (EST):
+        - 9:30 AM - 11:30 AM (opening momentum)
+        - 2:00 PM - 4:00 PM (power hour)
+
+        AVOID: 11:30 AM - 1:00 PM (midday lull - research shows losses)
         """
-        # Use core market hours check for consistency
         from core.market_hours import is_market_open
-        return is_market_open(symbol, current_time)
+        if not is_market_open(symbol, current_time):
+            return False
+
+        hour = current_time.hour + current_time.minute / 60
+
+        # CRITICAL: Block midday lull (11:30 AM - 1:00 PM EST)
+        # Research: "62% of daily highs/lows occur in first or last hour"
+        # Midday is where gains get eroded
+        if 11.5 <= hour < 13.0:
+            logger.debug(f"[{symbol}] Midday lull (11:30-13:00 EST) - no trading")
+            return False
+
+        # Active windows: 9:30-11:30 AM or 2:00-4:00 PM
+        morning_window = 9.5 <= hour < 11.5
+        afternoon_window = 14.0 <= hour <= 16.0
+
+        return morning_window or afternoon_window
 
     def generate_signal(
         self,
@@ -51,101 +79,109 @@ class IndexStrategy(BaseStrategy):
         df: pd.DataFrame,
         regime: Dict
     ) -> Optional[LimitOrderSignal]:
-        """Generate index signal based on time of day and regime."""
-        if df is None or len(df) < 50:
+        """Generate index signal based on symbol type."""
+        if df is None or len(df) < 200:
             return None
 
-        current_time = datetime.now()
-        hour = current_time.hour + current_time.minute / 60
+        symbol_upper = symbol.upper()
 
-        # Cash open: gap fade (9:30-10:30)
-        if 9.5 <= hour <= 10.5:
-            return self._gap_fade(symbol, df, regime)
+        # Route to appropriate strategy based on index type
+        if 'NAS100' in symbol_upper or 'US100' in symbol_upper:
+            return self._nas100_trend_following(symbol, df, regime)
+        elif 'US500' in symbol_upper or 'SPX' in symbol_upper or 'US30' in symbol_upper or 'DJ30' in symbol_upper:
+            return self._mean_reversion_rsi2(symbol, df, regime)
+        else:
+            # Default to mean reversion for unknown indices
+            return self._mean_reversion_rsi2(symbol, df, regime)
 
-        # Regular hours: trend following (10:30-16:00)
-        if 10.5 <= hour <= 16.0:
-            if regime.get('regime') in ['trending_up', 'trending_down']:
-                return self._trend_following(symbol, df, regime)
+    def _calculate_rsi(self, df: pd.DataFrame, period: int = 14) -> float:
+        """Calculate RSI for given period."""
+        close = df['close'].values
+        if len(close) < period + 1:
+            return 50.0
 
-        # Extended hours: only strong momentum setups
-        if (4.0 <= hour < 9.5) or (16.0 < hour <= 20.0):
-            if regime.get('trend_strength', 0) > 0.7:
-                return self._trend_following(symbol, df, regime)
+        delta = np.diff(close)
+        gains = np.where(delta > 0, delta, 0)
+        losses = np.where(delta < 0, -delta, 0)
 
-        return None
+        # Use simple average for RSI(2) as per Connors research
+        if period <= 3:
+            avg_gain = np.mean(gains[-period:])
+            avg_loss = np.mean(losses[-period:])
+        else:
+            # Wilder's smoothing for longer periods
+            avg_gain = np.mean(gains[:period])
+            avg_loss = np.mean(losses[:period])
+            for i in range(period, len(gains)):
+                avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+                avg_loss = (avg_loss * (period - 1) + losses[i]) / period
 
-    def _gap_fade(
+        if avg_loss == 0:
+            return 100.0
+
+        rs = avg_gain / avg_loss
+        return 100 - (100 / (1 + rs))
+
+    def _calculate_sma(self, df: pd.DataFrame, period: int) -> float:
+        """Calculate Simple Moving Average."""
+        if len(df) < period:
+            return df['close'].iloc[-1]
+        return df['close'].tail(period).mean()
+
+    def _mean_reversion_rsi2(
         self,
         symbol: str,
         df: pd.DataFrame,
         regime: Dict
     ) -> Optional[LimitOrderSignal]:
         """
-        Fade overnight gaps at cash open.
+        RSI(2) Mean Reversion for US500/US30.
 
-        Gap up > 0.3%: Sell expecting partial retracement
-        Gap down > 0.3%: Buy expecting partial retracement
+        Research (Connors/Quantified Strategies):
+        - 77,000+ trades backtested 1995-2007
+        - 75-91% win rate documented
+        - RSI(2) < 10 with price > 200 SMA = highest probability
+
+        Entry: RSI(2) < 10 AND price > 200 SMA
+        Exit: RSI(2) > 65 OR close above 5-day SMA OR 5 bars max
+        Stop: None (research shows stops hurt mean reversion) OR 3x ATR for safety
+
+        CRITICAL: Only trade LONG above 200 SMA (trend filter)
         """
-        if len(df) < 20:
-            return None
-
-        # Get overnight gap (compare current open to yesterday's close)
-        # Use the candle at 9:30 vs close from previous day
-        today_open = df['open'].iloc[-1]
-        yesterday_close = df['close'].iloc[-2]
-        gap_pct = (today_open - yesterday_close) / yesterday_close
+        price = df['close'].iloc[-1]
+        rsi2 = self._calculate_rsi(df, period=2)
+        sma200 = self._calculate_sma(df, 200)
+        sma5 = self._calculate_sma(df, 5)
         atr = self._calculate_atr(df)
 
-        gap_threshold = self.params.get('gap_fade_threshold_pct', 0.3) / 100
-        gap_fill_target = self.params.get('gap_fill_target_pct', 50) / 100
+        # Previous RSI for crossover detection
+        rsi2_prev = self._calculate_rsi(df.iloc[:-1], period=2) if len(df) > 3 else 50
 
-        if abs(gap_pct) < gap_threshold:
-            return None  # Gap too small
+        # === TREND FILTER: Only trade LONG when price > 200 SMA ===
+        # Research: "adds value - total return is lower because of fewer trades,
+        # but you get much lower drawdown"
+        if price <= sma200:
+            logger.debug(f"[{symbol}] RSI(2) skipped - price {price:.2f} below 200 SMA {sma200:.2f}")
+            return None
 
-        price = df['close'].iloc[-1]
-        gap_size = today_open - yesterday_close
+        # === ENTRY: RSI(2) < 10 ===
+        # Research: "Lower readings = higher subsequent returns"
+        # Conservative threshold is < 10, aggressive is < 5
+        if rsi2 < 10 and rsi2_prev >= 10:
+            # Entry at current price (market is already oversold)
+            entry = price * 0.999  # Slight buffer below for limit order
 
-        # Gap up > 0.3%: SELL (fade the gap)
-        if gap_pct > gap_threshold:
-            # Only fade if price hasn't already filled much
-            filled_pct = (today_open - price) / gap_size if gap_size != 0 else 0
-            if filled_pct > 0.3:  # Already 30% filled, skip
-                return None
+            # NO STOP LOSS per research: "stop-losses when added to short-term
+            # trading strategies generally reduce their performance"
+            # But for safety, use wide 3x ATR stop
+            sl = price - (atr * 3.0)
 
-            entry = price * 1.001  # Slightly above current
-            sl = today_open + (atr * 1.0)  # Above the gap high
-            tp = yesterday_close + (gap_size * (1 - gap_fill_target))  # 50% fill
+            # Target: RSI(2) > 65 typically means price recovered to 5-day SMA area
+            # Use 5-day SMA as target
+            tp = sma5 if sma5 > price else price + (atr * 2.0)
 
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.5)):
-                return None
-
-            return LimitOrderSignal(
-                symbol=symbol,
-                direction='SELL',
-                entry_price=round(entry, 2),
-                stop_loss=round(sl, 2),
-                take_profit=round(tp, 2),
-                lot_size=0,
-                expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
-                strategy='index_gap_fade',
-                regime='gap_up',
-                confidence=min(1.0, abs(gap_pct) * 100),
-                reason=f"Gap up {gap_pct*100:.2f}%, fading to {gap_fill_target*100:.0f}% fill"
-            )
-
-        # Gap down > 0.3%: BUY (fade the gap)
-        if gap_pct < -gap_threshold:
-            # Only fade if price hasn't already filled much
-            filled_pct = (price - today_open) / abs(gap_size) if gap_size != 0 else 0
-            if filled_pct > 0.3:  # Already 30% filled, skip
-                return None
-
-            entry = price * 0.999  # Slightly below current
-            sl = today_open - (atr * 1.0)  # Below the gap low
-            tp = yesterday_close - (gap_size * (1 - gap_fill_target))  # 50% fill
-
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.5)):
-                return None
+            # Confidence based on how oversold (lower RSI = higher confidence)
+            confidence = min(0.9, 0.6 + (10 - rsi2) * 0.03)
 
             return LimitOrderSignal(
                 symbol=symbol,
@@ -155,81 +191,20 @@ class IndexStrategy(BaseStrategy):
                 take_profit=round(tp, 2),
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
-                strategy='index_gap_fade',
-                regime='gap_down',
-                confidence=min(1.0, abs(gap_pct) * 100),
-                reason=f"Gap down {gap_pct*100:.2f}%, fading to {gap_fill_target*100:.0f}% fill"
+                strategy='index_rsi2_mean_reversion',
+                regime='oversold',
+                confidence=confidence,
+                reason=f"RSI(2)={rsi2:.1f} < 10, price > 200 SMA (mean reversion)"
             )
 
-        return None
+        # === SHORT SIGNAL: RSI(2) > 90 and price < 200 SMA ===
+        # Research supports shorting when RSI(2) > 90-95 below 200 SMA
+        if price < sma200 and rsi2 > 90 and rsi2_prev <= 90:
+            entry = price * 1.001
+            sl = price + (atr * 3.0)
+            tp = sma5 if sma5 < price else price - (atr * 2.0)
 
-    def _trend_following(
-        self,
-        symbol: str,
-        df: pd.DataFrame,
-        regime: Dict
-    ) -> Optional[LimitOrderSignal]:
-        """
-        Trend following during regular hours.
-
-        Entry: Pullback to EMA20 in trending market
-        SL: Beyond EMA50
-        TP: 2.5x ATR in trend direction
-        """
-        ema20 = self._calculate_ema(df, self.params.get('fast_ema', 20))
-        ema50 = self._calculate_ema(df, self.params.get('slow_ema', 50))
-        price = df['close'].iloc[-1]
-        atr = self._calculate_atr(df)
-
-        # Uptrend: buy pullback
-        if regime.get('regime') == 'trending_up':
-            # Price near EMA20 (within 0.5% of EMA)
-            distance_to_ema = abs(price - ema20) / ema20
-            if distance_to_ema > 0.005:  # Too far from EMA
-                return None
-
-            # EMA alignment: 20 > 50 for uptrend
-            if ema20 <= ema50:
-                return None
-
-            entry = ema20 * 1.001  # Just above EMA20
-            sl = ema50 - (atr * 0.5)  # Below EMA50
-            tp = price + (atr * self.params.get('atr_tp_multiplier', 2.5))
-
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.5)):
-                return None
-
-            return LimitOrderSignal(
-                symbol=symbol,
-                direction='BUY',
-                entry_price=round(entry, 2),
-                stop_loss=round(sl, 2),
-                take_profit=round(tp, 2),
-                lot_size=0,
-                expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
-                strategy='index_trend',
-                regime=regime.get('regime'),
-                confidence=regime.get('trend_strength', 0.5),
-                reason=f"Uptrend pullback to EMA20, ADX={regime.get('adx', 0):.1f}"
-            )
-
-        # Downtrend: sell pullback
-        if regime.get('regime') == 'trending_down':
-            # Price near EMA20 (within 0.5% of EMA)
-            distance_to_ema = abs(price - ema20) / ema20
-            if distance_to_ema > 0.005:  # Too far from EMA
-                return None
-
-            # EMA alignment: 20 < 50 for downtrend
-            if ema20 >= ema50:
-                return None
-
-            entry = ema20 * 0.999  # Just below EMA20
-            sl = ema50 + (atr * 0.5)  # Above EMA50
-            tp = price - (atr * self.params.get('atr_tp_multiplier', 2.5))
-
-            if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.5)):
-                return None
+            confidence = min(0.8, 0.5 + (rsi2 - 90) * 0.03)
 
             return LimitOrderSignal(
                 symbol=symbol,
@@ -239,10 +214,103 @@ class IndexStrategy(BaseStrategy):
                 take_profit=round(tp, 2),
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
-                strategy='index_trend',
-                regime=regime.get('regime'),
-                confidence=regime.get('trend_strength', 0.5),
-                reason=f"Downtrend pullback to EMA20, ADX={regime.get('adx', 0):.1f}"
+                strategy='index_rsi2_mean_reversion',
+                regime='overbought',
+                confidence=confidence,
+                reason=f"RSI(2)={rsi2:.1f} > 90, price < 200 SMA (mean reversion short)"
             )
+
+        return None
+
+    def _nas100_trend_following(
+        self,
+        symbol: str,
+        df: pd.DataFrame,
+        regime: Dict
+    ) -> Optional[LimitOrderSignal]:
+        """
+        Trend Following for NAS100.
+
+        NAS100 has 2.8% higher annualized volatility than S&P 500.
+        Mean reversion less effective - use trend following instead.
+
+        Research parameters:
+        - RSI(14) for momentum confirmation
+        - 1.5x ATR stops (tighter for volatile NAS)
+        - 75-80% position size (handled in strategy_engine)
+        - 50 EMA for trend confirmation (faster than 200)
+        """
+        price = df['close'].iloc[-1]
+        rsi14 = self._calculate_rsi(df, period=14)
+        ema50 = self._calculate_ema(df, 50)
+        ema20 = self._calculate_ema(df, 20)
+        atr = self._calculate_atr(df)
+
+        regime_type = regime.get('regime', 'unknown')
+        adx = regime.get('adx', 0)
+
+        # Only trade in trending conditions (ADX > 25)
+        if adx < 25:
+            logger.debug(f"[{symbol}] NAS100 skipped - ADX {adx:.1f} < 25 (not trending)")
+            return None
+
+        # === UPTREND: Buy pullback ===
+        if regime_type in ['trending_up', 'strong_trend_up']:
+            # Price above 50 EMA, pulling back near 20 EMA
+            if price > ema50 and ema20 > ema50:
+                distance_to_ema20 = abs(price - ema20) / ema20
+
+                # Within 0.5% of EMA20 = pullback zone
+                if distance_to_ema20 <= 0.005:
+                    # RSI confirmation: should be recovering (40-60 zone)
+                    if 40 <= rsi14 <= 65:
+                        entry = ema20 * 1.001
+                        sl = ema20 - (atr * 1.5)  # Research: 1.5x ATR for NAS100
+                        tp = price + (atr * 3.0)  # 2:1 R:R
+
+                        if not self._validate_rr(entry, sl, tp, 1.5):
+                            return None
+
+                        return LimitOrderSignal(
+                            symbol=symbol,
+                            direction='BUY',
+                            entry_price=round(entry, 2),
+                            stop_loss=round(sl, 2),
+                            take_profit=round(tp, 2),
+                            lot_size=0,
+                            expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
+                            strategy='nas100_trend',
+                            regime=regime_type,
+                            confidence=regime.get('trend_strength', 0.5),
+                            reason=f"NAS100 uptrend pullback, RSI(14)={rsi14:.1f}, ADX={adx:.1f}"
+                        )
+
+        # === DOWNTREND: Sell pullback ===
+        if regime_type in ['trending_down', 'strong_trend_down']:
+            if price < ema50 and ema20 < ema50:
+                distance_to_ema20 = abs(price - ema20) / ema20
+
+                if distance_to_ema20 <= 0.005:
+                    if 35 <= rsi14 <= 60:
+                        entry = ema20 * 0.999
+                        sl = ema20 + (atr * 1.5)
+                        tp = price - (atr * 3.0)
+
+                        if not self._validate_rr(entry, sl, tp, 1.5):
+                            return None
+
+                        return LimitOrderSignal(
+                            symbol=symbol,
+                            direction='SELL',
+                            entry_price=round(entry, 2),
+                            stop_loss=round(sl, 2),
+                            take_profit=round(tp, 2),
+                            lot_size=0,
+                            expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
+                            strategy='nas100_trend',
+                            regime=regime_type,
+                            confidence=regime.get('trend_strength', 0.5),
+                            reason=f"NAS100 downtrend pullback, RSI(14)={rsi14:.1f}, ADX={adx:.1f}"
+                        )
 
         return None

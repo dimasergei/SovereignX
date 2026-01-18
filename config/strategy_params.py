@@ -170,17 +170,25 @@ INDEX_PARAMS = {
 # =============================================================================
 
 COMMODITY_PARAMS = {
-    'fast_ema': 10,                # Was 20
-    'slow_ema': 30,                # Was 50
-    'pullback_threshold_pct': 1.0, # Was 0.8 - allow bigger pullbacks
-    'atr_sl_multiplier': 1.0,      # Was 1.5 - tighter stops
-    'atr_tp_multiplier': 2.0,      # Was 3.0 - faster TP
-    'min_rr': 1.2,                 # Was 2.0
-    'metal_pullback_pct': 0.8,     # Was 0.5 - allow bigger pullbacks
+    'fast_ema': 9,                 # Research: 9/21 EMA for entry signals
+    'slow_ema': 21,                # Research: 21 EMA for trend confirmation
+    'trend_ema': 50,               # Research: 50 EMA for medium-term trend
+    'pullback_threshold_pct': 0.8, # Within 0.8% of EMA for pullback
+    'atr_sl_multiplier': 2.0,      # Research: 2x ATR for gold (FIXED from 1.0)
+    'atr_tp_multiplier': 4.0,      # Research: 4-6x ATR = 1:2-3 R:R
+    'min_rr': 2.0,                 # Research: 1:2 minimum R:R
+    'metal_pullback_pct': 0.5,     # Tighter pullback for metals
 
-    # Trading hours (EST) - EXPANDED
-    'trading_start': '00:00',      # Was 03:00 - trade all day
-    'trading_end': '23:59',        # Was 14:30
+    # Trading hours - Research: London-NY overlap is optimal
+    # PRIMARY: 13:00-17:00 UTC (London-NY overlap)
+    # SECONDARY: 07:00-10:00 UTC (London open)
+    # BLACKOUT: 21:00-23:00 UTC (dead zone)
+    'session_primary_start_utc': 13,
+    'session_primary_end_utc': 17,
+    'session_secondary_start_utc': 7,
+    'session_secondary_end_utc': 10,
+    'session_blackout_start_utc': 21,
+    'session_blackout_end_utc': 23,
 }
 
 # =============================================================================
@@ -188,11 +196,28 @@ COMMODITY_PARAMS = {
 # =============================================================================
 
 METAL_PARAMS = {
-    'fast_ema': 10,                # Was 20
-    'slow_ema': 30,                # Was 50
-    'atr_sl_multiplier': 1.0,      # Was 1.5 - tighter
-    'atr_tp_multiplier': 1.8,      # Was 2.5 - faster TP
-    'min_rr': 1.2,                 # Was 1.5
+    # Gold (XAUUSD) settings
+    'gold_atr_sl_multiplier': 2.0,    # Research: 2x ATR for gold
+    'gold_atr_tp_multiplier': 4.0,    # Research: 4-6x ATR (1:2-3 R:R)
+
+    # Silver (XAGUSD) settings - MORE VOLATILE
+    # Research: "increase ATR multipliers by 40-60% compared to gold"
+    # Research: "position size 50% of gold"
+    'silver_atr_sl_multiplier': 3.0,  # Research: 2.5-3.5x ATR for silver
+    'silver_atr_tp_multiplier': 6.0,  # Research: 6-9x ATR for silver
+
+    # Common settings
+    'fast_ema': 9,
+    'slow_ema': 21,
+    'min_rr': 2.0,                    # Research: 1:2 minimum R:R
+
+    # RSI settings - Research: RSI(14) with 35/65 thresholds
+    'rsi_period': 14,
+    'rsi_oversold': 35,               # Research: tighter than 30
+    'rsi_overbought': 65,             # Research: tighter than 70
+
+    # ADX ceiling - Research: filter OUT trades when ADX > 60
+    'adx_ceiling': 60,
 }
 
 # =============================================================================

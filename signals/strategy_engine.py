@@ -353,6 +353,25 @@ class StrategyEngine:
                 f"[{signal.symbol}] GBPJPY size reduced 50%: {original_lot:.2f} -> {lot_size:.2f} lots"
             )
 
+        # SILVER (XAGUSD) SPECIAL HANDLING
+        # Research: "Silver position size should be 50% of gold due to higher volatility"
+        # Silver ATR is typically 2-3x higher relative to price than gold
+        if 'XAG' in symbol_upper:
+            original_lot = lot_size
+            lot_size = lot_size * 0.5  # 50% reduction
+            logger.info(
+                f"[{signal.symbol}] Silver size reduced 50%: {original_lot:.2f} -> {lot_size:.2f} lots"
+            )
+
+        # NAS100 POSITION SIZE REDUCTION
+        # Research: "NAS100 75-80% position size due to 2.8% higher volatility"
+        if 'NAS100' in symbol_upper or 'US100' in symbol_upper:
+            original_lot = lot_size
+            lot_size = lot_size * 0.75  # 25% reduction
+            logger.info(
+                f"[{signal.symbol}] NAS100 size reduced 25%: {original_lot:.2f} -> {lot_size:.2f} lots"
+            )
+
         # Clamp to valid range
         lot_size = max(min_lot, min(max_lot, lot_size))
 
