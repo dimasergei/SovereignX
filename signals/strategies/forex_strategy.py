@@ -1,9 +1,10 @@
 """
-Forex Strategy - Session breakouts + off-hours mean reversion.
+Forex Strategy - Session breakouts + ranging RSI momentum.
 
 Trading approaches:
 1. London/NY kill zones: Session breakouts
-2. Off-hours (ranging): Mean reversion at support/resistance
+2. Ranging markets (ADX < 20): RSI 50-level momentum crossover
+   (Research shows RSI 30/70 mean reversion produces negative returns in forex)
 """
 
 import logging
@@ -27,9 +28,10 @@ class ForexStrategy(BaseStrategy):
     - Trade Asian range breakouts with momentum confirmation
     - Use limit orders just beyond range with buffer
 
-    Off-Hours Mean Reversion:
-    - Only when regime is 'ranging'
-    - RSI extremes at support/resistance levels
+    Ranging Markets (ADX < 20):
+    - RSI 50-level momentum crossover
+    - Catches directional swings within range
+    - Research shows RSI 30/70 mean reversion is negative EV in forex
     """
 
     def __init__(self):
@@ -66,10 +68,12 @@ class ForexStrategy(BaseStrategy):
             if signal:
                 return signal
 
-        # AGGRESSIVE: Mean reversion allowed in ALL regimes (not just ranging)
-        # Also try if breakout didn't produce signal
-        if self.params.get('allow_off_hours', True):
-            return self._mean_reversion_signal(symbol, df, regime)
+        # RSI momentum only in RANGING markets (ADX < 20)
+        # Research: Mean reversion at RSI 30/70 is negative EV in forex
+        # Instead use RSI 50 crossover for momentum in ranges
+        adx = regime.get('adx', 50)
+        if adx < 20 and self.params.get('allow_off_hours', True):
+            return self._rsi_momentum_signal(symbol, df, regime)
 
         return None
 
@@ -142,41 +146,47 @@ class ForexStrategy(BaseStrategy):
             reason=f"Asian range breakout {direction}, range={price_to_pips(symbol, asian_range):.1f}pips"
         )
 
-    def _mean_reversion_signal(
+    def _rsi_momentum_signal(
         self,
         symbol: str,
         df: pd.DataFrame,
         regime: Dict
     ) -> Optional[LimitOrderSignal]:
         """
-        Generate mean reversion signal at support/resistance.
+        Generate RSI 50-level momentum crossover signal.
 
-        Entry: RSI extreme + price at S/R level
-        SL: Beyond S/R
-        TP: 50% of range
+        Only fires in ranging markets (ADX < 20).
+        BUY: RSI crosses above 50 (bullish momentum)
+        SELL: RSI crosses below 50 (bearish momentum)
+
+        Research shows this outperforms RSI 30/70 mean reversion in forex.
         """
-        rsi = self._calculate_rsi(df)
+        if len(df) < 20:
+            return None
+
+        # Calculate RSI for last 2 bars to detect crossover
+        rsi_current = self._calculate_rsi(df)
+        rsi_prev = self._calculate_rsi(df.iloc[:-1])
+
         price = df['close'].iloc[-1]
         atr = self._calculate_atr(df)
 
-        # Find support/resistance (8-hour range)
+        # Find range for S/R context
         recent_low = df['low'].tail(96).min()
         recent_high = df['high'].tail(96).max()
         range_size = recent_high - recent_low
 
-        rsi_oversold = self.params.get('rsi_oversold', 30)
-        rsi_overbought = self.params.get('rsi_overbought', 70)
-
-        # Oversold at support - BUY
-        if rsi < rsi_oversold and price < recent_low + atr:
-            entry = recent_low + (atr * 0.2)
-            sl = recent_low - (atr * 1.0)
-            tp = recent_low + (range_size * 0.5)
+        # RSI crosses above 50 - bullish momentum
+        if rsi_prev < 50 and rsi_current >= 50:
+            entry = price + (atr * 0.1)  # Slight buffer above current price
+            sl = recent_low - (atr * 0.5)
+            tp = entry + (range_size * 0.4)  # Target 40% of range
 
             if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.5)):
                 return None
 
-            confidence = min(1.0, (rsi_oversold - rsi) / 15)
+            # Confidence based on strength of crossover
+            confidence = min(0.6, (rsi_current - 50) / 20 + 0.3)
 
             return LimitOrderSignal(
                 symbol=symbol,
@@ -186,22 +196,23 @@ class ForexStrategy(BaseStrategy):
                 take_profit=round(tp, 5),
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('forex_expiry_minutes', 45),
-                strategy='forex_mean_reversion',
+                strategy='forex_rsi_momentum',
                 regime='ranging',
                 confidence=confidence,
-                reason=f"RSI={rsi:.1f} oversold at support"
+                reason=f"RSI crossed above 50 ({rsi_prev:.1f}->{rsi_current:.1f})"
             )
 
-        # Overbought at resistance - SELL
-        if rsi > rsi_overbought and price > recent_high - atr:
-            entry = recent_high - (atr * 0.2)
-            sl = recent_high + (atr * 1.0)
-            tp = recent_high - (range_size * 0.5)
+        # RSI crosses below 50 - bearish momentum
+        if rsi_prev > 50 and rsi_current <= 50:
+            entry = price - (atr * 0.1)  # Slight buffer below current price
+            sl = recent_high + (atr * 0.5)
+            tp = entry - (range_size * 0.4)  # Target 40% of range
 
             if not self._validate_rr(entry, sl, tp, self.params.get('min_rr', 1.5)):
                 return None
 
-            confidence = min(1.0, (rsi - rsi_overbought) / 15)
+            # Confidence based on strength of crossover
+            confidence = min(0.6, (50 - rsi_current) / 20 + 0.3)
 
             return LimitOrderSignal(
                 symbol=symbol,
@@ -211,10 +222,10 @@ class ForexStrategy(BaseStrategy):
                 take_profit=round(tp, 5),
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('forex_expiry_minutes', 45),
-                strategy='forex_mean_reversion',
+                strategy='forex_rsi_momentum',
                 regime='ranging',
                 confidence=confidence,
-                reason=f"RSI={rsi:.1f} overbought at resistance"
+                reason=f"RSI crossed below 50 ({rsi_prev:.1f}->{rsi_current:.1f})"
             )
 
         return None
