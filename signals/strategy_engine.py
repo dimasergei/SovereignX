@@ -214,7 +214,7 @@ class StrategyEngine:
             asset_class: Asset class of symbol
 
         Returns:
-            Calculated lot size
+            Calculated lot size (0 if stop is too tight)
         """
         # Get risk percentage for this asset class
         risk_pct = RISK_CONFIG.get(asset_class, 0.5)
@@ -230,15 +230,25 @@ class StrategyEngine:
         sl_distance = abs(signal.entry_price - signal.stop_loss)
 
         if sl_distance == 0:
-            return min_lot
+            return 0  # Invalid stop
 
-        # Calculate lot size
-        # For forex: lot_size = risk_amount / (sl_pips * pip_value)
-        # Use price_to_pips for proper conversion across asset classes
+        # Calculate stop in pips
         sl_pips = price_to_pips(signal.symbol, sl_distance)
 
+        # MINIMUM STOP DISTANCE VALIDATION
+        # Prevents unrealistic tight stops that get stopped out by spread/noise
+        min_stop_pips = self._get_min_stop_pips(signal.symbol, asset_class)
+        if sl_pips < min_stop_pips:
+            logger.warning(
+                f"[{signal.symbol}] Stop too tight: {sl_pips:.1f} pips < {min_stop_pips} min. Rejecting signal."
+            )
+            return 0  # Reject signal with too-tight stop
+
+        # Calculate lot size
+        # Formula: lot_size = risk_amount / (sl_pips * pip_value)
+        # For forex: 1 pip = $10 per standard lot (for USD quote pairs)
         if asset_class in ['forex_major', 'forex_cross']:
-            lot_size = risk_amount / (sl_pips * pip_value / 10)
+            lot_size = risk_amount / (sl_pips * pip_value)
         elif asset_class == 'crypto':
             # For crypto, lot_size = units where units * sl_distance = risk_amount
             lot_size = risk_amount / sl_distance
@@ -263,6 +273,58 @@ class StrategyEngine:
         lot_size = max(min_lot, min(max_lot, lot_size))
 
         return round(lot_size, 2)
+
+    def _get_min_stop_pips(self, symbol: str, asset_class: str) -> float:
+        """
+        Get minimum stop distance in pips for a symbol.
+
+        Prevents unrealistic tight stops that get stopped out by spread/noise.
+        Research shows stops < 10 pips in forex have negative expectancy.
+
+        Args:
+            symbol: Trading symbol
+            asset_class: Asset class
+
+        Returns:
+            Minimum stop distance in pips
+        """
+        symbol_upper = symbol.upper()
+
+        # VOLATILE FOREX PAIRS - need wider stops (15+ pips)
+        volatile_pairs = ['GBPJPY', 'EURJPY', 'GBPNZD', 'GBPAUD', 'CADJPY', 'NZDJPY']
+        if any(pair in symbol_upper for pair in volatile_pairs):
+            return 15.0
+
+        # STANDARD FOREX - minimum 10 pips
+        if asset_class in ['forex_major', 'forex_cross']:
+            return 10.0
+
+        # METALS - wider stops due to volatility
+        if 'XAU' in symbol_upper:  # Gold
+            return 50.0  # ~$5 on gold
+        if 'XAG' in symbol_upper:  # Silver
+            return 20.0
+
+        # INDICES - points not pips, need validation
+        if asset_class in ['index', 'indices']:
+            if 'NAS' in symbol_upper or 'US100' in symbol_upper:
+                return 20.0  # 20 points minimum
+            if 'SPX' in symbol_upper or 'US500' in symbol_upper:
+                return 5.0   # 5 points minimum
+            if 'US30' in symbol_upper or 'DJ30' in symbol_upper:
+                return 30.0  # 30 points minimum
+            return 10.0  # Default for other indices
+
+        # CRYPTO - percentage-based but translate to reasonable pip equivalent
+        if asset_class == 'crypto':
+            return 0  # Crypto uses dollar-based stops, not pips
+
+        # STOCKS - minimum $0.50 move (50 cents)
+        if asset_class in ['stock', 'stocks_high_vol_tech', 'stocks_stable_tech', 'stocks_industrial', 'stocks_defensive']:
+            return 50.0  # 50 "pips" = $0.50
+
+        # Default
+        return 10.0
 
     def register_pending_order(self, symbol: str, order_info: Dict):
         """
@@ -448,6 +510,11 @@ class StrategyEngine:
 
             # Calculate lot size
             signal.lot_size = self._calculate_lot_size(signal, asset_class)
+
+            # Reject if lot size is 0 (stop too tight or invalid)
+            if signal.lot_size <= 0:
+                logger.debug(f"[{symbol}] Signal rejected: lot_size=0 (stop too tight)")
+                return None
 
             logger.info(f"Signal generated: {signal.symbol} {signal.direction} "
                         f"@ {signal.entry_price:.5f}, lot={signal.lot_size:.2f}")
