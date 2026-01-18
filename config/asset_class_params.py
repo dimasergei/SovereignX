@@ -7,6 +7,10 @@ Research shows each asset class requires significantly different parameters:
 - Metals: 8% trailing, RSI(14) contextual, ADX ceiling at 60
 - Indices (US500/US30): 3.5% trailing, RSI(2) mean reversion, 3x ATR stops
 - Indices (NAS100): 3.5% trailing, RSI(14) momentum, 1.5x ATR stops
+- Stocks High-Vol Tech (NVDA/PLTR/NFLX/META): 12% trailing, RSI(9) momentum, 3x ATR
+- Stocks Stable Tech (AAPL/MSFT/ORCL): 6% trailing, RSI(14) mean reversion, 2.25x ATR
+- Stocks Industrial (BA): 9% trailing, RSI(14) trend following, 2.75x ATR
+- Stocks Defensive (KO): 4% trailing, RSI(21) mean reversion, 1.5x ATR
 """
 
 from typing import Dict, Tuple, Optional
@@ -175,6 +179,142 @@ ASSET_CLASS_PARAMS = {
         # Position Sizing - Reduced due to higher volatility
         'position_size_multiplier': 0.75,  # NAS100 = 75%
     },
+
+    # =========================================================================
+    # STOCKS - US Equities (4 categories based on volatility/sector)
+    # =========================================================================
+
+    'stocks_high_vol_tech': {
+        # FOR: NVDA, PLTR, NFLX, META - Momentum only, wide stops
+        # ADX Settings
+        'adx_period': 14,
+        'adx_ranging_threshold': 20,
+        'adx_trending_threshold': 25,
+        'adx_ceiling': 50,                # Filter when trend exhausted
+
+        # RSI Settings - Fast RSI for momentum
+        'rsi_period': 9,
+        'rsi_strategy': 'momentum',
+        'rsi_oversold': 20,               # Wider thresholds for high-vol
+        'rsi_overbought': 80,
+
+        # ATR / Stop Loss - Wide stops for volatility
+        'atr_period': 14,
+        'atr_stop_multiplier': 3.0,
+        'trailing_stop_pct': 0.12,        # 12%
+        'take_profit_rr': 2.0,
+
+        # Session Filter - US Market Hours (UTC)
+        'session_primary_start': (14, 30),  # 9:30 AM ET
+        'session_primary_end': (21, 0),     # 4:00 PM ET
+        'session_secondary_start': None,
+        'session_secondary_end': None,
+        'session_blackout_start': None,
+        'session_blackout_end': None,
+        'force_close_time': (20, 45),     # 3:45 PM ET - force close
+
+        # Position Sizing - Reduced due to volatility
+        'position_size_multiplier': 0.75,
+    },
+
+    'stocks_stable_tech': {
+        # FOR: AAPL, MSFT, ORCL - Mean reversion works, moderate stops
+        # ADX Settings
+        'adx_period': 14,
+        'adx_ranging_threshold': 20,
+        'adx_trending_threshold': 20,     # Lower - trends develop slower
+        'adx_ceiling': 45,
+
+        # RSI Settings - Standard for mean reversion
+        'rsi_period': 14,
+        'rsi_strategy': 'mean_reversion',
+        'rsi_oversold': 30,
+        'rsi_overbought': 70,
+
+        # ATR / Stop Loss - Moderate stops
+        'atr_period': 14,
+        'atr_stop_multiplier': 2.25,
+        'trailing_stop_pct': 0.06,        # 6%
+        'take_profit_rr': 2.0,
+
+        # Session Filter - US Market Hours (UTC)
+        'session_primary_start': (14, 30),
+        'session_primary_end': (21, 0),
+        'session_secondary_start': None,
+        'session_secondary_end': None,
+        'session_blackout_start': None,
+        'session_blackout_end': None,
+        'force_close_time': (20, 45),
+
+        # Position Sizing - Standard
+        'position_size_multiplier': 1.0,
+    },
+
+    'stocks_industrial': {
+        # FOR: BA - News sensitive, trend following, wide stops
+        # ADX Settings
+        'adx_period': 14,
+        'adx_ranging_threshold': 20,
+        'adx_trending_threshold': 25,
+        'adx_ceiling': 50,
+
+        # RSI Settings - Widened for news volatility
+        'rsi_period': 14,
+        'rsi_strategy': 'trend_following',
+        'rsi_oversold': 35,
+        'rsi_overbought': 65,
+
+        # ATR / Stop Loss - Wide for tail risk
+        'atr_period': 14,
+        'atr_stop_multiplier': 2.75,
+        'trailing_stop_pct': 0.09,        # 9%
+        'take_profit_rr': 2.5,
+
+        # Session Filter - US Market Hours (UTC)
+        'session_primary_start': (14, 30),
+        'session_primary_end': (21, 0),
+        'session_secondary_start': None,
+        'session_secondary_end': None,
+        'session_blackout_start': None,
+        'session_blackout_end': None,
+        'force_close_time': (20, 45),
+
+        # Position Sizing - Reduced due to tail risk
+        'position_size_multiplier': 0.6,
+    },
+
+    'stocks_defensive': {
+        # FOR: KO - Low volatility, mean reversion, tight stops, can size up
+        # ADX Settings
+        'adx_period': 14,
+        'adx_ranging_threshold': 15,
+        'adx_trending_threshold': 20,     # Lower for defensive stocks
+        'adx_ceiling': 40,
+
+        # RSI Settings - Longer period for stable stocks
+        'rsi_period': 21,
+        'rsi_strategy': 'mean_reversion',
+        'rsi_oversold': 35,               # Narrowed thresholds
+        'rsi_overbought': 65,
+
+        # ATR / Stop Loss - Tight stops viable
+        'atr_period': 14,
+        'atr_stop_multiplier': 1.5,
+        'trailing_stop_pct': 0.04,        # 4%
+        'take_profit_rr': 1.5,
+
+        # Session Filter - US Market Hours (UTC)
+        'session_primary_start': (14, 30),
+        'session_primary_end': (21, 0),
+        'session_secondary_start': None,
+        'session_secondary_end': None,
+        'session_blackout_start': None,
+        'session_blackout_end': None,
+        'force_close_time': (20, 45),
+
+        # Position Sizing - Can hold larger due to low beta
+        'position_size_multiplier': 1.5,
+    },
 }
 
 # =============================================================================
@@ -213,6 +353,23 @@ SYMBOL_TO_ASSET_CLASS = {
     'US500': 'indices_mean_reversion', 'US500.r': 'indices_mean_reversion', 'US500.x': 'indices_mean_reversion',
     'US30': 'indices_mean_reversion', 'US30.r': 'indices_mean_reversion', 'US30.x': 'indices_mean_reversion',
     'NAS100': 'indices_trend', 'NAS100.r': 'indices_trend', 'NAS100.x': 'indices_trend',
+
+    # Stocks - High Volatility Tech (Momentum only)
+    'NVDA': 'stocks_high_vol_tech', 'NVDA.r': 'stocks_high_vol_tech', 'NVDA.x': 'stocks_high_vol_tech',
+    'PLTR': 'stocks_high_vol_tech', 'PLTR.r': 'stocks_high_vol_tech', 'PLTR.x': 'stocks_high_vol_tech',
+    'NFLX': 'stocks_high_vol_tech', 'NFLX.r': 'stocks_high_vol_tech', 'NFLX.x': 'stocks_high_vol_tech',
+    'META': 'stocks_high_vol_tech', 'META.r': 'stocks_high_vol_tech', 'META.x': 'stocks_high_vol_tech',
+
+    # Stocks - Stable Tech (Mean reversion)
+    'AAPL': 'stocks_stable_tech', 'AAPL.r': 'stocks_stable_tech', 'AAPL.x': 'stocks_stable_tech',
+    'MSFT': 'stocks_stable_tech', 'MSFT.r': 'stocks_stable_tech', 'MSFT.x': 'stocks_stable_tech',
+    'ORCL': 'stocks_stable_tech', 'ORCL.r': 'stocks_stable_tech', 'ORCL.x': 'stocks_stable_tech',
+
+    # Stocks - Industrial (Trend following)
+    'BA': 'stocks_industrial', 'BA.r': 'stocks_industrial', 'BA.x': 'stocks_industrial',
+
+    # Stocks - Defensive (Mean reversion, tight stops)
+    'KO': 'stocks_defensive', 'KO.r': 'stocks_defensive', 'KO.x': 'stocks_defensive',
 }
 
 # =============================================================================
@@ -231,6 +388,18 @@ PAIR_POSITION_MULTIPLIERS = {
     'GBPJPY': 0.5, 'GBPJPY.r': 0.5, 'GBPJPY.x': 0.5,    # High volatility - reduce 50%
     'EURJPY': 0.8, 'EURJPY.r': 0.8, 'EURJPY.x': 0.8,    # Moderate volatility - reduce 20%
     'XAGUSD': 0.5, 'XAGUSD.r': 0.5, 'XAGUSD.x': 0.5,    # Silver much more volatile than gold
+
+    # High-vol tech stocks - reduced sizing (also in class params)
+    'NVDA': 0.75, 'NVDA.r': 0.75, 'NVDA.x': 0.75,
+    'PLTR': 0.75, 'PLTR.r': 0.75, 'PLTR.x': 0.75,
+    'NFLX': 0.75, 'NFLX.r': 0.75, 'NFLX.x': 0.75,
+    'META': 0.75, 'META.r': 0.75, 'META.x': 0.75,
+
+    # Industrial - reduced due to tail risk
+    'BA': 0.6, 'BA.r': 0.6, 'BA.x': 0.6,
+
+    # Defensive - can size up
+    'KO': 1.5, 'KO.r': 1.5, 'KO.x': 1.5,
 }
 
 
@@ -240,8 +409,28 @@ PAIR_POSITION_MULTIPLIERS = {
 
 def get_asset_class(symbol: str) -> str:
     """Get asset class for a symbol."""
-    base_symbol = symbol.upper()
-    return SYMBOL_TO_ASSET_CLASS.get(base_symbol, 'forex')  # Default to forex if unknown
+    # Try exact match first
+    if symbol in SYMBOL_TO_ASSET_CLASS:
+        return SYMBOL_TO_ASSET_CLASS[symbol]
+
+    # Try uppercase
+    upper_symbol = symbol.upper()
+    if upper_symbol in SYMBOL_TO_ASSET_CLASS:
+        return SYMBOL_TO_ASSET_CLASS[upper_symbol]
+
+    # Handle .x/.r suffix - normalize to check base symbol + suffix variants
+    if '.' in symbol:
+        base, suffix = symbol.rsplit('.', 1)
+        base_upper = base.upper()
+        # Try with lowercase suffix (e.g., NVDA.x)
+        variant = f"{base_upper}.{suffix.lower()}"
+        if variant in SYMBOL_TO_ASSET_CLASS:
+            return SYMBOL_TO_ASSET_CLASS[variant]
+        # Try base symbol only
+        if base_upper in SYMBOL_TO_ASSET_CLASS:
+            return SYMBOL_TO_ASSET_CLASS[base_upper]
+
+    return 'forex'  # Default to forex if unknown
 
 
 def get_params(symbol: str) -> dict:
@@ -378,7 +567,107 @@ def get_max_holding_bars(symbol: str) -> Optional[int]:
 
 
 def has_adx_ceiling(symbol: str) -> Tuple[bool, Optional[int]]:
-    """Check if symbol has ADX ceiling filter (metals)."""
+    """Check if symbol has ADX ceiling filter (metals, stocks)."""
     params = get_params(symbol)
     ceiling = params.get('adx_ceiling')
     return (ceiling is not None, ceiling)
+
+
+# =============================================================================
+# STOCK-SPECIFIC HELPER FUNCTIONS
+# =============================================================================
+
+def is_stock_symbol(symbol: str) -> bool:
+    """Check if symbol is a stock."""
+    asset_class = get_asset_class(symbol)
+    return asset_class.startswith('stocks_')
+
+
+def is_stock_market_open(symbol: str, current_time_utc: Optional[datetime] = None) -> bool:
+    """
+    Check if US stock market is open for trading.
+    Returns True for non-stocks (they have their own session filters).
+
+    Args:
+        symbol: Trading symbol
+        current_time_utc: Current UTC time (defaults to now)
+
+    Returns:
+        True if market is open or symbol is not a stock
+    """
+    if not is_stock_symbol(symbol):
+        return True  # Non-stocks handled by their own filters
+
+    if current_time_utc is None:
+        current_time_utc = datetime.utcnow()
+
+    # Check weekday (Monday=0, Sunday=6)
+    if current_time_utc.weekday() >= 5:
+        return False
+
+    # US Market hours in UTC: 14:30 - 21:00 (9:30 AM - 4:00 PM ET)
+    hour = current_time_utc.hour
+    minute = current_time_utc.minute
+    current_minutes = hour * 60 + minute
+
+    market_open_mins = 14 * 60 + 30   # 14:30 UTC
+    market_close_mins = 21 * 60       # 21:00 UTC
+
+    return market_open_mins <= current_minutes < market_close_mins
+
+
+def should_force_close_stock(symbol: str, current_time_utc: Optional[datetime] = None) -> bool:
+    """
+    Check if stock position should be force-closed before market close.
+    Returns False for non-stocks.
+
+    Args:
+        symbol: Trading symbol
+        current_time_utc: Current UTC time (defaults to now)
+
+    Returns:
+        True if stock should be force-closed
+    """
+    if not is_stock_symbol(symbol):
+        return False
+
+    if current_time_utc is None:
+        current_time_utc = datetime.utcnow()
+
+    params = get_params(symbol)
+    force_close_time = params.get('force_close_time')
+
+    if not force_close_time:
+        return False
+
+    hour = current_time_utc.hour
+    minute = current_time_utc.minute
+    current_minutes = hour * 60 + minute
+
+    force_close_minutes = force_close_time[0] * 60 + force_close_time[1]
+
+    return current_minutes >= force_close_minutes
+
+
+def get_stock_strategy(symbol: str) -> Optional[str]:
+    """
+    Get the trading strategy type for a stock.
+
+    Returns:
+        'MOMENTUM', 'MEAN_REVERSION', 'TREND_FOLLOWING', or None for non-stocks
+    """
+    if not is_stock_symbol(symbol):
+        return None
+
+    params = get_params(symbol)
+    # Map rsi_strategy to stock strategy type
+    rsi_strategy = params.get('rsi_strategy', 'momentum')
+
+    if rsi_strategy == 'momentum':
+        return 'MOMENTUM'
+    elif rsi_strategy == 'mean_reversion':
+        return 'MEAN_REVERSION'
+    elif rsi_strategy == 'trend_following':
+        return 'TREND_FOLLOWING'
+
+    return 'MOMENTUM'  # Default
