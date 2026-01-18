@@ -197,9 +197,9 @@ class ForexStrategy(BaseStrategy):
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('forex_expiry_minutes', 45),
                 strategy='forex_rsi_momentum',
-                regime='ranging',
+                regime=regime.get('regime', 'ranging'),  # Use actual regime from detector
                 confidence=confidence,
-                reason=f"RSI crossed above 50 ({rsi_prev:.1f}->{rsi_current:.1f})"
+                reason=f"RSI crossed above 50 ({rsi_prev:.1f}->{rsi_current:.1f}), ADX={regime.get('adx', 0):.1f}"
             )
 
         # RSI crosses below 50 - bearish momentum
@@ -223,9 +223,9 @@ class ForexStrategy(BaseStrategy):
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('forex_expiry_minutes', 45),
                 strategy='forex_rsi_momentum',
-                regime='ranging',
+                regime=regime.get('regime', 'ranging'),  # Use actual regime from detector
                 confidence=confidence,
-                reason=f"RSI crossed below 50 ({rsi_prev:.1f}->{rsi_current:.1f})"
+                reason=f"RSI crossed below 50 ({rsi_prev:.1f}->{rsi_current:.1f}), ADX={regime.get('adx', 0):.1f}"
             )
 
         return None

@@ -157,6 +157,13 @@ class StrategyEngine:
         if symbol in self.open_positions:
             return False, f"Already have position in {symbol}"
 
+        # CORRELATION FILTER - Block simultaneous positions in highly correlated pairs
+        # Research: AUD/NZD correlate +0.85-0.95, EUR/GBP correlate +0.85-0.95
+        # Simultaneous positions amplify drawdown risk
+        correlated = self._check_correlation_block(symbol)
+        if correlated:
+            return False, f"Correlated pair already open: {correlated}"
+
         # Check per-class limit
         max_per_class = POSITION_LIMITS.get('max_per_class', 3)
         if self.positions_by_class[asset_class] >= max_per_class:
@@ -168,6 +175,72 @@ class StrategyEngine:
             return False, f"Max total positions reached: {max_total}"
 
         return True, ""
+
+    def _check_correlation_block(self, symbol: str) -> Optional[str]:
+        """
+        Check if a highly correlated pair is already open.
+
+        Research shows these pairs correlate +0.85-0.95 and amplify drawdown risk:
+        - AUD/USD + NZD/USD
+        - EUR/USD + GBP/USD
+
+        Args:
+            symbol: Symbol to check
+
+        Returns:
+            Name of correlated open position, or None if OK to trade
+        """
+        symbol_upper = symbol.upper().replace('.X', '')
+
+        # Define correlation groups - only one position allowed per group
+        correlation_groups = [
+            ['AUDUSD', 'NZDUSD'],           # Commodity currencies
+            ['EURUSD', 'GBPUSD'],           # European majors
+            ['EURJPY', 'GBPJPY', 'CADJPY'], # JPY crosses (high correlation)
+            ['AUDCAD', 'NZDCAD'],           # CAD crosses
+            ['AUDCHF', 'NZDCHF'],           # CHF crosses
+        ]
+
+        # Find which group this symbol belongs to
+        for group in correlation_groups:
+            if symbol_upper in group:
+                # Check if any other symbol in this group has open position
+                for open_sym in self.open_positions.keys():
+                    open_upper = open_sym.upper().replace('.X', '')
+                    if open_upper in group and open_upper != symbol_upper:
+                        return open_sym
+
+        return None
+
+    def _is_rollover_period(self, current_time: datetime) -> bool:
+        """
+        Check if current time is in the rollover period.
+
+        Research: "Avoid 21:00-00:00 UTC rollover/thin markets"
+        During this period:
+        - Liquidity is thin
+        - Spreads widen significantly
+        - Price gaps are common
+
+        Args:
+            current_time: Current datetime
+
+        Returns:
+            True if in rollover period (21:00-00:00 UTC)
+        """
+        import pytz
+
+        # Convert to UTC if not already
+        if current_time.tzinfo is None:
+            # Assume local time, convert to UTC
+            utc_time = current_time
+        else:
+            utc_time = current_time.astimezone(pytz.UTC)
+
+        hour = utc_time.hour
+
+        # Rollover period: 21:00-00:00 UTC (3 hours)
+        return 21 <= hour <= 23
 
     def _check_spread(self, symbol: str, current_spread: float) -> Tuple[bool, str]:
         """
@@ -269,6 +342,17 @@ class StrategyEngine:
             # Stocks, indices, commodities
             lot_size = risk_amount / (sl_distance * pip_value)
 
+        # GBPJPY SPECIAL HANDLING
+        # Research: "Reduce position 30-50%, widen stops to 2.5-3.0x ATR"
+        # GBPJPY is one of the most volatile pairs with frequent 100+ pip swings
+        symbol_upper = signal.symbol.upper()
+        if 'GBPJPY' in symbol_upper:
+            original_lot = lot_size
+            lot_size = lot_size * 0.5  # 50% reduction
+            logger.info(
+                f"[{signal.symbol}] GBPJPY size reduced 50%: {original_lot:.2f} -> {lot_size:.2f} lots"
+            )
+
         # Clamp to valid range
         lot_size = max(min_lot, min(max_lot, lot_size))
 
@@ -290,8 +374,13 @@ class StrategyEngine:
         """
         symbol_upper = symbol.upper()
 
+        # GBPJPY SPECIAL - Research: minimum 2.5x ATR, typically 25+ pips
+        # "GBPJPY: reduce position 30-50%, widen stops to 2.5-3.0x ATR"
+        if 'GBPJPY' in symbol_upper:
+            return 25.0  # Enforces 25 pip minimum (typical 2.5x ATR for GBPJPY)
+
         # VOLATILE FOREX PAIRS - need wider stops (15+ pips)
-        volatile_pairs = ['GBPJPY', 'EURJPY', 'GBPNZD', 'GBPAUD', 'CADJPY', 'NZDJPY']
+        volatile_pairs = ['EURJPY', 'GBPNZD', 'GBPAUD', 'CADJPY', 'NZDJPY']
         if any(pair in symbol_upper for pair in volatile_pairs):
             return 15.0
 
@@ -433,6 +522,12 @@ class StrategyEngine:
             # Check trading hours
             if not strategy.should_trade_now(symbol, current_time):
                 logger.debug(f"[{symbol}] Outside trading hours")
+                return None
+
+            # ROLLOVER PAUSE - Avoid 21:00-00:00 UTC (thin liquidity, wide spreads)
+            # Research: "Avoid 21:00-00:00 UTC rollover/thin markets"
+            if self._is_rollover_period(current_time):
+                logger.debug(f"[{symbol}] Rollover period (21:00-00:00 UTC) - pausing execution")
                 return None
 
             # NOTE: Drawdown limits are enforced by risk_engine.py, not here
