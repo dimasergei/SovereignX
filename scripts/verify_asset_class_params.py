@@ -327,6 +327,188 @@ def test_trailing_stop_asset_class():
     return True
 
 
+def test_stock_parameters():
+    """Test that stock parameters load correctly for all 9 stocks."""
+    print("\n" + "=" * 60)
+    print("TEST: Stock Parameters")
+    print("=" * 60)
+
+    from config.asset_class_params import (
+        get_asset_class, get_rsi_params, get_trailing_stop_pct,
+        get_atr_multiplier, get_position_size_multiplier, get_stock_strategy
+    )
+
+    test_cases = [
+        # (symbol, expected_class, expected_rsi, expected_trailing, expected_atr, expected_strategy)
+        ('NVDA.x', 'stocks_high_vol_tech', 9, 0.12, 3.0, 'MOMENTUM'),
+        ('PLTR.x', 'stocks_high_vol_tech', 9, 0.12, 3.0, 'MOMENTUM'),
+        ('NFLX.x', 'stocks_high_vol_tech', 9, 0.12, 3.0, 'MOMENTUM'),
+        ('META.x', 'stocks_high_vol_tech', 9, 0.12, 3.0, 'MOMENTUM'),
+        ('AAPL.x', 'stocks_stable_tech', 14, 0.06, 2.25, 'MEAN_REVERSION'),
+        ('MSFT.x', 'stocks_stable_tech', 14, 0.06, 2.25, 'MEAN_REVERSION'),
+        ('ORCL.x', 'stocks_stable_tech', 14, 0.06, 2.25, 'MEAN_REVERSION'),
+        ('BA.x', 'stocks_industrial', 14, 0.09, 2.75, 'TREND_FOLLOWING'),
+        ('KO.x', 'stocks_defensive', 21, 0.04, 1.5, 'MEAN_REVERSION'),
+    ]
+
+    errors = []
+
+    for symbol, exp_class, exp_rsi, exp_trail, exp_atr, exp_strategy in test_cases:
+        asset_class = get_asset_class(symbol)
+        rsi_params = get_rsi_params(symbol)
+        trailing = get_trailing_stop_pct(symbol)
+        atr = get_atr_multiplier(symbol)
+        strategy = get_stock_strategy(symbol)
+
+        if asset_class != exp_class:
+            errors.append(f"{symbol}: class got {asset_class}, expected {exp_class}")
+        if rsi_params['period'] != exp_rsi:
+            errors.append(f"{symbol}: RSI got {rsi_params['period']}, expected {exp_rsi}")
+        if abs(trailing - exp_trail) > 0.001:
+            errors.append(f"{symbol}: trailing got {trailing}, expected {exp_trail}")
+        if abs(atr - exp_atr) > 0.001:
+            errors.append(f"{symbol}: ATR got {atr}, expected {exp_atr}")
+        if strategy != exp_strategy:
+            errors.append(f"{symbol}: strategy got {strategy}, expected {exp_strategy}")
+
+        print(f"  {symbol}: class={asset_class}, RSI={rsi_params['period']}, "
+              f"trail={trailing*100:.0f}%, ATR={atr}x, strategy={strategy}")
+
+    if errors:
+        print("\nERRORS:")
+        for e in errors:
+            print(f"  - {e}")
+        return False
+
+    print("\nPASSED")
+    return True
+
+
+def test_stock_market_hours():
+    """Test stock market hours detection."""
+    print("\n" + "=" * 60)
+    print("TEST: Stock Market Hours")
+    print("=" * 60)
+
+    from config.asset_class_params import (
+        is_stock_symbol, is_stock_market_open, should_force_close_stock
+    )
+
+    errors = []
+
+    # Test is_stock_symbol
+    stock_tests = [
+        ('NVDA.x', True),
+        ('AAPL.x', True),
+        ('BA.x', True),
+        ('BTCUSD', False),
+        ('EURUSD', False),
+        ('US500', False),
+    ]
+
+    for symbol, expected in stock_tests:
+        result = is_stock_symbol(symbol)
+        if result != expected:
+            errors.append(f"is_stock_symbol({symbol}): Expected {expected}, got {result}")
+        print(f"  is_stock_symbol({symbol}): {result}")
+
+    # Test market hours (Monday at different times)
+    market_tests = [
+        # (symbol, datetime, expected_open, description)
+        ('NVDA.x', datetime(2024, 1, 15, 15, 0), True, "Stock 15:00 UTC Mon (market open)"),
+        ('NVDA.x', datetime(2024, 1, 15, 13, 0), False, "Stock 13:00 UTC Mon (pre-market)"),
+        ('NVDA.x', datetime(2024, 1, 15, 22, 0), False, "Stock 22:00 UTC Mon (after hours)"),
+        ('NVDA.x', datetime(2024, 1, 13, 15, 0), False, "Stock 15:00 UTC Sat (weekend)"),
+        ('BTCUSD', datetime(2024, 1, 15, 13, 0), True, "Non-stock always returns True"),
+    ]
+
+    for symbol, test_time, expected, desc in market_tests:
+        result = is_stock_market_open(symbol, test_time)
+        status = "PASS" if result == expected else "FAIL"
+        print(f"  {status}: {desc} -> {result}")
+        if result != expected:
+            errors.append(f"{desc}: Expected {expected}, got {result}")
+
+    # Test force close
+    force_close_tests = [
+        # (symbol, datetime, expected, description)
+        ('NVDA.x', datetime(2024, 1, 15, 20, 30), False, "Stock 20:30 UTC (before force close)"),
+        ('NVDA.x', datetime(2024, 1, 15, 20, 50), True, "Stock 20:50 UTC (after 20:45 force close)"),
+        ('BTCUSD', datetime(2024, 1, 15, 20, 50), False, "Non-stock always returns False"),
+    ]
+
+    for symbol, test_time, expected, desc in force_close_tests:
+        result = should_force_close_stock(symbol, test_time)
+        status = "PASS" if result == expected else "FAIL"
+        print(f"  {status}: {desc} -> {result}")
+        if result != expected:
+            errors.append(f"{desc}: Expected {expected}, got {result}")
+
+    if errors:
+        print("\nERRORS:")
+        for e in errors:
+            print(f"  - {e}")
+        return False
+
+    print("\nPASSED")
+    return True
+
+
+def test_existing_params_unchanged():
+    """CRITICAL: Verify existing asset class params were NOT modified."""
+    print("\n" + "=" * 60)
+    print("TEST: Existing Parameters Unchanged")
+    print("=" * 60)
+
+    from config.asset_class_params import (
+        get_asset_class, get_rsi_params, get_trailing_stop_pct, get_atr_multiplier
+    )
+
+    # These are the EXACT values from before stock implementation
+    expected = {
+        'BTCUSD': ('crypto', 5, 0.20, 2.0),
+        'EURUSD': ('forex', 9, 0.05, 2.0),
+        'GBPJPY': ('forex', 9, 0.05, 2.5),  # Note: GBPJPY has special ATR
+        'XAUUSD': ('metals', 14, 0.08, 2.0),
+        'US500': ('indices_mean_reversion', 2, 0.035, 3.0),
+        'NAS100': ('indices_trend', 14, 0.035, 1.5),
+    }
+
+    errors = []
+
+    for symbol, (exp_class, exp_rsi, exp_trail, exp_atr) in expected.items():
+        asset_class = get_asset_class(symbol)
+        rsi_params = get_rsi_params(symbol)
+        trailing = get_trailing_stop_pct(symbol)
+        atr = get_atr_multiplier(symbol)
+
+        passed = True
+        if asset_class != exp_class:
+            passed = False
+            errors.append(f"{symbol}: class changed from {exp_class} to {asset_class}")
+        if rsi_params['period'] != exp_rsi:
+            passed = False
+            errors.append(f"{symbol}: RSI changed from {exp_rsi} to {rsi_params['period']}")
+        if abs(trailing - exp_trail) > 0.001:
+            passed = False
+            errors.append(f"{symbol}: trailing changed from {exp_trail} to {trailing}")
+        if abs(atr - exp_atr) > 0.001:
+            passed = False
+            errors.append(f"{symbol}: ATR changed from {exp_atr} to {atr}")
+
+        status = "PASS" if passed else "FAIL"
+        print(f"  {status}: {symbol} unchanged")
+
+    if errors:
+        print("\nERRORS:")
+        for e in errors:
+            print(f"  - {e}")
+        return False
+
+    print("\nPASSED")
+    return True
+
+
 def print_summary_table():
     """Print summary table of all asset class parameters."""
     print("\n" + "=" * 60)
@@ -338,7 +520,11 @@ def print_summary_table():
         get_atr_multiplier, get_position_size_multiplier, get_adx_params
     )
 
-    symbols = ['BTCUSD', 'EURUSD', 'GBPJPY', 'XAUUSD', 'XAGUSD', 'US500', 'US30', 'NAS100']
+    # Include stocks in the summary
+    symbols = [
+        'BTCUSD', 'EURUSD', 'GBPJPY', 'XAUUSD', 'XAGUSD', 'US500', 'US30', 'NAS100',
+        'NVDA.x', 'AAPL.x', 'BA.x', 'KO.x'
+    ]
 
     print(f"\n{'Symbol':<10} {'Class':<22} {'RSI':<8} {'Trail':<8} {'ATR':<6} {'Size':<6} {'ADX':<10}")
     print("-" * 80)
@@ -409,6 +595,25 @@ def main():
     except Exception as e:
         print(f"ERROR in trailing_stop_asset_class: {e}")
         results.append(("trailing_stop_asset_class", False))
+
+    # Stock-specific tests
+    try:
+        results.append(("stock_parameters", test_stock_parameters()))
+    except Exception as e:
+        print(f"ERROR in stock_parameters: {e}")
+        results.append(("stock_parameters", False))
+
+    try:
+        results.append(("stock_market_hours", test_stock_market_hours()))
+    except Exception as e:
+        print(f"ERROR in stock_market_hours: {e}")
+        results.append(("stock_market_hours", False))
+
+    try:
+        results.append(("existing_params_unchanged", test_existing_params_unchanged()))
+    except Exception as e:
+        print(f"ERROR in existing_params_unchanged: {e}")
+        results.append(("existing_params_unchanged", False))
 
     # Print summary table
     try:
