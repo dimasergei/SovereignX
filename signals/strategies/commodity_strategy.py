@@ -36,27 +36,13 @@ class CommodityStrategy(BaseStrategy):
 
     def should_trade_now(self, symbol: str, current_time: datetime) -> bool:
         """
-        Commodities trade most of the day.
+        Commodities follow futures hours.
 
-        Oil: 6:00 AM - 5:00 PM EST
-        Metals: Nearly 24 hours (skip 5:00-6:00 PM EST)
+        Oil/Metals: Sunday 6 PM ET to Friday 5 PM ET
         """
-        hour = current_time.hour + current_time.minute / 60
-
-        # Skip weekends
-        if current_time.weekday() >= 5:
-            return False
-
-        # Skip the brief close period (5:00-6:00 PM EST)
-        if 17.0 <= hour < 18.0:
-            return False
-
-        # Oil: 6:00 AM - 5:00 PM
-        if 'WTI' in symbol or 'BRENT' in symbol:
-            return 6.0 <= hour <= 17.0
-
-        # Metals: nearly 24 hours
-        return True
+        # Use core market hours check for consistency
+        from core.market_hours import is_market_open
+        return is_market_open(symbol, current_time)
 
     def generate_signal(
         self,

@@ -40,21 +40,11 @@ class ForexStrategy(BaseStrategy):
         """
         Forex trades during London, NY sessions, and off-hours for ranging.
 
-        Returns True during:
-        - London: 03:00-05:00 EST
-        - NY: 09:30-11:30 EST
-        - Off-hours: For mean reversion only
+        Forex hours: Sunday 5 PM ET to Friday 5 PM ET
         """
-        hour = current_time.hour
-        minute = current_time.minute
-        time_decimal = hour + minute / 60
-
-        # Skip weekends
-        if current_time.weekday() >= 5:
-            return False
-
-        # Always allow - strategy selection is time-based
-        return True
+        # Use core market hours check for consistency
+        from core.market_hours import is_market_open
+        return is_market_open(symbol, current_time)
 
     def generate_signal(
         self,

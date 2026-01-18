@@ -38,18 +38,12 @@ class IndexStrategy(BaseStrategy):
 
     def should_trade_now(self, symbol: str, current_time: datetime) -> bool:
         """
-        Indices trade extended hours.
-
-        4:00 AM - 8:00 PM EST
+        US Index futures: Sunday 6 PM ET to Friday 5 PM ET
+        International indices: Specific hours per exchange
         """
-        hour = current_time.hour + current_time.minute / 60
-
-        # Skip weekends
-        if current_time.weekday() >= 5:
-            return False
-
-        # 4:00 AM - 8:00 PM EST
-        return 4.0 <= hour <= 20.0
+        # Use core market hours check for consistency
+        from core.market_hours import is_market_open
+        return is_market_open(symbol, current_time)
 
     def generate_signal(
         self,
