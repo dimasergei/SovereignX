@@ -29,6 +29,30 @@ from typing import List, Dict, Any
 # Add current directory to path
 sys.path.insert(0, str(Path(__file__).parent))
 
+# Fix Windows console Unicode encoding
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+
+
+def print_banner(paper_mode: bool = False, accounts: list = None):
+    """Print the Sovereign V5 ASCII art banner."""
+    mode = "PAPER TRADING" if paper_mode else "LIVE TRADING"
+    account_info = f"{len(accounts)} account(s)" if accounts else "all accounts"
+    print(r"""
+╔══════════════════════════════════════════════════════════════════════════════╗
+║  ███████╗ ██████╗ ██╗   ██╗███████╗██████╗ ███████╗██╗ ██████╗ ███╗   ██╗    ║
+║  ██╔════╝██╔═══██╗██║   ██║██╔════╝██╔══██╗██╔════╝██║██╔════╝ ████╗  ██║    ║
+║  ███████╗██║   ██║██║   ██║█████╗  ██████╔╝█████╗  ██║██║  ███╗██╔██╗ ██║    ║
+║  ╚════██║██║   ██║╚██╗ ██╔╝██╔══╝  ██╔══██╗██╔══╝  ██║██║   ██║██║╚██╗██║    ║
+║  ███████║╚██████╔╝ ╚████╔╝ ███████╗██║  ██║███████╗██║╚██████╔╝██║ ╚████║    ║
+║  ╚══════╝ ╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═╝╚══════╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝ V5 ║
+╠══════════════════════════════════════════════════════════════════════════════╣""")
+    print(f"║{f'MULTI-ACCOUNT LAUNCHER - {mode}':^78}║")
+    print(f"║{f'Starting {account_info}':^78}║")
+    print("╚══════════════════════════════════════════════════════════════════════════════╝")
+    print()
+
 
 # Account configurations
 ACCOUNTS = [
@@ -295,6 +319,9 @@ Account Configs:
     if not selected_accounts:
         logger.error("No accounts selected")
         sys.exit(1)
+
+    # Print banner
+    print_banner(paper_mode=args.paper, accounts=selected_accounts)
 
     # Verify config files exist
     missing_configs = []

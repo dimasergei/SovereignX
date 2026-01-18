@@ -77,32 +77,61 @@ def is_market_open(symbol: str, current_time: Optional[datetime] = None) -> bool
             logger.debug(f"[{symbol}] Market open: True (forex)")
         return is_open
 
-    # Index symbols - specific trading hours
-    index_symbols = {
-        'NAS100': (9, 30, 16, 0),   # NASDAQ: 9:30 AM - 4:00 PM ET
-        'SPX500': (9, 30, 16, 0),   # S&P 500: 9:30 AM - 4:00 PM ET
-        'US500': (9, 30, 16, 0),    # S&P 500 alt name
-        'US30': (9, 30, 16, 0),     # Dow Jones
-        'DJ30': (9, 30, 16, 0),     # Dow Jones alt name
-        'US100': (9, 30, 16, 0),    # NASDAQ alt name
+    # Index CFDs/Futures - follow futures hours (Sunday 6 PM ET to Friday 5 PM ET)
+    # Most CFD brokers offer index futures, not cash indices
+    us_index_symbols = ['NAS100', 'SPX500', 'US500', 'US30', 'DJ30', 'US100']
+
+    # Check if US index (futures hours)
+    for idx_name in us_index_symbols:
+        if idx_name in symbol_upper or symbol_upper.startswith(idx_name.replace('.X', '')):
+            is_open = _is_us_index_futures_open(current_time)
+            if not is_open:
+                logger.debug(f"[{symbol}] Market closed: outside US index futures hours")
+            else:
+                logger.debug(f"[{symbol}] Market open: True (US index futures)")
+            return is_open
+
+    # International indices - specific trading hours (still use cash hours as reference)
+    intl_index_symbols = {
         'UK100': (3, 0, 11, 30),    # FTSE 100: 3:00 AM - 11:30 AM ET (8am-4:30pm London)
         'GER40': (3, 0, 11, 30),    # DAX: 3:00 AM - 11:30 AM ET (9am-5:30pm Frankfurt)
         'DE40': (3, 0, 11, 30),     # DAX alt name
         'FRA40': (3, 0, 11, 30),    # CAC 40
         'JP225': (19, 0, 1, 0),     # Nikkei: overnight ET (9am-3pm Tokyo next day)
         'JPN225': (19, 0, 1, 0),    # Nikkei alt name
+        'JAP225': (19, 0, 1, 0),    # Nikkei alt name (GFT)
         'AUS200': (18, 0, 0, 0),    # ASX 200: 6pm-midnight ET (10am-4pm Sydney next day)
         'HK50': (21, 30, 4, 0),     # Hang Seng: overnight ET
     }
 
-    for idx_name, hours in index_symbols.items():
+    for idx_name, hours in intl_index_symbols.items():
         if idx_name in symbol_upper or symbol_upper.startswith(idx_name.replace('.X', '')):
-            is_open = _is_index_open(current_time, hours)
+            is_open = _is_intl_index_open(current_time, hours)
             if not is_open:
                 logger.debug(f"[{symbol}] Market closed: outside index trading hours")
             else:
                 logger.debug(f"[{symbol}] Market open: True (index)")
             return is_open
+
+    # US Stocks - 9:30 AM to 4:00 PM ET weekdays only
+    stock_symbols = ['AAPL', 'MSFT', 'NVDA', 'META', 'AMZN', 'TSLA', 'NFLX', 'BA', 'KO', 'ORCL', 'PLTR']
+    for stock in stock_symbols:
+        if symbol_upper.startswith(stock):
+            is_open = _is_us_stock_open(current_time)
+            if not is_open:
+                logger.debug(f"[{symbol}] Market closed: outside US stock market hours")
+            else:
+                logger.debug(f"[{symbol}] Market open: True (US stock)")
+            return is_open
+
+    # Commodities (Oil) - follow futures hours like indices
+    if 'WTI' in symbol_upper or 'BRENT' in symbol_upper or 'OIL' in symbol_upper:
+        is_open = _is_us_index_futures_open(current_time)
+        if not is_open:
+            logger.debug(f"[{symbol}] Market closed: outside oil futures hours")
+        else:
+            logger.debug(f"[{symbol}] Market open: True (oil futures)")
+        return is_open
 
     # Default: assume forex hours for unknown symbols
     logger.debug(f"[{symbol}] Unknown symbol, using forex hours")
@@ -133,9 +162,34 @@ def _is_forex_open(et_time: datetime) -> bool:
     return True
 
 
-def _is_index_open(et_time: datetime, hours: tuple) -> bool:
+def _is_us_index_futures_open(et_time: datetime) -> bool:
     """
-    Check if an index is within trading hours.
+    Check if US index futures market is open.
+    US Index Futures (ES, NQ, YM): Sunday 6 PM ET to Friday 5 PM ET.
+    (with brief daily maintenance breaks which we ignore)
+    """
+    weekday = et_time.weekday()  # 0=Monday, 6=Sunday
+    hour = et_time.hour
+    minute = et_time.minute
+
+    # Friday after 5pm ET - closed
+    if weekday == 4 and (hour > 17 or (hour == 17 and minute > 0)):
+        return False
+
+    # Saturday - closed
+    if weekday == 5:
+        return False
+
+    # Sunday before 6pm ET - closed (futures open at 6 PM, not 5 PM like forex)
+    if weekday == 6 and hour < 18:
+        return False
+
+    return True
+
+
+def _is_intl_index_open(et_time: datetime, hours: tuple) -> bool:
+    """
+    Check if an international index is within trading hours.
 
     Args:
         et_time: Current time in Eastern
@@ -144,7 +198,7 @@ def _is_index_open(et_time: datetime, hours: tuple) -> bool:
     open_hour, open_min, close_hour, close_min = hours
     weekday = et_time.weekday()
 
-    # Indices don't trade on weekends
+    # International indices don't trade on weekends
     if weekday >= 5:  # Saturday or Sunday
         return False
 
@@ -159,6 +213,24 @@ def _is_index_open(et_time: datetime, hours: tuple) -> bool:
     else:
         # Normal session: open AM to close PM
         return open_minutes <= current_minutes < close_minutes
+
+
+def _is_us_stock_open(et_time: datetime) -> bool:
+    """
+    Check if US stock market is open.
+    US Stocks: 9:30 AM to 4:00 PM ET, weekdays only.
+    """
+    weekday = et_time.weekday()
+
+    # Stocks don't trade on weekends
+    if weekday >= 5:  # Saturday or Sunday
+        return False
+
+    current_minutes = et_time.hour * 60 + et_time.minute
+    open_minutes = 9 * 60 + 30   # 9:30 AM
+    close_minutes = 16 * 60      # 4:00 PM
+
+    return open_minutes <= current_minutes < close_minutes
 
 
 def get_next_market_open(symbol: str, current_time: Optional[datetime] = None) -> Optional[datetime]:
