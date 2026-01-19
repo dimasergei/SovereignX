@@ -54,6 +54,9 @@ from bots.base_bot import BaseTradingBot
 from signals.ict_strategy import ICTStrategy, ICTSignal
 from core.ict_state import ICTState
 from config.trading_constants import TRAILING_STOP_ENABLED, RANGE_MAX_HOLD_HOURS
+from config.asset_class_params import get_asset_class
+
+import numpy as np
 
 
 # Default configuration (used if no config file provided)
@@ -364,6 +367,61 @@ class GFTBot(BaseTradingBot):
 
         # Track trades today for logging
         self._trades_executed_today = 0
+
+    def _calculate_atr_for_symbol(self, symbol: str, period: int = 14) -> float:
+        """
+        Calculate ATR for a symbol using M5 bars.
+
+        This is used for forex ATR-based trailing stops per research:
+        "Forex: 33-40% of daily ATR for trailing"
+
+        Args:
+            symbol: Trading symbol
+            period: ATR period (default 14)
+
+        Returns:
+            ATR value or 0 if unable to calculate
+        """
+        if not self.connector:
+            return 0.0
+
+        try:
+            # Fetch enough bars for ATR calculation (period + buffer)
+            bars_needed = period + 10
+            rates = self.connector.get_rates(symbol, 'M5', bars_needed)
+
+            if rates is None or len(rates) < period + 1:
+                return 0.0
+
+            # Convert to arrays
+            if hasattr(rates, 'to_dict'):
+                # DataFrame
+                high = rates['high'].values
+                low = rates['low'].values
+                close = rates['close'].values
+            else:
+                # List of dicts
+                high = np.array([r.get('high', r.get('High', 0)) for r in rates])
+                low = np.array([r.get('low', r.get('Low', 0)) for r in rates])
+                close = np.array([r.get('close', r.get('Close', 0)) for r in rates])
+
+            # Calculate True Range
+            # TR = max(high - low, abs(high - prev_close), abs(low - prev_close))
+            prev_close = np.roll(close, 1)
+            prev_close[0] = close[0]
+
+            tr1 = high - low
+            tr2 = np.abs(high - prev_close)
+            tr3 = np.abs(low - prev_close)
+            tr = np.maximum(np.maximum(tr1, tr2), tr3)
+
+            # Simple ATR (average of last period TRs)
+            atr = np.mean(tr[-period:])
+            return float(atr)
+
+        except Exception as e:
+            logging.getLogger(__name__).debug(f"Error calculating ATR for {symbol}: {e}")
+            return 0.0
 
     def _init_connection(self):
         """Initialize MT5 connection (connects for data in paper mode, skips execution)."""
@@ -1149,7 +1207,12 @@ class GFTBot(BaseTradingBot):
 
                 # Update trailing stop
                 if TRAILING_STOP_ENABLED:
-                    new_stop = self.trailing_stop_manager.update(symbol, current_price)
+                    # For forex, compute fresh ATR for ATR-based trailing
+                    atr_value = 0.0
+                    if self.trailing_stop_manager.is_atr_based(symbol):
+                        atr_value = self._calculate_atr_for_symbol(symbol)
+
+                    new_stop = self.trailing_stop_manager.update(symbol, current_price, atr=atr_value)
 
                     if new_stop and new_stop != current_sl:
                         # Modify order with new stop loss
@@ -1223,7 +1286,8 @@ class GFTBot(BaseTradingBot):
         direction: str = None,
         entry_price: float = None,
         stop_loss: float = None,
-        strategy: str = None
+        strategy: str = None,
+        atr: float = 0.0
     ):
         """
         Track when a position was opened for time-based exits and trailing stops.
@@ -1235,6 +1299,7 @@ class GFTBot(BaseTradingBot):
             entry_price: Entry price
             stop_loss: Initial stop loss
             strategy: Strategy name for time-based exit rules
+            atr: ATR value for forex ATR-based trailing (0 to auto-calculate)
         """
         self._position_open_times[ticket] = datetime.now()
 
@@ -1243,11 +1308,23 @@ class GFTBot(BaseTradingBot):
 
         # Register with trailing stop manager
         if symbol and direction and entry_price and stop_loss:
+            # For forex, calculate ATR if not provided (for ATR-based trailing)
+            position_atr = atr
+            if position_atr == 0 and symbol:
+                asset_class = get_asset_class(symbol)
+                if asset_class == 'forex':
+                    position_atr = self._calculate_atr_for_symbol(symbol)
+                    if position_atr > 0:
+                        logging.getLogger(__name__).debug(
+                            f"[{symbol}] ATR for forex trailing: {position_atr:.5f}"
+                        )
+
             self.trailing_stop_manager.register_position(
                 symbol=symbol,
                 direction=direction,
                 entry_price=entry_price,
-                initial_stop=stop_loss
+                initial_stop=stop_loss,
+                atr=position_atr
             )
 
     def _cleanup_closed_positions(self):

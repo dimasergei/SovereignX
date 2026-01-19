@@ -1,16 +1,22 @@
 """
 Forex Strategy - Session breakouts + ranging RSI momentum.
 
+Research-based parameters:
+- RSI(9) for momentum (Research: "RSI 7-9 provides sufficient responsiveness while filtering noise")
+- 200 EMA trend filter (only longs above, shorts below)
+- ADX < 20 for ranging market RSI momentum
+- RSI 50-level crossover (not 30/70 mean reversion - negative EV in forex)
+
 Trading approaches:
-1. London/NY kill zones: Session breakouts
+1. London/NY kill zones: Session breakouts with 200 EMA filter
 2. Ranging markets (ADX < 20): RSI 50-level momentum crossover
-   (Research shows RSI 30/70 mean reversion produces negative returns in forex)
 """
 
 import logging
 from datetime import datetime
 from typing import Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from .base_strategy import BaseStrategy, LimitOrderSignal
@@ -20,12 +26,22 @@ from config.symbols import price_to_pips
 logger = logging.getLogger(__name__)
 
 
+# Research-based RSI period for forex (7-9 is optimal)
+FOREX_RSI_PERIOD = 9
+
+
 class ForexStrategy(BaseStrategy):
     """
     Forex strategy optimized for major and cross pairs.
 
-    Kill Zone Breakouts (London 03:00-05:00 EST, NY 09:30-11:30 EST):
+    Research-based parameters:
+    - RSI(9): "RSI 7-9 provides sufficient responsiveness while filtering noise"
+    - 200 EMA trend filter: Only longs above, shorts below
+    - ADX < 20: Safe for RSI momentum in ranging markets
+
+    Kill Zone Breakouts (London 02:00-07:00 EST, NY 08:00-15:00 EST):
     - Trade Asian range breakouts with momentum confirmation
+    - 200 EMA trend filter enforced
     - Use limit orders just beyond range with buffer
 
     Ranging Markets (ADX < 20):
@@ -37,6 +53,8 @@ class ForexStrategy(BaseStrategy):
     def __init__(self):
         super().__init__('forex')
         self.params = FOREX_PARAMS
+        # Override RSI period to 9 for forex per research
+        self.rsi_period = FOREX_RSI_PERIOD
 
     def should_trade_now(self, symbol: str, current_time: datetime) -> bool:
         """
@@ -44,9 +62,41 @@ class ForexStrategy(BaseStrategy):
 
         Forex hours: Sunday 5 PM ET to Friday 5 PM ET
         """
-        # Use core market hours check for consistency
         from core.market_hours import is_market_open
         return is_market_open(symbol, current_time)
+
+    def _calculate_rsi(self, df: pd.DataFrame, period: int = FOREX_RSI_PERIOD) -> float:
+        """
+        Calculate RSI with forex-optimized period (9).
+
+        Research: "RSI 7-9 provides sufficient responsiveness while filtering noise"
+        """
+        close = df['close'].values
+        if len(close) < period + 1:
+            return 50.0
+
+        delta = np.diff(close)
+        gains = np.where(delta > 0, delta, 0)
+        losses = np.where(delta < 0, -delta, 0)
+
+        # Wilder's smoothing
+        avg_gain = np.mean(gains[:period])
+        avg_loss = np.mean(losses[:period])
+        for i in range(period, len(gains)):
+            avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+            avg_loss = (avg_loss * (period - 1) + losses[i]) / period
+
+        if avg_loss == 0:
+            return 100.0
+
+        rs = avg_gain / avg_loss
+        return 100 - (100 / (1 + rs))
+
+    def _calculate_ema200(self, df: pd.DataFrame) -> float:
+        """Calculate 200 EMA for trend filter."""
+        if len(df) < 200:
+            return df['close'].iloc[-1]
+        return df['close'].ewm(span=200, adjust=False).mean().iloc[-1]
 
     def generate_signal(
         self,
@@ -55,16 +105,20 @@ class ForexStrategy(BaseStrategy):
         regime: Dict
     ) -> Optional[LimitOrderSignal]:
         """Generate forex signal based on time and regime."""
-        if df is None or len(df) < 100:
+        if df is None or len(df) < 200:  # Need 200 bars for EMA filter
             return None
 
         current_time = datetime.now()
         hour = current_time.hour + current_time.minute / 60
 
-        # AGGRESSIVE: Expanded session hours for breakouts
+        # Calculate 200 EMA for trend filter
+        ema200 = self._calculate_ema200(df)
+        price = df['close'].iloc[-1]
+
+        # Expanded session hours for breakouts
         # London: 02:00-07:00, NY: 08:00-15:00
         if 2.0 <= hour <= 7.0 or 8.0 <= hour <= 15.0:
-            signal = self._breakout_signal(symbol, df, regime)
+            signal = self._breakout_signal(symbol, df, regime, ema200)
             if signal:
                 return signal
 
@@ -73,7 +127,7 @@ class ForexStrategy(BaseStrategy):
         # Instead use RSI 50 crossover for momentum in ranges
         adx = regime.get('adx', 50)
         if adx < 20 and self.params.get('allow_off_hours', True):
-            return self._rsi_momentum_signal(symbol, df, regime)
+            return self._rsi_momentum_signal(symbol, df, regime, ema200)
 
         return None
 
@@ -81,44 +135,61 @@ class ForexStrategy(BaseStrategy):
         self,
         symbol: str,
         df: pd.DataFrame,
-        regime: Dict
+        regime: Dict,
+        ema200: float
     ) -> Optional[LimitOrderSignal]:
         """
-        Generate Asian range breakout signal.
+        Generate Asian range breakout signal with 200 EMA trend filter.
 
         Entry: Limit order just beyond Asian range
         SL: Opposite side of range + buffer
         TP: 1.5x range size
+
+        CRITICAL: 200 EMA trend filter enforced
+        - Only BUY if price > 200 EMA
+        - Only SELL if price < 200 EMA
         """
         # Get Asian range (last 60 M5 candles = 5 hours)
         asian_high = df['high'].tail(60).max()
         asian_low = df['low'].tail(60).min()
         asian_range = asian_high - asian_low
 
-        # Validate range (15-60 pips for major pairs)
-        min_range = self.params.get('min_range_pips', 15) * 0.0001
-        max_range = self.params.get('max_range_pips', 60) * 0.0001
+        # Validate range (8-100 pips for major pairs)
+        min_range = self.params.get('min_range_pips', 8) * 0.0001
+        max_range = self.params.get('max_range_pips', 100) * 0.0001
 
         if not (min_range <= asian_range <= max_range):
             return None
 
         price = df['close'].iloc[-1]
         atr = self._calculate_atr(df)
-        buffer = self.params.get('breakout_buffer_pips', 3) * 0.0001
+        buffer = self.params.get('breakout_buffer_pips', 2) * 0.0001
 
         # Determine breakout direction based on recent momentum
         recent_close = df['close'].tail(6)  # Last 30 min
         momentum = (recent_close.iloc[-1] - recent_close.iloc[0]) / asian_range
 
-        # AGGRESSIVE: Lower momentum threshold (was 0.3)
+        # Lower momentum threshold (0.15)
         if momentum > 0.15:  # Bullish momentum
+            # === 200 EMA TREND FILTER ===
+            # Research: "only take longs when price > 200 EMA"
+            if price < ema200:
+                logger.debug(f"[{symbol}] Bullish breakout blocked - price {price:.5f} < 200 EMA {ema200:.5f}")
+                return None
+
             entry = asian_high + buffer
             sl = asian_low - (atr * 0.5)
             tp = entry + (asian_range * self.params.get('tp_multiplier', 1.2))
             direction = 'BUY'
-            confidence = min(1.0, abs(momentum) * 2)  # Scale up confidence
+            confidence = min(1.0, abs(momentum) * 2)
 
         elif momentum < -0.15:  # Bearish momentum
+            # === 200 EMA TREND FILTER ===
+            # Research: "only take shorts when price < 200 EMA"
+            if price > ema200:
+                logger.debug(f"[{symbol}] Bearish breakout blocked - price {price:.5f} > 200 EMA {ema200:.5f}")
+                return None
+
             entry = asian_low - buffer
             sl = asian_high + (atr * 0.5)
             tp = entry - (asian_range * self.params.get('tp_multiplier', 1.2))
@@ -143,30 +214,31 @@ class ForexStrategy(BaseStrategy):
             strategy='forex_breakout',
             regime='breakout',
             confidence=confidence,
-            reason=f"Asian range breakout {direction}, range={price_to_pips(symbol, asian_range):.1f}pips"
+            reason=f"Asian range breakout {direction}, range={price_to_pips(symbol, asian_range):.1f}pips, 200EMA filter passed"
         )
 
     def _rsi_momentum_signal(
         self,
         symbol: str,
         df: pd.DataFrame,
-        regime: Dict
+        regime: Dict,
+        ema200: float
     ) -> Optional[LimitOrderSignal]:
         """
-        Generate RSI 50-level momentum crossover signal.
+        Generate RSI(9) 50-level momentum crossover signal with 200 EMA filter.
 
         Only fires in ranging markets (ADX < 20).
-        BUY: RSI crosses above 50 (bullish momentum)
-        SELL: RSI crosses below 50 (bearish momentum)
+        BUY: RSI crosses above 50 AND price > 200 EMA (bullish momentum)
+        SELL: RSI crosses below 50 AND price < 200 EMA (bearish momentum)
 
         Research shows this outperforms RSI 30/70 mean reversion in forex.
         """
         if len(df) < 20:
             return None
 
-        # Calculate RSI for last 2 bars to detect crossover
-        rsi_current = self._calculate_rsi(df)
-        rsi_prev = self._calculate_rsi(df.iloc[:-1])
+        # Calculate RSI(9) for last 2 bars to detect crossover
+        rsi_current = self._calculate_rsi(df, period=FOREX_RSI_PERIOD)
+        rsi_prev = self._calculate_rsi(df.iloc[:-1], period=FOREX_RSI_PERIOD)
 
         price = df['close'].iloc[-1]
         atr = self._calculate_atr(df)
@@ -178,6 +250,11 @@ class ForexStrategy(BaseStrategy):
 
         # RSI crosses above 50 - bullish momentum
         if rsi_prev < 50 and rsi_current >= 50:
+            # === 200 EMA TREND FILTER ===
+            if price < ema200:
+                logger.debug(f"[{symbol}] RSI bullish crossover blocked - price {price:.5f} < 200 EMA {ema200:.5f}")
+                return None
+
             entry = price + (atr * 0.1)  # Slight buffer above current price
             sl = recent_low - (atr * 0.5)
             tp = entry + (range_size * 0.4)  # Target 40% of range
@@ -197,13 +274,18 @@ class ForexStrategy(BaseStrategy):
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('forex_expiry_minutes', 45),
                 strategy='forex_rsi_momentum',
-                regime=regime.get('regime', 'ranging'),  # Use actual regime from detector
+                regime=regime.get('regime', 'ranging'),
                 confidence=confidence,
-                reason=f"RSI crossed above 50 ({rsi_prev:.1f}->{rsi_current:.1f}), ADX={regime.get('adx', 0):.1f}"
+                reason=f"RSI(9) crossed above 50 ({rsi_prev:.1f}->{rsi_current:.1f}), price > 200 EMA, ADX={regime.get('adx', 0):.1f}"
             )
 
         # RSI crosses below 50 - bearish momentum
         if rsi_prev > 50 and rsi_current <= 50:
+            # === 200 EMA TREND FILTER ===
+            if price > ema200:
+                logger.debug(f"[{symbol}] RSI bearish crossover blocked - price {price:.5f} > 200 EMA {ema200:.5f}")
+                return None
+
             entry = price - (atr * 0.1)  # Slight buffer below current price
             sl = recent_high + (atr * 0.5)
             tp = entry - (range_size * 0.4)  # Target 40% of range
@@ -223,9 +305,9 @@ class ForexStrategy(BaseStrategy):
                 lot_size=0,
                 expiry_minutes=LIMIT_ORDER.get('forex_expiry_minutes', 45),
                 strategy='forex_rsi_momentum',
-                regime=regime.get('regime', 'ranging'),  # Use actual regime from detector
+                regime=regime.get('regime', 'ranging'),
                 confidence=confidence,
-                reason=f"RSI crossed below 50 ({rsi_prev:.1f}->{rsi_current:.1f}), ADX={regime.get('adx', 0):.1f}"
+                reason=f"RSI(9) crossed below 50 ({rsi_prev:.1f}->{rsi_current:.1f}), price < 200 EMA, ADX={regime.get('adx', 0):.1f}"
             )
 
         return None

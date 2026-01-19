@@ -21,6 +21,7 @@ from config.strategy_params import (
     POSITION_LIMITS,
     SPREAD_CONFIG,
 )
+from config.asset_class_params import get_position_size_multiplier, get_atr_multiplier
 from signals.regime_detector import RegimeDetector
 from signals.strategies import (
     LimitOrderSignal,
@@ -342,35 +343,30 @@ class StrategyEngine:
             # Stocks, indices, commodities
             lot_size = risk_amount / (sl_distance * pip_value)
 
-        # GBPJPY SPECIAL HANDLING
-        # Research: "Reduce position 30-50%, widen stops to 2.5-3.0x ATR"
-        # GBPJPY is one of the most volatile pairs with frequent 100+ pip swings
-        symbol_upper = signal.symbol.upper()
-        if 'GBPJPY' in symbol_upper:
+        # DYNAMIC POSITION SIZE MULTIPLIERS
+        # Applies all PAIR_POSITION_MULTIPLIERS from asset_class_params.py:
+        # - GBPJPY: 0.5 (50% reduction) - "The Beast"
+        # - EURJPY: 0.8 (20% reduction) - Cross pair
+        # - XAGUSD: 0.5 (50% reduction) - Silver more volatile than gold
+        # - NVDA/PLTR/NFLX/META: 0.75 (25% reduction) - High-vol tech
+        # - BA: 0.6 (40% reduction) - Industrial tail risk
+        # - KO: 1.5 (50% increase) - Defensive can size up
+        # Also applies asset class base multipliers (e.g., NAS100 = 0.75)
+        position_multiplier = get_position_size_multiplier(signal.symbol)
+        if position_multiplier != 1.0:
             original_lot = lot_size
-            lot_size = lot_size * 0.5  # 50% reduction
-            logger.info(
-                f"[{signal.symbol}] GBPJPY size reduced 50%: {original_lot:.2f} -> {lot_size:.2f} lots"
-            )
-
-        # SILVER (XAGUSD) SPECIAL HANDLING
-        # Research: "Silver position size should be 50% of gold due to higher volatility"
-        # Silver ATR is typically 2-3x higher relative to price than gold
-        if 'XAG' in symbol_upper:
-            original_lot = lot_size
-            lot_size = lot_size * 0.5  # 50% reduction
-            logger.info(
-                f"[{signal.symbol}] Silver size reduced 50%: {original_lot:.2f} -> {lot_size:.2f} lots"
-            )
-
-        # NAS100 POSITION SIZE REDUCTION
-        # Research: "NAS100 75-80% position size due to 2.8% higher volatility"
-        if 'NAS100' in symbol_upper or 'US100' in symbol_upper:
-            original_lot = lot_size
-            lot_size = lot_size * 0.75  # 25% reduction
-            logger.info(
-                f"[{signal.symbol}] NAS100 size reduced 25%: {original_lot:.2f} -> {lot_size:.2f} lots"
-            )
+            lot_size = lot_size * position_multiplier
+            reduction_pct = (1.0 - position_multiplier) * 100
+            if position_multiplier < 1.0:
+                logger.info(
+                    f"[{signal.symbol}] Position size reduced {reduction_pct:.0f}%: "
+                    f"{original_lot:.2f} -> {lot_size:.2f} lots (multiplier={position_multiplier})"
+                )
+            else:
+                logger.info(
+                    f"[{signal.symbol}] Position size increased {-reduction_pct:.0f}%: "
+                    f"{original_lot:.2f} -> {lot_size:.2f} lots (multiplier={position_multiplier})"
+                )
 
         # Clamp to valid range
         lot_size = max(min_lot, min(max_lot, lot_size))
