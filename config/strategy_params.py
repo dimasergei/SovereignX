@@ -92,7 +92,11 @@ FOREX_PARAMS = {
     # Mean reversion settings - LOOSENED
     'rsi_oversold': 40,            # Was 30
     'rsi_overbought': 60,          # Was 70
-    'min_rr': 1.2,                 # Was 1.5
+    'min_rr': 2.0,                 # Research: 1:2 minimum R:R for forex
+
+    # EMA settings (Research: 8/21 EMA for signals)
+    'fast_ema': 8,
+    'slow_ema': 21,
 }
 
 # =============================================================================
