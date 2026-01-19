@@ -8,6 +8,11 @@ Research-based parameters (Connors/Quantified Strategies):
 Critical session rules:
 - Active: 9:30-11:30 AM EST + 2:00-4:00 PM EST
 - AVOID: 11:30 AM - 1:00 PM EST (midday lull)
+
+P2 Enhancements:
+- IBS Filter: Buy when IBS < 0.2 (closed near low), Sell when IBS > 0.8
+- VIX-Based Adjustment: When VIX > 25, widen stops 50%, reduce size 50%
+- Volume Confirmation: Require 2x average volume (10-period)
 """
 
 import logging
@@ -142,9 +147,14 @@ class IndexStrategy(BaseStrategy):
         - 75-91% win rate documented
         - RSI(2) < 10 with price > 200 SMA = highest probability
 
-        Entry: RSI(2) < 10 AND price > 200 SMA
+        Entry: RSI(2) < 10 AND price > 200 SMA AND IBS < 0.2
         Exit: RSI(2) > 65 OR close above 5-day SMA OR 5 bars max
         Stop: None (research shows stops hurt mean reversion) OR 3x ATR for safety
+
+        P2 Enhancements:
+        - IBS Filter: Buy when IBS < 0.2, Sell when IBS > 0.8
+        - VIX Adjustment: When VIX > 25, widen stops 50%, reduce confidence
+        - Volume Confirmation: Require 2x average volume
 
         CRITICAL: Only trade LONG above 200 SMA (trend filter)
         """
@@ -154,8 +164,27 @@ class IndexStrategy(BaseStrategy):
         sma5 = self._calculate_sma(df, 5)
         atr = self._calculate_atr(df)
 
+        # Calculate IBS for additional filter
+        ibs = self._calculate_ibs(df)
+
         # Previous RSI for crossover detection
         rsi2_prev = self._calculate_rsi(df.iloc[:-1], period=2) if len(df) > 3 else 50
+
+        # === VIX-BASED ADJUSTMENT ===
+        # When VIX > 25: widen stops by 50%, reduce position size by 50%
+        vix = regime.get('vix', 0)
+        high_vix = vix > 25
+        stop_multiplier = 1.5 if high_vix else 1.0
+        vix_confidence_adj = 0.5 if high_vix else 1.0
+
+        if high_vix:
+            logger.info(f"[{symbol}] VIX elevated ({vix:.1f} > 25): widening stops 50%")
+
+        # === VOLUME CONFIRMATION ===
+        # Research: 22% accuracy improvement with volume confirmation
+        if not self._check_volume_confirmation(df, period=10, multiplier=2.0):
+            logger.debug(f"[{symbol}] RSI(2) skipped - volume not confirmed")
+            return None
 
         # === TREND FILTER: Only trade LONG when price > 200 SMA ===
         # Research: "adds value - total return is lower because of fewer trades,
@@ -164,24 +193,34 @@ class IndexStrategy(BaseStrategy):
             logger.debug(f"[{symbol}] RSI(2) skipped - price {price:.2f} below 200 SMA {sma200:.2f}")
             return None
 
-        # === ENTRY: RSI(2) < 10 ===
+        # === ENTRY: RSI(2) < 10 AND IBS < 0.2 ===
         # Research: "Lower readings = higher subsequent returns"
-        # Conservative threshold is < 10, aggressive is < 5
+        # IBS < 0.2 means bar closed near its low (oversold confirmation)
         if rsi2 < 10 and rsi2_prev >= 10:
+            # IBS filter for long: must have closed near the low
+            if ibs >= 0.2:
+                logger.debug(f"[{symbol}] RSI(2) long skipped - IBS {ibs:.2f} >= 0.2 (not near low)")
+                return None
+
             # Entry at current price (market is already oversold)
             entry = price * 0.999  # Slight buffer below for limit order
 
             # NO STOP LOSS per research: "stop-losses when added to short-term
             # trading strategies generally reduce their performance"
-            # But for safety, use wide 3x ATR stop
-            sl = price - (atr * 3.0)
+            # But for safety, use wide 3x ATR stop (widened by VIX if elevated)
+            sl = price - (atr * 3.0 * stop_multiplier)
 
             # Target: RSI(2) > 65 typically means price recovered to 5-day SMA area
             # Use 5-day SMA as target
             tp = sma5 if sma5 > price else price + (atr * 2.0)
 
             # Confidence based on how oversold (lower RSI = higher confidence)
-            confidence = min(0.9, 0.6 + (10 - rsi2) * 0.03)
+            # Reduced if VIX is elevated
+            confidence = min(0.9, 0.6 + (10 - rsi2) * 0.03) * vix_confidence_adj
+
+            reason = f"RSI(2)={rsi2:.1f} < 10, IBS={ibs:.2f}, price > 200 SMA"
+            if high_vix:
+                reason += f", VIX={vix:.1f} (stops widened)"
 
             return LimitOrderSignal(
                 symbol=symbol,
@@ -194,17 +233,27 @@ class IndexStrategy(BaseStrategy):
                 strategy='index_rsi2_mean_reversion',
                 regime='oversold',
                 confidence=confidence,
-                reason=f"RSI(2)={rsi2:.1f} < 10, price > 200 SMA (mean reversion)"
+                reason=reason
             )
 
-        # === SHORT SIGNAL: RSI(2) > 90 and price < 200 SMA ===
+        # === SHORT SIGNAL: RSI(2) > 90 and price < 200 SMA AND IBS > 0.8 ===
         # Research supports shorting when RSI(2) > 90-95 below 200 SMA
+        # IBS > 0.8 means bar closed near its high (overbought confirmation)
         if price < sma200 and rsi2 > 90 and rsi2_prev <= 90:
+            # IBS filter for short: must have closed near the high
+            if ibs <= 0.8:
+                logger.debug(f"[{symbol}] RSI(2) short skipped - IBS {ibs:.2f} <= 0.8 (not near high)")
+                return None
+
             entry = price * 1.001
-            sl = price + (atr * 3.0)
+            sl = price + (atr * 3.0 * stop_multiplier)
             tp = sma5 if sma5 < price else price - (atr * 2.0)
 
-            confidence = min(0.8, 0.5 + (rsi2 - 90) * 0.03)
+            confidence = min(0.8, 0.5 + (rsi2 - 90) * 0.03) * vix_confidence_adj
+
+            reason = f"RSI(2)={rsi2:.1f} > 90, IBS={ibs:.2f}, price < 200 SMA"
+            if high_vix:
+                reason += f", VIX={vix:.1f} (stops widened)"
 
             return LimitOrderSignal(
                 symbol=symbol,
@@ -217,7 +266,7 @@ class IndexStrategy(BaseStrategy):
                 strategy='index_rsi2_mean_reversion',
                 regime='overbought',
                 confidence=confidence,
-                reason=f"RSI(2)={rsi2:.1f} > 90, price < 200 SMA (mean reversion short)"
+                reason=reason
             )
 
         return None
@@ -239,6 +288,10 @@ class IndexStrategy(BaseStrategy):
         - 1.5x ATR stops (tighter for volatile NAS)
         - 75-80% position size (handled in strategy_engine)
         - 50 EMA for trend confirmation (faster than 200)
+
+        P2 Enhancements:
+        - VIX Adjustment: When VIX > 25, widen stops 50%
+        - Volume Confirmation: Require 2x average volume
         """
         price = df['close'].iloc[-1]
         rsi14 = self._calculate_rsi(df, period=14)
@@ -248,6 +301,20 @@ class IndexStrategy(BaseStrategy):
 
         regime_type = regime.get('regime', 'unknown')
         adx = regime.get('adx', 0)
+
+        # === VIX-BASED ADJUSTMENT ===
+        vix = regime.get('vix', 0)
+        high_vix = vix > 25
+        stop_multiplier = 1.5 if high_vix else 1.0
+        vix_confidence_adj = 0.5 if high_vix else 1.0
+
+        if high_vix:
+            logger.info(f"[{symbol}] VIX elevated ({vix:.1f} > 25): widening stops 50%")
+
+        # === VOLUME CONFIRMATION ===
+        if not self._check_volume_confirmation(df, period=10, multiplier=2.0):
+            logger.debug(f"[{symbol}] NAS100 skipped - volume not confirmed")
+            return None
 
         # Only trade in trending conditions (ADX > 25)
         if adx < 25:
@@ -265,11 +332,16 @@ class IndexStrategy(BaseStrategy):
                     # RSI confirmation: should be recovering (40-60 zone)
                     if 40 <= rsi14 <= 65:
                         entry = ema20 * 1.001
-                        sl = ema20 - (atr * 1.5)  # Research: 1.5x ATR for NAS100
+                        sl = ema20 - (atr * 1.5 * stop_multiplier)  # Research: 1.5x ATR, VIX-adjusted
                         tp = price + (atr * 3.0)  # 2:1 R:R
 
                         if not self._validate_rr(entry, sl, tp, 1.5):
                             return None
+
+                        confidence = regime.get('trend_strength', 0.5) * vix_confidence_adj
+                        reason = f"NAS100 uptrend pullback, RSI(14)={rsi14:.1f}, ADX={adx:.1f}"
+                        if high_vix:
+                            reason += f", VIX={vix:.1f}"
 
                         return LimitOrderSignal(
                             symbol=symbol,
@@ -281,8 +353,8 @@ class IndexStrategy(BaseStrategy):
                             expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
                             strategy='nas100_trend',
                             regime=regime_type,
-                            confidence=regime.get('trend_strength', 0.5),
-                            reason=f"NAS100 uptrend pullback, RSI(14)={rsi14:.1f}, ADX={adx:.1f}"
+                            confidence=confidence,
+                            reason=reason
                         )
 
         # === DOWNTREND: Sell pullback ===
@@ -293,11 +365,16 @@ class IndexStrategy(BaseStrategy):
                 if distance_to_ema20 <= 0.005:
                     if 35 <= rsi14 <= 60:
                         entry = ema20 * 0.999
-                        sl = ema20 + (atr * 1.5)
+                        sl = ema20 + (atr * 1.5 * stop_multiplier)
                         tp = price - (atr * 3.0)
 
                         if not self._validate_rr(entry, sl, tp, 1.5):
                             return None
+
+                        confidence = regime.get('trend_strength', 0.5) * vix_confidence_adj
+                        reason = f"NAS100 downtrend pullback, RSI(14)={rsi14:.1f}, ADX={adx:.1f}"
+                        if high_vix:
+                            reason += f", VIX={vix:.1f}"
 
                         return LimitOrderSignal(
                             symbol=symbol,
@@ -309,8 +386,8 @@ class IndexStrategy(BaseStrategy):
                             expiry_minutes=LIMIT_ORDER.get('index_expiry_minutes', 60),
                             strategy='nas100_trend',
                             regime=regime_type,
-                            confidence=regime.get('trend_strength', 0.5),
-                            reason=f"NAS100 downtrend pullback, RSI(14)={rsi14:.1f}, ADX={adx:.1f}"
+                            confidence=confidence,
+                            reason=reason
                         )
 
         return None

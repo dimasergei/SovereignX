@@ -277,3 +277,86 @@ class BaseStrategy(ABC):
 
         rr = reward / risk
         return rr >= min_rr
+
+    def _check_volume_confirmation(
+        self,
+        df: pd.DataFrame,
+        period: int = 10,
+        multiplier: float = 2.0
+    ) -> bool:
+        """
+        Check if current volume exceeds average volume threshold.
+
+        Research shows 22% accuracy improvement with volume confirmation.
+        Require 2x average volume (10-period) for signal confirmation.
+
+        Args:
+            df: OHLCV DataFrame with 'tick_volume' or 'volume' column
+            period: Period for average volume calculation (default 10)
+            multiplier: Required multiple of average volume (default 2.0)
+
+        Returns:
+            True if volume confirms signal (current >= avg * multiplier)
+        """
+        # Check for volume column (MT5 uses tick_volume, others use volume)
+        vol_col = None
+        if 'tick_volume' in df.columns:
+            vol_col = 'tick_volume'
+        elif 'volume' in df.columns:
+            vol_col = 'volume'
+        elif 'real_volume' in df.columns:
+            vol_col = 'real_volume'
+
+        if vol_col is None:
+            # No volume data available - allow signal (can't confirm)
+            logger.debug("No volume data available for confirmation")
+            return True
+
+        if len(df) < period + 1:
+            return True  # Not enough data
+
+        # Calculate average volume over period (excluding current bar)
+        avg_volume = df[vol_col].iloc[-(period + 1):-1].mean()
+        current_volume = df[vol_col].iloc[-1]
+
+        if avg_volume <= 0:
+            return True  # Avoid division by zero
+
+        volume_ratio = current_volume / avg_volume
+
+        if volume_ratio >= multiplier:
+            logger.debug(f"Volume confirmed: {current_volume:.0f} >= {multiplier}x avg ({avg_volume:.0f})")
+            return True
+        else:
+            logger.debug(f"Volume too low: {current_volume:.0f} < {multiplier}x avg ({avg_volume:.0f})")
+            return False
+
+    def _calculate_ibs(self, df: pd.DataFrame) -> float:
+        """
+        Calculate Internal Bar Strength (IBS).
+
+        IBS = (Close - Low) / (High - Low)
+
+        Research-based thresholds for mean reversion:
+        - Buy when IBS < 0.2 (closed near low)
+        - Sell when IBS > 0.8 (closed near high)
+
+        Args:
+            df: OHLCV DataFrame
+
+        Returns:
+            IBS value (0-1), or 0.5 if unable to calculate
+        """
+        if len(df) < 1:
+            return 0.5
+
+        high = df['high'].iloc[-1]
+        low = df['low'].iloc[-1]
+        close = df['close'].iloc[-1]
+
+        range_size = high - low
+        if range_size <= 0:
+            return 0.5  # Doji or no range
+
+        ibs = (close - low) / range_size
+        return max(0, min(1, ibs))  # Clamp to 0-1
