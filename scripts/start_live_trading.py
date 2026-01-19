@@ -2199,20 +2199,29 @@ class PaperTradingRunner:
             now_est = datetime.now(est_tz)
             hour_est = now_est.hour
 
-            # BACKTEST OPTIMIZED: Block 8 AM - 10:59 PM EST (hours 8-22)
-            # NY Morning (8 AM - 12 PM): 32.6% WR - losing edge, blocked
-            # Dead zone (12 PM - 11 PM): Low liquidity, blocked
-            # Allows trading during:
-            #   - Asian (11 PM - 4 AM EST): 63.9% WR
-            #   - London (4 AM - 8 AM EST): 55.4% WR
-            if 8 <= hour_est <= 22:
+            # SESSION FILTER - Asset-class aware
+            # Each asset class has its own session logic in strategy files:
+            # - Forex: is_market_open() + breakout hours in generate_signal
+            # - Crypto: 24/7 with 09:00-13:00 UTC preferred window
+            # - Metals: 13:00-17:00 UTC primary, 07:00-10:00 UTC secondary
+            # - Indices/Stocks: 9:30-11:30 + 14:00-16:00 EST, midday lull avoided
+            #
+            # This global filter only applies additional restrictions based on
+            # backtest results showing poor win rates during certain hours.
+            # FIX: Only apply to stocks/indices - other assets use strategy-level logic
+            from config.asset_class_params import get_asset_class
+            asset_class = get_asset_class(sig.symbol)
+
+            # Stocks/indices: Block NY midday dead zone (12 PM - 2 PM EST)
+            # Strategy already blocks 11:30-13:00, this extends protection
+            if asset_class in ['stock', 'index'] and 12 <= hour_est < 14:
                 self.filtered_signals += 1
                 self.filter_reasons['session_blocked'] = self.filter_reasons.get('session_blocked', 0) + 1
-                if 8 <= hour_est < 12:
-                    self.logger.info(f"[FILTER] {sig.symbol} blocked: NY Morning (hour={hour_est} EST, 32.6% WR)")
-                else:
-                    self.logger.info(f"[FILTER] {sig.symbol} blocked: Dead zone (hour={hour_est} EST, resumes 11 PM)")
+                self.logger.info(f"[FILTER] {sig.symbol} blocked: Midday dead zone (hour={hour_est} EST)")
                 return
+
+            # Forex/Crypto/Metals: Let strategy-level session logic handle it
+            # No additional global blocking - trust the research-based params
 
         except Exception as e:
             self.logger.debug(f"Session filter error: {e}")
