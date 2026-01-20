@@ -22,6 +22,8 @@ import sys
 import json
 import logging
 import signal
+import argparse
+import importlib
 from datetime import datetime, time, date, timedelta
 from dataclasses import dataclass, field, asdict
 from typing import Dict, List, Optional, Tuple
@@ -45,23 +47,29 @@ try:
 except ImportError:
     requests = None
 
-from config import ict_config as cfg
+# Config will be loaded dynamically based on command-line argument
+cfg = None
 
 # =============================================================================
 # LOGGING SETUP
 # =============================================================================
 
-os.makedirs(cfg.LOG_DIR, exist_ok=True)
+logger = None
 
-logging.basicConfig(
-    level=getattr(logging, cfg.LOG_LEVEL),
-    format='%(asctime)s | %(levelname)-8s | %(message)s',
-    handlers=[
-        logging.FileHandler(f'{cfg.LOG_DIR}/ict_bot_{datetime.now().strftime("%Y%m%d")}.log'),
-        logging.StreamHandler()
-    ]
-)
-logger = logging.getLogger(__name__)
+def setup_logging():
+    """Setup logging after config is loaded."""
+    global logger
+    os.makedirs(cfg.LOG_DIR, exist_ok=True)
+
+    logging.basicConfig(
+        level=getattr(logging, cfg.LOG_LEVEL),
+        format='%(asctime)s | %(levelname)-8s | %(message)s',
+        handlers=[
+            logging.FileHandler(f'{cfg.LOG_DIR}/ict_bot_{datetime.now().strftime("%Y%m%d")}.log'),
+            logging.StreamHandler()
+        ]
+    )
+    logger = logging.getLogger(__name__)
 
 
 # =============================================================================
@@ -999,12 +1007,46 @@ class ICTBot:
 # MAIN ENTRY POINT
 # =============================================================================
 
+def load_config(config_name: str):
+    """Load config module by name."""
+    global cfg
+
+    config_map = {
+        'gft1': 'config.ict_config_gft1',
+        'gft2': 'config.ict_config',
+        'gft3': 'config.ict_config_gft3',
+    }
+
+    module_name = config_map.get(config_name.lower())
+    if not module_name:
+        print(f"ERROR: Unknown config '{config_name}'. Use: gft1, gft2, gft3")
+        sys.exit(1)
+
+    cfg = importlib.import_module(module_name)
+    return cfg
+
+
 def main():
     """Main entry point."""
-    print("""
+    global cfg
+
+    parser = argparse.ArgumentParser(description='ICT Smart Money Concepts Bot')
+    parser.add_argument('--config', '-c', type=str, default='gft2',
+                       choices=['gft1', 'gft2', 'gft3'],
+                       help='Config to use: gft1, gft2 (default), or gft3')
+    args = parser.parse_args()
+
+    # Load config
+    cfg = load_config(args.config)
+
+    # Setup logging after config is loaded
+    setup_logging()
+
+    print(f"""
     ============================================================
     |         ICT Smart Money Concepts Bot                     |
     |         Single Strategy. Proven Edge.                    |
+    |         Account: {cfg.ACCOUNT_NAME:<39}|
     ============================================================
     """)
 
