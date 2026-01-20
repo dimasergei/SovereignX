@@ -255,7 +255,8 @@ def find_liquidity_levels(df: pd.DataFrame, asian_range: Optional[AsianRange], s
     return levels
 
 
-def detect_sweep(df: pd.DataFrame, i: int, levels: List[LiquidityLevel], symbol: str) -> Optional[Dict]:
+def detect_sweep(df: pd.DataFrame, i: int, levels: List[LiquidityLevel], symbol: str,
+                 swept_levels: set = None) -> Optional[Dict]:
     """Detect liquidity sweep at bar i."""
     if i < 1:
         return None
@@ -263,9 +264,15 @@ def detect_sweep(df: pd.DataFrame, i: int, levels: List[LiquidityLevel], symbol:
     config = get_symbol_config(symbol)
     candle = df.iloc[i]
     buffer = pips_to_price(symbol, config['sweep_buffer'])
+    swept_levels = swept_levels or set()
 
     for level in levels:
         if level.swept:
+            continue
+
+        # Skip levels already swept this session (prevents duplicate signals)
+        level_key = f"{level.level_type}_{level.price:.5f}"
+        if level_key in swept_levels:
             continue
 
         # BSL sweep (wick above, close below) -> bearish
@@ -274,6 +281,7 @@ def detect_sweep(df: pd.DataFrame, i: int, levels: List[LiquidityLevel], symbol:
                 level.swept = True
                 return {
                     'level': level,
+                    'level_key': level_key,
                     'direction': 'bearish',
                     'sweep_price': candle['high'],
                     'sl_price': candle['high'] + buffer
@@ -285,6 +293,7 @@ def detect_sweep(df: pd.DataFrame, i: int, levels: List[LiquidityLevel], symbol:
                 level.swept = True
                 return {
                     'level': level,
+                    'level_key': level_key,
                     'direction': 'bullish',
                     'sweep_price': candle['low'],
                     'sl_price': candle['low'] - buffer
@@ -416,6 +425,7 @@ class ICTBot:
         self.session_traded: Dict[str, bool] = {}  # {symbol_date_killzone: True}
         self.pending_orders: Dict[str, PendingOrder] = {}  # {symbol: order}
         self.open_positions: Dict[str, int] = {}  # {symbol: ticket}
+        self.swept_levels: Dict[str, set] = {}  # {symbol: set of swept price levels}
 
         # Performance tracking
         self.trades_today: List[Trade] = []
@@ -607,17 +617,74 @@ class ICTBot:
         sl_pips = price_to_pips(symbol, abs(price - sl))
         lots = self.calculate_position_size(symbol, sl_pips)
 
-        order_type = mt5.ORDER_TYPE_BUY_LIMIT if direction == 'buy' else mt5.ORDER_TYPE_SELL_LIMIT
+        # Get current price and symbol info
+        tick = mt5.symbol_info_tick(symbol)
+        symbol_info = mt5.symbol_info(symbol)
+        if not tick or not symbol_info:
+            logger.error(f"Cannot get tick/info for {symbol}")
+            return None
+
+        current_bid = tick.bid
+        current_ask = tick.ask
+        min_stop = symbol_info.trade_stops_level * symbol_info.point
+
+        # Log order details for debugging
+        logger.info(f"Order params: {symbol} {direction} entry={price:.5f} sl={sl:.5f} tp={tp:.5f} "
+                   f"bid={current_bid:.5f} ask={current_ask:.5f} min_stop={min_stop:.5f}")
+
+        # Validate SL/TP are on correct side
+        if direction == 'buy':
+            if sl >= price:
+                logger.error(f"Invalid BUY: SL ({sl:.5f}) must be below entry ({price:.5f})")
+                return None
+            if tp <= price:
+                logger.error(f"Invalid BUY: TP ({tp:.5f}) must be above entry ({price:.5f})")
+                return None
+            # Check if limit price is below current ask (valid for buy limit)
+            if price >= current_ask:
+                logger.warning(f"BUY LIMIT price {price:.5f} >= ask {current_ask:.5f}, using market order")
+                order_type = mt5.ORDER_TYPE_BUY
+                price = current_ask
+            else:
+                order_type = mt5.ORDER_TYPE_BUY_LIMIT
+        else:  # sell
+            if sl <= price:
+                logger.error(f"Invalid SELL: SL ({sl:.5f}) must be above entry ({price:.5f})")
+                return None
+            if tp >= price:
+                logger.error(f"Invalid SELL: TP ({tp:.5f}) must be below entry ({price:.5f})")
+                return None
+            # Check if limit price is above current bid (valid for sell limit)
+            if price <= current_bid:
+                logger.warning(f"SELL LIMIT price {price:.5f} <= bid {current_bid:.5f}, using market order")
+                order_type = mt5.ORDER_TYPE_SELL
+                price = current_bid
+            else:
+                order_type = mt5.ORDER_TYPE_SELL_LIMIT
+
+        # Check minimum stop distance
+        if abs(price - sl) < min_stop:
+            logger.error(f"SL too close: {abs(price-sl):.5f} < min {min_stop:.5f}")
+            return None
+        if abs(price - tp) < min_stop:
+            logger.error(f"TP too close: {abs(price-tp):.5f} < min {min_stop:.5f}")
+            return None
+
+        # Determine action type
+        if order_type in [mt5.ORDER_TYPE_BUY, mt5.ORDER_TYPE_SELL]:
+            action = mt5.TRADE_ACTION_DEAL
+        else:
+            action = mt5.TRADE_ACTION_PENDING
 
         request = {
-            'action': mt5.TRADE_ACTION_PENDING,
+            'action': action,
             'symbol': symbol,
             'volume': lots,
             'type': order_type,
             'price': price,
             'sl': sl,
             'tp': tp,
-            'deviation': 10,
+            'deviation': 20,
             'magic': 123456,
             'comment': f'ICT_{entry_type}_{kill_zone}',
             'type_time': mt5.ORDER_TIME_GTC,
@@ -628,11 +695,20 @@ class ICTBot:
 
         if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:
             error = result.comment if result else mt5.last_error()
-            logger.error(f"Order failed for {symbol}: {error}")
+            logger.error(f"Order failed for {symbol}: {error} (retcode={result.retcode if result else 'None'})")
             return None
 
-        ticket = result.order
-        logger.info(f"Limit order placed: {symbol} {direction} @ {price:.5f}, SL={sl:.5f}, TP={tp:.5f}, Ticket={ticket}")
+        # Market orders return deal ticket, limit orders return order ticket
+        if action == mt5.TRADE_ACTION_DEAL:
+            ticket = result.deal
+            logger.info(f"Market order filled: {symbol} {direction} @ {price:.5f}, SL={sl:.5f}, TP={tp:.5f}, Deal={ticket}")
+            # Track as open position immediately
+            positions = mt5.positions_get(symbol=symbol)
+            if positions:
+                self.open_positions[symbol] = positions[0].ticket
+        else:
+            ticket = result.order
+            logger.info(f"Limit order placed: {symbol} {direction} @ {price:.5f}, SL={sl:.5f}, TP={tp:.5f}, Ticket={ticket}")
 
         # Track pending order
         self.pending_orders[symbol] = PendingOrder(
@@ -751,8 +827,12 @@ class ICTBot:
         # Get current bar index
         current_idx = len(df) - 1
 
+        # Get swept levels for this symbol (prevents duplicate signals)
+        if symbol not in self.swept_levels:
+            self.swept_levels[symbol] = set()
+
         # Detect sweep
-        sweep = detect_sweep(df, current_idx, levels, symbol)
+        sweep = detect_sweep(df, current_idx, levels, symbol, self.swept_levels[symbol])
         if not sweep:
             return None
 
@@ -835,6 +915,7 @@ class ICTBot:
             'entry_type': entry_type,
             'kill_zone': kill_zone,
             'confluence': confluence,
+            'level_key': sweep.get('level_key'),  # For tracking swept levels
         }
 
     # =========================================================================
@@ -891,6 +972,13 @@ class ICTBot:
                 logger.info(f"Signal detected: {symbol} {signal['direction']} "
                            f"R:R={signal['target_rr']:.2f} [{', '.join(signal['confluence'])}]")
 
+                # Mark this level as swept to prevent duplicate signals
+                if signal.get('level_key'):
+                    self.swept_levels[symbol].add(signal['level_key'])
+
+                # Mark session as traded IMMEDIATELY (prevents duplicates even if order fails)
+                self.mark_session_traded(symbol, kill_zone)
+
                 if cfg.NOTIFY_SIGNALS:
                     msg = (f"<b>ICT Signal</b>\n"
                            f"Symbol: {symbol}\n"
@@ -901,6 +989,7 @@ class ICTBot:
                     send_telegram(msg)
 
                 # Place limit order
+                logger.info(f"Placing order: {symbol} {signal['direction']} @ {signal['entry_price']:.5f}")
                 ticket = self.place_limit_order(
                     symbol=signal['symbol'],
                     direction=signal['direction'],
@@ -913,7 +1002,9 @@ class ICTBot:
                 )
 
                 if ticket:
-                    self.mark_session_traded(symbol, kill_zone)
+                    logger.info(f"Order placed successfully: {symbol} ticket={ticket}")
+                else:
+                    logger.error(f"ORDER FAILED: {symbol} - check MT5 connection and symbol permissions")
 
     def run(self):
         """Main bot loop."""
@@ -981,6 +1072,7 @@ class ICTBot:
         self.trades_today.clear()
         self.daily_pnl_r = 0.0
         self.session_traded.clear()
+        self.swept_levels.clear()  # Reset swept level tracking for new day
 
         account = mt5.account_info()
         if account:
