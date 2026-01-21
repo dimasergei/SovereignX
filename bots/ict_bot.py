@@ -61,13 +61,24 @@ def setup_logging():
     global logger
     os.makedirs(cfg.LOG_DIR, exist_ok=True)
 
+    # Use UTC for all timestamps
+    logging.Formatter.converter = time_module.gmtime
+
+    formatter = logging.Formatter('%(asctime)s UTC | %(levelname)-8s | %(message)s')
+
+    # Use UTC date for log filename
+    from datetime import timezone
+    utc_now = datetime.now(timezone.utc)
+
+    file_handler = logging.FileHandler(f'{cfg.LOG_DIR}/ict_bot_{utc_now.strftime("%Y%m%d")}.log')
+    file_handler.setFormatter(formatter)
+
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(formatter)
+
     logging.basicConfig(
         level=getattr(logging, cfg.LOG_LEVEL),
-        format='%(asctime)s | %(levelname)-8s | %(message)s',
-        handlers=[
-            logging.FileHandler(f'{cfg.LOG_DIR}/ict_bot_{datetime.now().strftime("%Y%m%d")}.log'),
-            logging.StreamHandler()
-        ]
+        handlers=[file_handler, stream_handler]
     )
     logger = logging.getLogger(__name__)
 
