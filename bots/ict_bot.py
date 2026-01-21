@@ -61,12 +61,25 @@ def setup_logging():
     global logger
     os.makedirs(cfg.LOG_DIR, exist_ok=True)
 
-    # Use UTC for all timestamps
-    logging.Formatter.converter = time_module.gmtime
+    # Use EST/EDT (America/Toronto) for timestamps - user's local timezone
+    try:
+        from zoneinfo import ZoneInfo
+        eastern = ZoneInfo('America/Toronto')
+    except ImportError:
+        import pytz
+        eastern = pytz.timezone('America/Toronto')
 
-    formatter = logging.Formatter('%(asctime)s UTC | %(levelname)-8s | %(message)s')
+    class EasternFormatter(logging.Formatter):
+        def formatTime(self, record, datefmt=None):
+            from datetime import timezone as tz
+            dt = datetime.fromtimestamp(record.created, tz.utc).astimezone(eastern)
+            if datefmt:
+                return dt.strftime(datefmt)
+            return dt.strftime('%Y-%m-%d %H:%M:%S') + ' EST'
 
-    # Use UTC date for log filename
+    formatter = EasternFormatter('%(asctime)s | %(levelname)-8s | %(message)s')
+
+    # Use UTC date for log filename (consistent file naming)
     from datetime import timezone
     utc_now = datetime.now(timezone.utc)
 
