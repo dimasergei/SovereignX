@@ -18,13 +18,25 @@ MT5_PATH = r"C:\MT5_GFT2\terminal64.exe"
 ACCOUNT_NAME = "ICT_BOT"
 
 # =============================================================================
-# SYMBOLS - Only proven pairs from validation
+# SYMBOLS - 18 Validated Symbols from Multi-Symbol Backtest
 # =============================================================================
 
-SYMBOLS = ['EURUSD.x', 'GBPUSD.x', 'XAUUSD.x']
+SYMBOLS = [
+    # Forex Majors (7) - Excluding USDCHF (PF < 1)
+    'EURUSD.x', 'GBPUSD.x', 'USDJPY.x', 'AUDUSD.x', 'USDCAD.x', 'NZDUSD.x', 'EURGBP.x',
+    # Forex Crosses (4) - JPY pairs are top performers
+    'EURJPY.x', 'GBPJPY.x', 'AUDJPY.x', 'CADJPY.x',
+    # Commodities (2)
+    'XAUUSD.x', 'XAGUSD.x',
+    # Indices (3)
+    'US30.x', 'NAS100.x', 'SPX500.x',
+    # Crypto (2)
+    'BTCUSD.x', 'ETHUSD.x',
+]
 
 # Symbol-specific settings
 SYMBOL_CONFIG = {
+    # === FOREX MAJORS ===
     'EURUSD.x': {
         'pip_value': 0.0001,
         'spread_pips': 1.0,
@@ -43,14 +55,153 @@ SYMBOL_CONFIG = {
         'fvg_min_size': 2,
         'displacement_min': 12,
     },
+    'USDJPY.x': {
+        'pip_value': 0.01,
+        'spread_pips': 1.5,
+        'min_asian_range': 10,
+        'max_asian_range': 60,
+        'sweep_buffer': 5,
+        'fvg_min_size': 3,
+        'displacement_min': 15,
+    },
+    'AUDUSD.x': {
+        'pip_value': 0.0001,
+        'spread_pips': 1.5,
+        'min_asian_range': 8,
+        'max_asian_range': 45,
+        'sweep_buffer': 3,
+        'fvg_min_size': 2,
+        'displacement_min': 10,
+    },
+    'USDCAD.x': {
+        'pip_value': 0.0001,
+        'spread_pips': 1.5,
+        'min_asian_range': 8,
+        'max_asian_range': 45,
+        'sweep_buffer': 3,
+        'fvg_min_size': 2,
+        'displacement_min': 10,
+    },
+    'NZDUSD.x': {
+        'pip_value': 0.0001,
+        'spread_pips': 2.0,
+        'min_asian_range': 8,
+        'max_asian_range': 40,
+        'sweep_buffer': 3,
+        'fvg_min_size': 2,
+        'displacement_min': 10,
+    },
+    'EURGBP.x': {
+        'pip_value': 0.0001,
+        'spread_pips': 1.5,
+        'min_asian_range': 6,
+        'max_asian_range': 35,
+        'sweep_buffer': 2,
+        'fvg_min_size': 1,
+        'displacement_min': 8,
+    },
+    # === FOREX CROSSES (JPY) ===
+    'EURJPY.x': {
+        'pip_value': 0.01,
+        'spread_pips': 2.0,
+        'min_asian_range': 15,
+        'max_asian_range': 80,
+        'sweep_buffer': 6,
+        'fvg_min_size': 4,
+        'displacement_min': 20,
+    },
+    'GBPJPY.x': {
+        'pip_value': 0.01,
+        'spread_pips': 2.5,
+        'min_asian_range': 20,
+        'max_asian_range': 100,
+        'sweep_buffer': 8,
+        'fvg_min_size': 5,
+        'displacement_min': 25,
+    },
+    'AUDJPY.x': {
+        'pip_value': 0.01,
+        'spread_pips': 2.0,
+        'min_asian_range': 12,
+        'max_asian_range': 70,
+        'sweep_buffer': 5,
+        'fvg_min_size': 3,
+        'displacement_min': 15,
+    },
+    'CADJPY.x': {
+        'pip_value': 0.01,
+        'spread_pips': 2.0,
+        'min_asian_range': 12,
+        'max_asian_range': 70,
+        'sweep_buffer': 5,
+        'fvg_min_size': 3,
+        'displacement_min': 15,
+    },
+    # === COMMODITIES ===
     'XAUUSD.x': {
-        'pip_value': 0.1,  # Gold: 1 pip = $0.10
+        'pip_value': 0.1,
         'spread_pips': 3.0,
         'min_asian_range': 50,
         'max_asian_range': 300,
         'sweep_buffer': 10,
         'fvg_min_size': 10,
         'displacement_min': 30,
+    },
+    'XAGUSD.x': {
+        'pip_value': 0.01,
+        'spread_pips': 3.0,
+        'min_asian_range': 10,
+        'max_asian_range': 60,
+        'sweep_buffer': 5,
+        'fvg_min_size': 3,
+        'displacement_min': 15,
+    },
+    # === INDICES ===
+    'US30.x': {
+        'pip_value': 1.0,
+        'spread_pips': 3.0,
+        'min_asian_range': 50,
+        'max_asian_range': 400,
+        'sweep_buffer': 20,
+        'fvg_min_size': 15,
+        'displacement_min': 50,
+    },
+    'NAS100.x': {
+        'pip_value': 1.0,
+        'spread_pips': 2.0,
+        'min_asian_range': 30,
+        'max_asian_range': 250,
+        'sweep_buffer': 15,
+        'fvg_min_size': 10,
+        'displacement_min': 40,
+    },
+    'SPX500.x': {
+        'pip_value': 0.1,
+        'spread_pips': 1.0,
+        'min_asian_range': 50,
+        'max_asian_range': 300,
+        'sweep_buffer': 15,
+        'fvg_min_size': 10,
+        'displacement_min': 30,
+    },
+    # === CRYPTO ===
+    'BTCUSD.x': {
+        'pip_value': 1.0,
+        'spread_pips': 30.0,
+        'min_asian_range': 200,
+        'max_asian_range': 2000,
+        'sweep_buffer': 100,
+        'fvg_min_size': 50,
+        'displacement_min': 200,
+    },
+    'ETHUSD.x': {
+        'pip_value': 0.1,
+        'spread_pips': 2.0,
+        'min_asian_range': 15,
+        'max_asian_range': 150,
+        'sweep_buffer': 8,
+        'fvg_min_size': 5,
+        'displacement_min': 20,
     },
 }
 
