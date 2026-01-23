@@ -83,9 +83,9 @@ NY_KILLZONE = {
     'trading': True,
 }
 
-# Skip rules
-SKIP_MONDAY_ASIAN = True   # No London trades after Monday Asian
-SKIP_FRIDAY_NY = True      # No NY trades on Friday
+# Skip rules (disabled to match backtest)
+SKIP_MONDAY_ASIAN = False  # Trade London after Monday Asian
+SKIP_FRIDAY_NY = False     # Trade NY on Friday
 
 # =============================================================================
 # RISK MANAGEMENT
