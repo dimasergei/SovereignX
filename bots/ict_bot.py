@@ -469,39 +469,67 @@ class ICTBot:
         """Connect to MT5."""
         logger.info("Connecting to MT5...")
 
-        if not mt5.initialize(
-            path=cfg.MT5_PATH,
-            login=cfg.MT5_LOGIN,
-            password=cfg.MT5_PASSWORD,
-            server=cfg.MT5_SERVER
-        ):
-            logger.error(f"MT5 connection failed: {mt5.last_error()}")
+        try:
+            if not mt5.initialize(
+                path=cfg.MT5_PATH,
+                login=cfg.MT5_LOGIN,
+                password=cfg.MT5_PASSWORD,
+                server=cfg.MT5_SERVER
+            ):
+                logger.error(f"MT5 connection failed: {mt5.last_error()}")
+                return False
+
+            info = mt5.account_info()
+            if info is None:
+                logger.error("Failed to get account info")
+                return False
+
+            self.account_balance = info.balance
+            self.account_equity = info.equity
+            self.connected = True
+
+            logger.info(f"Connected: Account {info.login}, Balance: ${info.balance:.2f}")
+            send_telegram(f"<b>ICT Bot Started</b>\nAccount: {info.login}\nBalance: ${info.balance:.2f}")
+
+            # Enable symbols
+            for symbol in cfg.SYMBOLS:
+                mt5.symbol_select(symbol, True)
+
+            return True
+        except Exception as e:
+            logger.error(f"Connection exception: {e}")
             return False
-
-        info = mt5.account_info()
-        if info is None:
-            logger.error("Failed to get account info")
-            return False
-
-        self.account_balance = info.balance
-        self.account_equity = info.equity
-        self.connected = True
-
-        logger.info(f"Connected: Account {info.login}, Balance: ${info.balance:.2f}")
-        send_telegram(f"<b>ICT Bot Started</b>\nAccount: {info.login}\nBalance: ${info.balance:.2f}")
-
-        # Enable symbols
-        for symbol in cfg.SYMBOLS:
-            mt5.symbol_select(symbol, True)
-
-        return True
 
     def disconnect(self):
         """Disconnect from MT5."""
         if self.connected:
-            mt5.shutdown()
+            try:
+                mt5.shutdown()
+            except:
+                pass
             self.connected = False
             logger.info("Disconnected from MT5")
+
+    def check_connection(self) -> bool:
+        """Check if MT5 connection is still alive and reconnect if needed."""
+        try:
+            info = mt5.account_info()
+            if info is None:
+                logger.warning("MT5 connection lost - reconnecting...")
+                self.connected = False
+                mt5.shutdown()
+                time_module.sleep(2)
+                return self.connect()
+            return True
+        except Exception as e:
+            logger.error(f"Connection check failed: {e}")
+            self.connected = False
+            try:
+                mt5.shutdown()
+            except:
+                pass
+            time_module.sleep(2)
+            return self.connect()
 
     # =========================================================================
     # TIME/SESSION CHECKS
@@ -552,30 +580,38 @@ class ICTBot:
 
     def get_ohlcv(self, symbol: str, timeframe: str, bars: int = 500) -> Optional[pd.DataFrame]:
         """Get OHLCV data from MT5."""
-        tf_map = {
-            'M1': mt5.TIMEFRAME_M1,
-            'M5': mt5.TIMEFRAME_M5,
-            'M15': mt5.TIMEFRAME_M15,
-            'H1': mt5.TIMEFRAME_H1,
-            'H4': mt5.TIMEFRAME_H4,
-            'D1': mt5.TIMEFRAME_D1,
-        }
+        try:
+            tf_map = {
+                'M1': mt5.TIMEFRAME_M1,
+                'M5': mt5.TIMEFRAME_M5,
+                'M15': mt5.TIMEFRAME_M15,
+                'H1': mt5.TIMEFRAME_H1,
+                'H4': mt5.TIMEFRAME_H4,
+                'D1': mt5.TIMEFRAME_D1,
+            }
 
-        tf = tf_map.get(timeframe, mt5.TIMEFRAME_M15)
-        rates = mt5.copy_rates_from_pos(symbol, tf, 0, bars)
+            tf = tf_map.get(timeframe, mt5.TIMEFRAME_M15)
+            rates = mt5.copy_rates_from_pos(symbol, tf, 0, bars)
 
-        if rates is None or len(rates) == 0:
+            if rates is None or len(rates) == 0:
+                return None
+
+            df = pd.DataFrame(rates)
+            df['time'] = pd.to_datetime(df['time'], unit='s')
+            df.set_index('time', inplace=True)
+            return df
+        except Exception as e:
+            logger.error(f"Error getting OHLCV for {symbol}: {e}")
             return None
-
-        df = pd.DataFrame(rates)
-        df['time'] = pd.to_datetime(df['time'], unit='s')
-        df.set_index('time', inplace=True)
-        return df
 
     def get_current_price(self, symbol: str) -> Optional[float]:
         """Get current bid price."""
-        tick = mt5.symbol_info_tick(symbol)
-        return tick.bid if tick else None
+        try:
+            tick = mt5.symbol_info_tick(symbol)
+            return tick.bid if tick else None
+        except Exception as e:
+            logger.error(f"Error getting price for {symbol}: {e}")
+            return None
 
     # =========================================================================
     # RISK MANAGEMENT
@@ -951,21 +987,29 @@ class ICTBot:
         if not self.connected:
             return
 
-        # Update account info
-        account = mt5.account_info()
-        if account:
-            self.account_equity = account.equity
+        try:
+            # Update account info
+            account = mt5.account_info()
+            if account:
+                self.account_equity = account.equity
+            else:
+                logger.warning("Could not get account info in cycle")
+                return
 
-        # Check drawdown limits
-        if not self.check_drawdown_limits():
-            logger.warning("Drawdown limit reached - pausing trading")
+            # Check drawdown limits
+            if not self.check_drawdown_limits():
+                logger.warning("Drawdown limit reached - pausing trading")
+                return
+
+            # Check pending orders
+            self.check_pending_orders()
+
+            # Check open positions
+            self.check_open_positions()
+
+        except Exception as e:
+            logger.error(f"Error in cycle setup: {e}")
             return
-
-        # Check pending orders
-        self.check_pending_orders()
-
-        # Check open positions
-        self.check_open_positions()
 
         # Get current kill zone
         kill_zone = self.get_current_killzone()
@@ -1055,10 +1099,31 @@ class ICTBot:
         logger.info("Bot running... Press Ctrl+C to stop")
 
         last_summary_date = None
+        last_heartbeat = time_module.time()
+        cycle_count = 0
 
         try:
             while self.running:
                 try:
+                    cycle_count += 1
+
+                    # Heartbeat every 5 minutes to show bot is alive
+                    now = time_module.time()
+                    if now - last_heartbeat >= 300:
+                        kill_zone = self.get_current_killzone()
+                        status = f"in {kill_zone.upper()}" if kill_zone else "outside kill zones"
+                        logger.info(f"Heartbeat: Bot alive, cycle #{cycle_count}, {status}")
+                        last_heartbeat = now
+                        # Force flush logs
+                        for handler in logging.getLogger().handlers:
+                            handler.flush()
+
+                    # Check MT5 connection health
+                    if not self.check_connection():
+                        logger.error("Failed to reconnect to MT5 - waiting 60s")
+                        time_module.sleep(60)
+                        continue
+
                     # Daily summary
                     today = datetime.utcnow().date()
                     if last_summary_date != today:
@@ -1066,6 +1131,7 @@ class ICTBot:
                             self.send_daily_summary()
                         last_summary_date = today
                         self.reset_daily_stats()
+                        logger.info(f"New trading day: {today}")
 
                     # Skip weekends
                     if self.is_weekend():
@@ -1076,6 +1142,10 @@ class ICTBot:
                     # Run scan cycle
                     self.run_cycle()
 
+                    # Force flush logs after each cycle
+                    for handler in logging.getLogger().handlers:
+                        handler.flush()
+
                     # Sleep based on session
                     kill_zone = self.get_current_killzone()
                     if kill_zone:
@@ -1085,6 +1155,9 @@ class ICTBot:
 
                 except Exception as e:
                     logger.error(f"Cycle error: {e}", exc_info=True)
+                    # Force flush on error
+                    for handler in logging.getLogger().handlers:
+                        handler.flush()
                     time_module.sleep(30)
 
         finally:
