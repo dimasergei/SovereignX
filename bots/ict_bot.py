@@ -937,9 +937,12 @@ class ICTBot:
             confluence.append('PREMIUM')
 
         # Calculate entry, SL, TP
+        buffer = pips_to_price(symbol, get_symbol_config(symbol)['sweep_buffer'])
+
         if direction == 'bullish':
             entry_price = entry_zone['mid']
-            stop_loss = sweep['sl_price']
+            # SL below sweep low AND below entry zone bottom
+            stop_loss = min(sweep['sl_price'], entry_zone['bottom'] - buffer)
 
             bsl_targets = [l for l in levels if l.level_type == 'BSL'
                          and l.price > entry_price and not l.swept]
@@ -947,7 +950,8 @@ class ICTBot:
             action = 'buy'
         else:
             entry_price = entry_zone['mid']
-            stop_loss = sweep['sl_price']
+            # SL above sweep high AND above entry zone top
+            stop_loss = max(sweep['sl_price'], entry_zone['top'] + buffer)
 
             ssl_targets = [l for l in levels if l.level_type == 'SSL'
                          and l.price < entry_price and not l.swept]
