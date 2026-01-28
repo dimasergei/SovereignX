@@ -1,0 +1,262 @@
+{
+  "validation_date": "2026-01-20T05:55:00.971480",
+  "criteria": "PF > 1.5 all periods",
+  "passed": true,
+  "periods": {
+    "2023": {
+      "stats": {
+        "total_trades": 48,
+        "wins": 20,
+        "losses": 28,
+        "timeouts": 0,
+        "win_rate": 41.7,
+        "profit_factor": 2.3,
+        "avg_rr": 0.75,
+        "total_r": 35.78,
+        "total_pips": 552.5
+      },
+      "monthly": {
+        "2023-01": {
+          "trades": 9,
+          "wins": 3,
+          "losses": 6,
+          "total_r": 1.1977280019926646
+        },
+        "2023-04": {
+          "trades": 7,
+          "wins": 2,
+          "losses": 5,
+          "total_r": 2.027197237151979
+        },
+        "2023-06": {
+          "trades": 7,
+          "wins": 2,
+          "losses": 5,
+          "total_r": -1.8619817266670133
+        },
+        "2023-07": {
+          "trades": 3,
+          "wins": 0,
+          "losses": 3,
+          "total_r": -4.96506211180283
+        },
+        "2023-08": {
+          "trades": 5,
+          "wins": 4,
+          "losses": 1,
+          "total_r": 11.044664223071052
+        },
+        "2023-10": {
+          "trades": 4,
+          "wins": 3,
+          "losses": 1,
+          "total_r": 14.080749951797259
+        },
+        "2023-11": {
+          "trades": 2,
+          "wins": 0,
+          "losses": 2,
+          "total_r": -2.2725259751326945
+        },
+        "2023-02": {
+          "trades": 4,
+          "wins": 1,
+          "losses": 3,
+          "total_r": 1.2783544293449878
+        },
+        "2023-03": {
+          "trades": 3,
+          "wins": 3,
+          "losses": 0,
+          "total_r": 11.452377570943508
+        },
+        "2023-09": {
+          "trades": 2,
+          "wins": 0,
+          "losses": 2,
+          "total_r": -4.708333333335929
+        },
+        "2023-05": {
+          "trades": 2,
+          "wins": 2,
+          "losses": 0,
+          "total_r": 8.50940170940162
+        }
+      }
+    },
+    "2024": {
+      "stats": {
+        "total_trades": 40,
+        "wins": 21,
+        "losses": 19,
+        "timeouts": 0,
+        "win_rate": 52.5,
+        "profit_factor": 2.25,
+        "avg_rr": 1.61,
+        "total_r": 64.26,
+        "total_pips": 1091.5
+      },
+      "monthly": {
+        "2024-02": {
+          "trades": 2,
+          "wins": 0,
+          "losses": 2,
+          "total_r": -2.796586059745551
+        },
+        "2024-04": {
+          "trades": 6,
+          "wins": 5,
+          "losses": 1,
+          "total_r": 14.469628802768748
+        },
+        "2024-10": {
+          "trades": 2,
+          "wins": 0,
+          "losses": 2,
+          "total_r": -2.5068836045061467
+        },
+        "2024-12": {
+          "trades": 4,
+          "wins": 4,
+          "losses": 0,
+          "total_r": 14.440038675089166
+        },
+        "2024-01": {
+          "trades": 3,
+          "wins": 1,
+          "losses": 2,
+          "total_r": 4.0544045608419435
+        },
+        "2024-06": {
+          "trades": 4,
+          "wins": 2,
+          "losses": 2,
+          "total_r": 9.432332694645025
+        },
+        "2024-08": {
+          "trades": 5,
+          "wins": 3,
+          "losses": 2,
+          "total_r": 5.440951418278726
+        },
+        "2024-09": {
+          "trades": 4,
+          "wins": 3,
+          "losses": 1,
+          "total_r": 16.730053144684234
+        },
+        "2024-05": {
+          "trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "total_r": 4.636949606563073
+        },
+        "2024-07": {
+          "trades": 2,
+          "wins": 0,
+          "losses": 2,
+          "total_r": -2.218227988731595
+        },
+        "2024-11": {
+          "trades": 6,
+          "wins": 2,
+          "losses": 4,
+          "total_r": 2.572741087190609
+        }
+      }
+    },
+    "2025": {
+      "stats": {
+        "total_trades": 63,
+        "wins": 29,
+        "losses": 34,
+        "timeouts": 0,
+        "win_rate": 46.0,
+        "profit_factor": 2.72,
+        "avg_rr": 2.86,
+        "total_r": 179.91,
+        "total_pips": 1821.3
+      },
+      "monthly": {
+        "2025-05": {
+          "trades": 5,
+          "wins": 3,
+          "losses": 2,
+          "total_r": 6.587827548077771
+        },
+        "2025-07": {
+          "trades": 8,
+          "wins": 3,
+          "losses": 5,
+          "total_r": 7.089519902389795
+        },
+        "2025-08": {
+          "trades": 4,
+          "wins": 1,
+          "losses": 3,
+          "total_r": 5.62927177662891
+        },
+        "2025-09": {
+          "trades": 11,
+          "wins": 6,
+          "losses": 5,
+          "total_r": 19.56650320110846
+        },
+        "2025-12": {
+          "trades": 5,
+          "wins": 2,
+          "losses": 3,
+          "total_r": 1.439810635499235
+        },
+        "2025-02": {
+          "trades": 6,
+          "wins": 3,
+          "losses": 3,
+          "total_r": 4.333163740116102
+        },
+        "2025-04": {
+          "trades": 3,
+          "wins": 1,
+          "losses": 2,
+          "total_r": 9.162862557403422
+        },
+        "2025-06": {
+          "trades": 6,
+          "wins": 4,
+          "losses": 2,
+          "total_r": 119.09308312487117
+        },
+        "2025-10": {
+          "trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "total_r": 3.619135802469744
+        },
+        "2025-11": {
+          "trades": 5,
+          "wins": 2,
+          "losses": 3,
+          "total_r": 0.3551021935670935
+        },
+        "2025-01": {
+          "trades": 3,
+          "wins": 1,
+          "losses": 2,
+          "total_r": 0.28714402427948515
+        },
+        "2025-03": {
+          "trades": 5,
+          "wins": 2,
+          "losses": 3,
+          "total_r": 2.7490425255800077
+        }
+      }
+    }
+  },
+  "walk_forward": {
+    "train_period": "2023",
+    "test_period": "2024",
+    "train_pf": 2.3,
+    "test_pf": 2.25
+  }
+}

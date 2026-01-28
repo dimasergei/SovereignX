@@ -1,0 +1,42 @@
+{
+  "name": "Test 2: 1:1 R:R (15 pip floors)",
+  "config": {
+    "sl_atr_mult": 1.0,
+    "tp_atr_mult": 1.0,
+    "min_sl_pips": 15.0,
+    "min_tp_pips": 15.0,
+    "symbols": null,
+    "strategies": null,
+    "adx_min": null,
+    "adx_max": null,
+    "timeframe": "M5"
+  },
+  "total_trades": 227778,
+  "win_rate": 30.3,
+  "profit_factor": 0.32,
+  "total_return_pct": -1481.1,
+  "max_drawdown_pct": 1476.6,
+  "sharpe_ratio": 0.04,
+  "avg_r": -0.01,
+  "expectancy": -0.65,
+  "strategy_breakdown": {
+    "trend": {
+      "trades": 226119,
+      "winners": 68500,
+      "losers": 157619,
+      "win_rate": 0.30293783361858134,
+      "pnl": -147239.42217788057,
+      "pf": 0.3197576809540487,
+      "avg_r": -0.007197614932615126
+    },
+    "mean_reversion": {
+      "trades": 1659,
+      "winners": 499,
+      "losers": 1160,
+      "win_rate": 0.30078360458107295,
+      "pnl": -869.5046590837521,
+      "pf": 0.350325580318388,
+      "avg_r": -0.006581594850325539
+    }
+  }
+}

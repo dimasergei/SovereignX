@@ -1,0 +1,43 @@
+{
+  "name": "Test 5: Trend Only (JPY crosses + indices, ADX>30, H1)",
+  "config": {
+    "sl_atr_mult": 1.0,
+    "tp_atr_mult": 2.0,
+    "min_sl_pips": 0.0,
+    "min_tp_pips": 0.0,
+    "symbols": [
+      "USDJPY",
+      "EURJPY",
+      "GBPJPY",
+      "CADJPY",
+      "AUDJPY",
+      "US30",
+      "NAS100"
+    ],
+    "strategies": [
+      "trend"
+    ],
+    "adx_min": 30.0,
+    "adx_max": null,
+    "timeframe": "H1"
+  },
+  "total_trades": 2390,
+  "win_rate": 39.3,
+  "profit_factor": 0.77,
+  "total_return_pct": -63.6,
+  "max_drawdown_pct": 68.9,
+  "sharpe_ratio": -2.03,
+  "avg_r": -0.08,
+  "expectancy": -2.66,
+  "strategy_breakdown": {
+    "trend": {
+      "trades": 2390,
+      "winners": 940,
+      "losers": 1450,
+      "win_rate": 0.39330543933054396,
+      "pnl": -6360.9976709993325,
+      "pf": 0.770761422128063,
+      "avg_r": -0.08351004401049679
+    }
+  }
+}

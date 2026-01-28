@@ -1,0 +1,79 @@
+============================================================
+BACKTEST PERFORMANCE REPORT
+============================================================
+
+OVERALL PERFORMANCE
+----------------------------------------
+Total Trades:     44406
+Winning Trades:   13229
+Losing Trades:    31177
+Win Rate:         29.8%
+Profit Factor:    0.37
+
+Total Return:     $-35,441.40 (-354.4%)
+Max Drawdown:     $35,441.40 (354.4%)
+
+Sharpe Ratio:     0.09
+Sortino Ratio:    0.15
+Calmar Ratio:     -4.56
+
+Avg Trade P&L:    $-0.80
+Avg Winner:       $1.59
+Avg Loser:        $-1.81
+Largest Winner:   $130.81
+Largest Loser:    $-73.16
+Avg Holding:      4.3 bars
+Avg R:            0.03
+Expectancy:       $-0.80
+
+BY STRATEGY
+----------------------------------------
+  TREND:
+    Trades: 38154, Win Rate: 30.8%, PF: 0.39, P&L: $-30,693.79
+  MEAN_REVERSION:
+    Trades: 775, Win Rate: 28.3%, PF: 0.28, P&L: $-467.48
+  LEAD_LAG:
+    Trades: 5477, Win Rate: 23.3%, PF: 0.20, P&L: $-4,280.14
+
+TOP 5 SYMBOLS
+----------------------------------------
+  US30: $38.72, 38.5% WR, 1152 trades
+  NAS100: $-126.95, 42.4% WR, 590 trades
+  EURUSD: $-342.83, 35.8% WR, 2160 trades
+  XAUUSD: $-375.21, 43.2% WR, 1590 trades
+  EURJPY: $-423.64, 40.5% WR, 2550 trades
+
+BOTTOM 5 SYMBOLS
+----------------------------------------
+  EURCHF: $-1,345.68, 20.2% WR, 2117 trades
+  BTCUSD: $-2,585.88, 29.4% WR, 2111 trades
+  ETHUSD: $-4,976.32, 17.9% WR, 6134 trades
+  XAGUSD: $-7,039.20, 30.8% WR, 1490 trades
+  SOLUSD: $-11,348.89, 0.0% WR, 2010 trades
+
+BY EXIT REASON
+----------------------------------------
+  TIMEOUT: 27961 trades (63.0%), Win Rate: 40.4%, P&L: $-6,649.86
+  SL: 14308 trades (32.2%), Win Rate: 0.0%, P&L: $-35,091.84
+  TP: 2137 trades (4.8%), Win Rate: 91.0%, P&L: $6,300.29
+
+MONTHLY RETURNS
+----------------------------------------
+  2025-10: -63.3%, 912 trades, 32.3% WR
+  2025-11: -110.6%, 17552 trades, 29.8% WR
+  2025-12: -105.6%, 16579 trades, 31.2% WR
+  2026-01: -74.9%, 9363 trades, 27.1% WR
+
+STATISTICAL SIGNIFICANCE
+----------------------------------------
+  P-value: 1.0000
+  Significant (p < 0.05): NO
+  95% CI: (-0.84, -0.76)
+  Enough trades (>500): YES
+  Win Rate p-value: 1.0000
+
+============================================================
+DECISION
+============================================================
+NO EDGE DETECTED - STOP LIVE TRADING
+  Action required: Redesign strategy before risking more capital

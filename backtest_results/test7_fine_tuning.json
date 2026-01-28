@@ -1,0 +1,125 @@
+{
+  "results": [
+    {
+      "name": "Baseline (ADX>50, Session, EMA)",
+      "total_trades": 135,
+      "win_rate": 34.8,
+      "profit_factor": 0.98,
+      "total_return_pct": -0.2,
+      "max_drawdown_pct": 7.8,
+      "stats": {
+        "passed": 135,
+        "filtered": 8678
+      }
+    },
+    {
+      "name": "ADX>55",
+      "total_trades": 77,
+      "win_rate": 37.7,
+      "profit_factor": 1.03,
+      "total_return_pct": 0.2,
+      "max_drawdown_pct": 4.9,
+      "stats": {
+        "passed": 77,
+        "filtered": 8744
+      }
+    },
+    {
+      "name": "ADX>60",
+      "total_trades": 26,
+      "win_rate": 53.8,
+      "profit_factor": 1.95,
+      "total_return_pct": 2.1,
+      "max_drawdown_pct": 1.7,
+      "stats": {
+        "passed": 26,
+        "filtered": 8801
+      }
+    },
+    {
+      "name": "ADX>50, 1:1 R:R",
+      "total_trades": 135,
+      "win_rate": 37.8,
+      "profit_factor": 0.75,
+      "total_return_pct": -3.4,
+      "max_drawdown_pct": 7.7,
+      "stats": {
+        "passed": 135,
+        "filtered": 8678
+      }
+    },
+    {
+      "name": "ADX>50, 1.5:1 R:R",
+      "total_trades": 135,
+      "win_rate": 35.6,
+      "profit_factor": 0.89,
+      "total_return_pct": -1.6,
+      "max_drawdown_pct": 7.7,
+      "stats": {
+        "passed": 135,
+        "filtered": 8678
+      }
+    },
+    {
+      "name": "ADX>50, Tight SL (0.75 ATR)",
+      "total_trades": 135,
+      "win_rate": 34.1,
+      "profit_factor": 0.91,
+      "total_return_pct": -1.6,
+      "max_drawdown_pct": 8.9,
+      "stats": {
+        "passed": 135,
+        "filtered": 8678
+      }
+    },
+    {
+      "name": "ADX>50, EMA Stacked",
+      "total_trades": 135,
+      "win_rate": 34.8,
+      "profit_factor": 0.98,
+      "total_return_pct": -0.2,
+      "max_drawdown_pct": 7.8,
+      "stats": {
+        "passed": 135,
+        "filtered": 8678
+      }
+    },
+    {
+      "name": "ADX>50, ATR>1.2x avg",
+      "total_trades": 28,
+      "win_rate": 35.7,
+      "profit_factor": 0.51,
+      "total_return_pct": -0.6,
+      "max_drawdown_pct": 0.7,
+      "stats": {
+        "passed": 28,
+        "filtered": 8785
+      }
+    },
+    {
+      "name": "ADX>55, SL=0.75, TP=1.5",
+      "total_trades": 77,
+      "win_rate": 37.7,
+      "profit_factor": 0.97,
+      "total_return_pct": -0.4,
+      "max_drawdown_pct": 6.0,
+      "stats": {
+        "passed": 77,
+        "filtered": 8744
+      }
+    },
+    {
+      "name": "ADX>55, EMA Stacked, 1.5:1",
+      "total_trades": 77,
+      "win_rate": 39.0,
+      "profit_factor": 1.0,
+      "total_return_pct": -0.0,
+      "max_drawdown_pct": 4.4,
+      "stats": {
+        "passed": 77,
+        "filtered": 8744
+      }
+    }
+  ],
+  "profitable": 3
+}

@@ -1,0 +1,1305 @@
+{
+  "strategy": "ICT Pure",
+  "date_run": "2026-01-20T05:44:15.826448",
+  "symbols": [
+    "EURUSD.x",
+    "GBPUSD.x",
+    "XAUUSD.x"
+  ],
+  "timeframe": "M15",
+  "summary": {
+    "total_trades": 62,
+    "wins": 29,
+    "losses": 33,
+    "timeouts": 0,
+    "win_rate": 46.8,
+    "profit_factor": 2.73,
+    "avg_rr_achieved": 2.92,
+    "total_r": 181.22,
+    "total_pips": 1819.2
+  },
+  "by_kill_zone": {
+    "london": {
+      "trades": 30,
+      "win_rate": 50.0
+    },
+    "ny": {
+      "trades": 32,
+      "win_rate": 43.8
+    }
+  },
+  "by_entry_type": {
+    "fvg": {
+      "trades": 27,
+      "win_rate": 55.6
+    },
+    "ob": {
+      "trades": 35,
+      "win_rate": 40.0
+    }
+  },
+  "by_symbol": {
+    "EURUSD.x": {
+      "total_trades": 7,
+      "wins": 4,
+      "losses": 3,
+      "timeouts": 0,
+      "win_rate": 57.1,
+      "profit_factor": 8.62,
+      "avg_rr_achieved": 2.32,
+      "avg_winner_r": 5.05,
+      "avg_loser_r": -1.32,
+      "total_r": 16.23,
+      "total_pips": 78.0
+    },
+    "GBPUSD.x": {
+      "total_trades": 12,
+      "wins": 4,
+      "losses": 8,
+      "timeouts": 0,
+      "win_rate": 33.3,
+      "profit_factor": 1.36,
+      "avg_rr_achieved": 1.17,
+      "avg_winner_r": 6.17,
+      "avg_loser_r": -1.32,
+      "total_r": 14.09,
+      "total_pips": 78.4
+    },
+    "XAUUSD.x": {
+      "total_trades": 43,
+      "wins": 21,
+      "losses": 22,
+      "timeouts": 0,
+      "win_rate": 48.8,
+      "profit_factor": 2.73,
+      "avg_rr_achieved": 3.51,
+      "avg_winner_r": 8.36,
+      "avg_loser_r": -1.12,
+      "total_r": 150.91,
+      "total_pips": 1662.8
+    }
+  },
+  "trades": [
+    {
+      "timestamp": "2025-05-06 09:30:00",
+      "symbol": "EURUSD.x",
+      "direction": "buy",
+      "entry": 1.1317249999999999,
+      "sl": 1.13164,
+      "tp": 1.13275,
+      "exit": 1.1315899999999999,
+      "outcome": "SL",
+      "rr_achieved": -1.59,
+      "pips": 1.3,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-05-06 16:15:00",
+      "symbol": "EURUSD.x",
+      "direction": "buy",
+      "entry": 1.1331699999999998,
+      "sl": 1.13253,
+      "tp": 1.13496,
+      "exit": 1.1349099999999999,
+      "outcome": "TP",
+      "rr_achieved": 2.72,
+      "pips": 17.4,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-07-02 15:15:00",
+      "symbol": "EURUSD.x",
+      "direction": "buy",
+      "entry": 1.17527,
+      "sl": 1.1748800000000001,
+      "tp": 1.17809,
+      "exit": 1.17804,
+      "outcome": "TP",
+      "rr_achieved": 7.1,
+      "pips": 27.7,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-07-15 15:45:00",
+      "symbol": "EURUSD.x",
+      "direction": "buy",
+      "entry": 1.1668,
+      "sl": 1.16643,
+      "tp": 1.16777,
+      "exit": 1.16638,
+      "outcome": "SL",
+      "rr_achieved": -1.14,
+      "pips": 4.2,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-07-17 15:45:00",
+      "symbol": "EURUSD.x",
+      "direction": "buy",
+      "entry": 1.15825,
+      "sl": 1.15774,
+      "tp": 1.1598600000000001,
+      "exit": 1.15981,
+      "outcome": "TP",
+      "rr_achieved": 3.06,
+      "pips": 15.6,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-08-25 14:45:00",
+      "symbol": "EURUSD.x",
+      "direction": "buy",
+      "entry": 1.169055,
+      "sl": 1.16885,
+      "tp": 1.17036,
+      "exit": 1.1687999999999998,
+      "outcome": "SL",
+      "rr_achieved": -1.24,
+      "pips": 2.6,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-09-18 08:00:00",
+      "symbol": "EURUSD.x",
+      "direction": "sell",
+      "entry": 1.180015,
+      "sl": 1.18014,
+      "tp": 1.17905,
+      "exit": 1.1791,
+      "outcome": "TP",
+      "rr_achieved": 7.32,
+      "pips": 9.1,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-02-18 09:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.259585,
+      "sl": 1.25919,
+      "tp": 1.2605,
+      "exit": 1.259115,
+      "outcome": "SL",
+      "rr_achieved": -1.19,
+      "pips": 4.7,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-02-26 09:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.2646600000000001,
+      "sl": 1.26437,
+      "tp": 1.26566,
+      "exit": 1.265585,
+      "outcome": "TP",
+      "rr_achieved": 3.19,
+      "pips": 9.2,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-04-17 15:15:00",
+      "symbol": "GBPUSD.x",
+      "direction": "sell",
+      "entry": 1.3232300000000001,
+      "sl": 1.32409,
+      "tp": 1.32035,
+      "exit": 1.324165,
+      "outcome": "SL",
+      "rr_achieved": -1.09,
+      "pips": 9.3,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-06-09 15:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "sell",
+      "entry": 1.35656,
+      "sl": 1.3566099999999999,
+      "tp": 1.35587,
+      "exit": 1.355945,
+      "outcome": "TP",
+      "rr_achieved": 12.3,
+      "pips": 6.2,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-06-10 16:15:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.35142,
+      "sl": 1.35122,
+      "tp": 1.3544399999999999,
+      "exit": 1.351145,
+      "outcome": "SL",
+      "rr_achieved": -1.38,
+      "pips": 2.8,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-08-25 14:30:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.350375,
+      "sl": 1.35023,
+      "tp": 1.35089,
+      "exit": 1.350155,
+      "outcome": "SL",
+      "rr_achieved": -1.52,
+      "pips": 2.2,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-09-04 16:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "sell",
+      "entry": 1.34448,
+      "sl": 1.34483,
+      "tp": 1.3428200000000001,
+      "exit": 1.3428950000000002,
+      "outcome": "TP",
+      "rr_achieved": 4.53,
+      "pips": 15.8,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-05 09:15:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.34574,
+      "sl": 1.3452000000000002,
+      "tp": 1.34721,
+      "exit": 1.3451250000000001,
+      "outcome": "SL",
+      "rr_achieved": -1.14,
+      "pips": 6.1,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-10-22 14:30:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.33123,
+      "sl": 1.33093,
+      "tp": 1.3327,
+      "exit": 1.332625,
+      "outcome": "TP",
+      "rr_achieved": 4.65,
+      "pips": 14.0,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-11-11 15:15:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.31456,
+      "sl": 1.31444,
+      "tp": 1.3171300000000001,
+      "exit": 1.314365,
+      "outcome": "SL",
+      "rr_achieved": -1.63,
+      "pips": 1.9,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-12-11 16:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "buy",
+      "entry": 1.3405049999999998,
+      "sl": 1.34029,
+      "tp": 1.3424800000000001,
+      "exit": 1.340215,
+      "outcome": "SL",
+      "rr_achieved": -1.35,
+      "pips": 2.9,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-12-17 08:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "sell",
+      "entry": 1.33915,
+      "sl": 1.3394,
+      "tp": 1.33847,
+      "exit": 1.339475,
+      "outcome": "SL",
+      "rr_achieved": -1.3,
+      "pips": 3.2,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-01-07 08:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2644.5,
+      "sl": 2644.77,
+      "tp": 2642.04,
+      "exit": 2644.92,
+      "outcome": "SL",
+      "rr_achieved": -1.56,
+      "pips": 4.2,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-01-09 09:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2665.37,
+      "sl": 2666.56,
+      "tp": 2661.24,
+      "exit": 2666.71,
+      "outcome": "SL",
+      "rr_achieved": -1.13,
+      "pips": 13.4,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-01-15 08:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 2678.41,
+      "sl": 2678.09,
+      "tp": 2679.51,
+      "exit": 2679.36,
+      "outcome": "TP",
+      "rr_achieved": 2.97,
+      "pips": 9.5,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-02-13 09:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2919.5,
+      "sl": 2921.77,
+      "tp": 2914.28,
+      "exit": 2914.4300000000003,
+      "outcome": "TP",
+      "rr_achieved": 2.23,
+      "pips": 50.7,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-02-17 14:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2900.225,
+      "sl": 2901.44,
+      "tp": 2897.11,
+      "exit": 2901.59,
+      "outcome": "SL",
+      "rr_achieved": -1.12,
+      "pips": 13.7,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-02-19 16:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2937.7749999999996,
+      "sl": 2940.24,
+      "tp": 2931.32,
+      "exit": 2940.39,
+      "outcome": "SL",
+      "rr_achieved": -1.06,
+      "pips": 26.2,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-02-20 15:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2945.85,
+      "sl": 2948.7,
+      "tp": 2939.19,
+      "exit": 2939.34,
+      "outcome": "TP",
+      "rr_achieved": 2.28,
+      "pips": 65.1,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-03-06 09:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2920.75,
+      "sl": 2922.66,
+      "tp": 2915.83,
+      "exit": 2915.98,
+      "outcome": "TP",
+      "rr_achieved": 2.5,
+      "pips": 47.7,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-03-12 16:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 2918.305,
+      "sl": 2919.76,
+      "tp": 2912.74,
+      "exit": 2919.9100000000003,
+      "outcome": "SL",
+      "rr_achieved": -1.1,
+      "pips": 16.1,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-03-19 16:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3038.28,
+      "sl": 3039.21,
+      "tp": 3034.82,
+      "exit": 3034.9700000000003,
+      "outcome": "TP",
+      "rr_achieved": 3.56,
+      "pips": 33.1,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-03-27 08:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3035.9049999999997,
+      "sl": 3036.86,
+      "tp": 3033.53,
+      "exit": 3037.01,
+      "outcome": "SL",
+      "rr_achieved": -1.16,
+      "pips": 11.1,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-03-31 16:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3122.46,
+      "sl": 3125.63,
+      "tp": 3113.38,
+      "exit": 3125.78,
+      "outcome": "SL",
+      "rr_achieved": -1.05,
+      "pips": 33.2,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-04-01 09:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3138.5,
+      "sl": 3139.21,
+      "tp": 3130.29,
+      "exit": 3130.44,
+      "outcome": "TP",
+      "rr_achieved": 11.35,
+      "pips": 80.6,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-04-30 15:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3274.7,
+      "sl": 3273.23,
+      "tp": 3280.85,
+      "exit": 3273.08,
+      "outcome": "SL",
+      "rr_achieved": -1.1,
+      "pips": 16.2,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-05-13 14:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3256.29,
+      "sl": 3259.59,
+      "tp": 3247.32,
+      "exit": 3247.4700000000003,
+      "outcome": "TP",
+      "rr_achieved": 2.67,
+      "pips": 88.2,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-05-21 16:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3301.015,
+      "sl": 3298.87,
+      "tp": 3309.47,
+      "exit": 3309.3199999999997,
+      "outcome": "TP",
+      "rr_achieved": 3.87,
+      "pips": 83.0,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-05-28 14:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3314.33,
+      "sl": 3316.05,
+      "tp": 3297.37,
+      "exit": 3316.2000000000003,
+      "outcome": "SL",
+      "rr_achieved": -1.09,
+      "pips": 18.7,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-06-06 09:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3367.59,
+      "sl": 3367.83,
+      "tp": 3359.25,
+      "exit": 3359.4,
+      "outcome": "TP",
+      "rr_achieved": 34.13,
+      "pips": 81.9,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-06-09 14:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3314.685,
+      "sl": 3312.59,
+      "tp": 3321.14,
+      "exit": 3320.99,
+      "outcome": "TP",
+      "rr_achieved": 3.01,
+      "pips": 63.0,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-06-10 09:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3319.94,
+      "sl": 3319.86,
+      "tp": 3325.86,
+      "exit": 3325.71,
+      "outcome": "TP",
+      "rr_achieved": 72.13,
+      "pips": 57.7,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-06-19 14:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3373.12,
+      "sl": 3374.76,
+      "tp": 3369.6,
+      "exit": 3374.9100000000003,
+      "outcome": "SL",
+      "rr_achieved": -1.09,
+      "pips": 17.9,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-07-01 16:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3353.9049999999997,
+      "sl": 3356.49,
+      "tp": 3346.92,
+      "exit": 3347.07,
+      "outcome": "TP",
+      "rr_achieved": 2.64,
+      "pips": 68.3,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-07-02 16:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3346.0699999999997,
+      "sl": 3347.6,
+      "tp": 3338.67,
+      "exit": 3347.75,
+      "outcome": "SL",
+      "rr_achieved": -1.1,
+      "pips": 16.8,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-07-09 08:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3296.44,
+      "sl": 3297.98,
+      "tp": 3291.86,
+      "exit": 3298.13,
+      "outcome": "SL",
+      "rr_achieved": -1.1,
+      "pips": 16.9,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-07-23 08:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3422.9049999999997,
+      "sl": 3423.72,
+      "tp": 3420.82,
+      "exit": 3423.87,
+      "outcome": "SL",
+      "rr_achieved": -1.18,
+      "pips": 9.7,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-07-29 08:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3317.215,
+      "sl": 3317.96,
+      "tp": 3314.92,
+      "exit": 3318.11,
+      "outcome": "SL",
+      "rr_achieved": -1.2,
+      "pips": 8.9,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-08-15 08:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3344.725,
+      "sl": 3346.95,
+      "tp": 3340.04,
+      "exit": 3347.1,
+      "outcome": "SL",
+      "rr_achieved": -1.07,
+      "pips": 23.8,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-08-20 09:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3321.895,
+      "sl": 3321.48,
+      "tp": 3325.97,
+      "exit": 3325.8199999999997,
+      "outcome": "TP",
+      "rr_achieved": 9.46,
+      "pips": 39.2,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-09-09 09:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3656.54,
+      "sl": 3657.29,
+      "tp": 3652.33,
+      "exit": 3652.48,
+      "outcome": "TP",
+      "rr_achieved": 5.41,
+      "pips": 40.6,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-09 15:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3652.6899999999996,
+      "sl": 3655.42,
+      "tp": 3646.81,
+      "exit": 3655.57,
+      "outcome": "SL",
+      "rr_achieved": -1.05,
+      "pips": 28.8,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-12 08:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3655.08,
+      "sl": 3657.57,
+      "tp": 3648.23,
+      "exit": 3648.38,
+      "outcome": "TP",
+      "rr_achieved": 2.69,
+      "pips": 67.0,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-16 14:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3696.94,
+      "sl": 3700.41,
+      "tp": 3687.68,
+      "exit": 3687.83,
+      "outcome": "TP",
+      "rr_achieved": 2.63,
+      "pips": 91.1,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-19 08:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3658.58,
+      "sl": 3659.72,
+      "tp": 3655.65,
+      "exit": 3655.8,
+      "outcome": "TP",
+      "rr_achieved": 2.44,
+      "pips": 27.8,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-22 14:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3727.1000000000004,
+      "sl": 3728.27,
+      "tp": 3716.8,
+      "exit": 3728.42,
+      "outcome": "SL",
+      "rr_achieved": -1.13,
+      "pips": 13.2,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-24 09:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 3774.315,
+      "sl": 3776.22,
+      "tp": 3766.99,
+      "exit": 3776.37,
+      "outcome": "SL",
+      "rr_achieved": -1.08,
+      "pips": 20.5,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-09-26 09:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3743.5600000000004,
+      "sl": 3740.52,
+      "tp": 3752.84,
+      "exit": 3740.37,
+      "outcome": "SL",
+      "rr_achieved": -1.05,
+      "pips": 31.9,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-10-08 16:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 4043.1800000000003,
+      "sl": 4048.04,
+      "tp": 4032.03,
+      "exit": 4048.19,
+      "outcome": "SL",
+      "rr_achieved": -1.03,
+      "pips": 50.1,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-11-04 08:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3976.945,
+      "sl": 3972.64,
+      "tp": 3994.52,
+      "exit": 3972.49,
+      "outcome": "SL",
+      "rr_achieved": -1.03,
+      "pips": 44.6,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "DISCOUNT"
+      ]
+    },
+    {
+      "timestamp": "2025-11-05 15:15:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3965.58,
+      "sl": 3963.74,
+      "tp": 3969.82,
+      "exit": 3969.67,
+      "outcome": "TP",
+      "rr_achieved": 2.22,
+      "pips": 40.9,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-11-07 08:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 3994.8199999999997,
+      "sl": 3991.26,
+      "tp": 4001.94,
+      "exit": 4001.79,
+      "outcome": "TP",
+      "rr_achieved": 1.96,
+      "pips": 69.7,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB"
+      ]
+    },
+    {
+      "timestamp": "2025-11-19 08:45:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 4095.3650000000002,
+      "sl": 4096.27,
+      "tp": 4089.08,
+      "exit": 4096.42,
+      "outcome": "SL",
+      "rr_achieved": -1.17,
+      "pips": 10.5,
+      "kill_zone": "london",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-12-10 09:00:00",
+      "symbol": "XAUUSD.x",
+      "direction": "sell",
+      "entry": 4208.235000000001,
+      "sl": 4210.18,
+      "tp": 4203.46,
+      "exit": 4203.61,
+      "outcome": "TP",
+      "rr_achieved": 2.38,
+      "pips": 46.3,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG"
+      ]
+    },
+    {
+      "timestamp": "2025-12-19 08:30:00",
+      "symbol": "XAUUSD.x",
+      "direction": "buy",
+      "entry": 4322.75,
+      "sl": 4320.6,
+      "tp": 4329.4,
+      "exit": 4329.25,
+      "outcome": "TP",
+      "rr_achieved": 3.02,
+      "pips": 65.0,
+      "kill_zone": "london",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "DISPLACEMENT",
+        "FVG",
+        "DISCOUNT"
+      ]
+    }
+  ]
+}

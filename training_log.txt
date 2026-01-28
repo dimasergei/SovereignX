@@ -1,0 +1,124 @@
+2026-01-05 05:36:31,852 | INFO     | CuttingEdgeTrainer | ======================================================================
+2026-01-05 05:36:31,853 | INFO     | CuttingEdgeTrainer | SOVEREIGN V5 - CUTTING-EDGE ML TRAINING PIPELINE
+2026-01-05 05:36:31,853 | INFO     | CuttingEdgeTrainer | ======================================================================
+2026-01-05 05:36:31,853 | INFO     | CuttingEdgeTrainer | Started: 2026-01-05 05:36:31
+2026-01-05 05:36:31,853 | INFO     | CuttingEdgeTrainer | Symbols: ['XAUUSD', 'XAGUSD', 'NAS100', 'UK100', 'SPX500', 'EURUSD', 'BTCUSD', 'ETHUSD']
+2026-01-05 05:36:31,854 | INFO     | CuttingEdgeTrainer | Years: 2
+2026-01-05 05:36:31,854 | INFO     | CuttingEdgeTrainer | Fast mode: False
+2026-01-05 05:36:31,854 | INFO     | CuttingEdgeTrainer | 
+Checking dependencies...
+2026-01-05 05:36:35,021 | INFO     | CuttingEdgeTrainer |   PyTorch: 2.9.1+cpu
+2026-01-05 05:36:35,021 | INFO     | CuttingEdgeTrainer |   CUDA: Not available (CPU mode)
+2026-01-05 05:36:35,021 | INFO     | CuttingEdgeTrainer |   NumPy: 2.4.0
+2026-01-05 05:36:35,679 | INFO     | CuttingEdgeTrainer |   Pandas: 2.3.3
+2026-01-05 05:36:35,693 | INFO     | CuttingEdgeTrainer |   einops: Available
+2026-01-05 05:36:35,722 | INFO     | CuttingEdgeTrainer |   PyWavelets: Available
+2026-01-05 05:36:35,723 | INFO     | CuttingEdgeTrainer | Storage directories verified
+2026-01-05 05:36:35,724 | INFO     | CuttingEdgeTrainer | 
+======================================================================
+2026-01-05 05:36:35,724 | INFO     | CuttingEdgeTrainer | STEP 0: Loading and Preparing Data
+2026-01-05 05:36:35,724 | INFO     | CuttingEdgeTrainer | ======================================================================
+2026-01-05 05:36:37.427558: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-01-05 05:36:43.537321: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-01-05 05:36:45,230 | INFO     | CuttingEdgeTrainer | Loading data for ['XAUUSD', 'XAGUSD', 'NAS100', 'UK100', 'SPX500', 'EURUSD', 'BTCUSD', 'ETHUSD'], 2 years...
+2026-01-05 05:36:45,251 | INFO     | MLTrainer | Connected to MT5, fetching real market data...
+2026-01-05 05:36:45,275 | INFO     | MLTrainer |   XAUUSD: 17520 bars fetched from MT5
+2026-01-05 05:36:45,303 | INFO     | MLTrainer |   XAGUSD: 17520 bars fetched from MT5
+2026-01-05 05:36:45,317 | INFO     | MLTrainer |   NAS100: 17520 bars fetched from MT5
+2026-01-05 05:36:45,330 | INFO     | MLTrainer |   UK100: 17520 bars fetched from MT5
+2026-01-05 05:36:45,347 | INFO     | MLTrainer |   SPX500: 17520 bars fetched from MT5
+2026-01-05 05:36:45,363 | INFO     | MLTrainer |   EURUSD: 17520 bars fetched from MT5
+2026-01-05 05:36:45,379 | INFO     | MLTrainer |   BTCUSD: 17520 bars fetched from MT5
+2026-01-05 05:36:45,394 | INFO     | MLTrainer |   ETHUSD: 17520 bars fetched from MT5
+2026-01-05 05:36:45,395 | INFO     | CuttingEdgeTrainer | Loaded real MT5 data for 8 symbols
+2026-01-05 05:36:45,395 | INFO     | CuttingEdgeTrainer | Engineering features...
+2026-01-05 05:36:45,463 | INFO     | CuttingEdgeTrainer |   XAUUSD: 17469 rows, 35 features
+2026-01-05 05:36:45,515 | INFO     | CuttingEdgeTrainer |   XAGUSD: 17469 rows, 35 features
+2026-01-05 05:36:45,562 | INFO     | CuttingEdgeTrainer |   NAS100: 17469 rows, 35 features
+2026-01-05 05:36:45,624 | INFO     | CuttingEdgeTrainer |   UK100: 17469 rows, 35 features
+2026-01-05 05:36:45,669 | INFO     | CuttingEdgeTrainer |   SPX500: 17469 rows, 35 features
+2026-01-05 05:36:45,718 | INFO     | CuttingEdgeTrainer |   EURUSD: 17469 rows, 35 features
+2026-01-05 05:36:45,779 | INFO     | CuttingEdgeTrainer |   BTCUSD: 17469 rows, 35 features
+2026-01-05 05:36:45,835 | INFO     | CuttingEdgeTrainer |   ETHUSD: 17469 rows, 35 features
+2026-01-05 05:36:45,870 | INFO     | CuttingEdgeTrainer | Total training samples: 111,800
+2026-01-05 05:36:45,870 | INFO     | CuttingEdgeTrainer | 
+======================================================================
+2026-01-05 05:36:45,870 | INFO     | CuttingEdgeTrainer | STEP 1: Self-Supervised Pre-training (MAE)
+2026-01-05 05:36:45,870 | INFO     | CuttingEdgeTrainer | ======================================================================
+2026-01-05 05:36:45,870 | INFO     | CuttingEdgeTrainer | Learning robust market representations without labels...
+2026-01-05 05:36:45,871 | INFO     | MLTrainer | ============================================================
+2026-01-05 05:36:45,871 | INFO     | MLTrainer | Self-Supervised Pre-training (Masked Autoencoder)
+2026-01-05 05:36:45,871 | INFO     | MLTrainer | ============================================================
+2026-01-05 05:36:45,871 | INFO     | MLTrainer | Learning robust market representations without labels
+2026-01-05 05:36:52,059 | INFO     | MLTrainer | Using device: cpu
+2026-01-05 05:36:52,365 | INFO     | MLTrainer | Prepared 4456 sequences for pre-training
+2026-01-05 05:36:52,365 | INFO     | MLTrainer | Sequence shape: 50 timesteps x 27 features
+2026-01-05 05:36:52,399 | INFO     | models.pretraining.masked_autoencoder | Built MaskedAutoencoder: 1,244,423 params, mask_ratio=0.25, patches=10
+2026-01-05 05:36:52,411 | INFO     | models.pretraining.masked_autoencoder | Pre-training MAE on 4456 sequences (27 features, 50 timesteps)
+2026-01-05 05:36:52,411 | INFO     | models.pretraining.masked_autoencoder | Using device: cpu
+2026-01-05 05:37:00,905 | INFO     | models.pretraining.masked_autoencoder | Pre-train Epoch 1/100: Loss=1.0420, LR=1.00e-05
+2026-01-05 05:40:03,532 | INFO     | models.pretraining.masked_autoencoder | Pre-train Epoch 20/100: Loss=0.3695, LR=9.70e-05
+2026-01-05 05:43:23,401 | INFO     | models.pretraining.masked_autoencoder | Pre-train Epoch 40/100: Loss=0.2264, LR=7.50e-05
+2026-01-05 05:46:33,906 | INFO     | models.pretraining.masked_autoencoder | Pre-train Epoch 60/100: Loss=0.1932, LR=4.13e-05
+2026-01-05 05:49:45,239 | INFO     | models.pretraining.masked_autoencoder | Pre-train Epoch 80/100: Loss=0.1724, LR=1.17e-05
+2026-01-05 05:52:53,675 | INFO     | models.pretraining.masked_autoencoder | Pre-train Epoch 100/100: Loss=0.1810, LR=0.00e+00
+2026-01-05 05:52:53,717 | INFO     | models.pretraining.masked_autoencoder | Saved MaskedAutoencoder to C:\Users\Administrator\sovereign-v5\storage\models\pretrained\mae_encoder.pt
+2026-01-05 05:52:53,718 | INFO     | models.pretraining.masked_autoencoder | Best pre-training loss: 0.1613
+2026-01-05 05:52:53,722 | INFO     | MLTrainer | 
+Pre-training complete!
+2026-01-05 05:52:53,722 | INFO     | MLTrainer | Encoder weights saved to C:\Users\Administrator\sovereign-v5\storage\models\pretrained\mae_encoder.pt
+2026-01-05 05:52:53,722 | INFO     | MLTrainer | Use PretrainedEncoderAdapter to transfer weights to Mamba or other models:
+2026-01-05 05:52:53,722 | INFO     | MLTrainer |   from models.pretraining import PretrainedEncoderAdapter
+2026-01-05 05:52:53,722 | INFO     | MLTrainer |   adapter = PretrainedEncoderAdapter('storage/models/pretrained/mae_encoder.pt')
+2026-01-05 05:52:53,723 | INFO     | MLTrainer |   adapter.transfer_to_model(your_model)
+2026-01-05 05:52:53,727 | INFO     | CuttingEdgeTrainer |   Success: Model saved
+2026-01-05 05:52:53,730 | INFO     | CuttingEdgeTrainer | 
+======================================================================
+2026-01-05 05:52:53,730 | INFO     | CuttingEdgeTrainer | STEP 2: HireVAE Regime Detection
+2026-01-05 05:52:53,730 | INFO     | CuttingEdgeTrainer | ======================================================================
+2026-01-05 05:52:53,730 | INFO     | CuttingEdgeTrainer | Neural regime detection (replaces HMM)...
+2026-01-05 05:52:53,731 | INFO     | MLTrainer | ============================================================
+2026-01-05 05:52:53,731 | INFO     | MLTrainer | Training HireVAE (Hierarchical Regime-Switch VAE)
+2026-01-05 05:52:53,731 | INFO     | MLTrainer | ============================================================
+2026-01-05 05:52:53,731 | INFO     | MLTrainer | This is the cutting-edge replacement for HMM regime detection
+2026-01-05 05:52:53,731 | INFO     | MLTrainer | Using device: cpu
+2026-01-05 05:52:53,924 | INFO     | MLTrainer | Training samples: 89440, Test samples: 22360
+2026-01-05 05:52:53,924 | INFO     | MLTrainer | Feature dimensions: 27
+2026-01-05 05:52:53,934 | INFO     | models.regime.hirevae | Built HireVAE: 4 regimes, 32 latent dims, 27 input size, 95,263 parameters
+2026-01-05 05:53:00,249 | INFO     | MLTrainer | Epoch 1/100: Loss=0.2907, Recon=0.4292, KL=13.3064, Val Loss=9.2851
+2026-01-05 05:54:56,703 | INFO     | MLTrainer | Epoch 20/100: Loss=0.1206, Recon=0.1328, KL=0.1330, Val Loss=1.2552
+2026-01-05 05:56:56,221 | INFO     | MLTrainer | Epoch 40/100: Loss=0.1188, Recon=0.1295, KL=0.1278, Val Loss=1.2480
+2026-01-05 05:58:58,592 | INFO     | MLTrainer | Epoch 60/100: Loss=0.1151, Recon=0.1252, KL=0.1285, Val Loss=1.2418
+2026-01-05 06:01:01,372 | INFO     | MLTrainer | Epoch 80/100: Loss=0.1125, Recon=0.1226, KL=0.1285, Val Loss=1.2655
+2026-01-05 06:03:10,462 | INFO     | MLTrainer | Epoch 100/100: Loss=0.1115, Recon=0.1217, KL=0.1284, Val Loss=1.2482
+2026-01-05 06:03:10,654 | INFO     | MLTrainer | 
+Regime Distribution on Test Set:
+2026-01-05 06:03:10,655 | INFO     | MLTrainer |   bull_volatile: 704 samples (3.1%)
+2026-01-05 06:03:10,655 | INFO     | MLTrainer |   bull_quiet: 8315 samples (37.2%)
+2026-01-05 06:03:10,655 | INFO     | MLTrainer |   bear_volatile: 9490 samples (42.4%)
+2026-01-05 06:03:10,656 | INFO     | MLTrainer |   bear_quiet: 3851 samples (17.2%)
+2026-01-05 06:03:10,665 | INFO     | models.regime.hirevae | Saved HireVAE to C:\Users\Administrator\sovereign-v5\storage\models\regime\hirevae.pt
+2026-01-05 06:03:10,668 | INFO     | MLTrainer | Best validation loss: 1.1975
+2026-01-05 06:03:10,668 | INFO     | MLTrainer | Saved HireVAE to C:\Users\Administrator\sovereign-v5\storage\models\regime\hirevae.pt
+2026-01-05 06:03:10,668 | INFO     | MLTrainer | Saved normalization params to C:\Users\Administrator\sovereign-v5\storage\models\regime\hirevae_norm.npz
+2026-01-05 06:03:10,682 | INFO     | CuttingEdgeTrainer |   Success: Model saved
+2026-01-05 06:03:10,683 | INFO     | CuttingEdgeTrainer | 
+======================================================================
+2026-01-05 06:03:10,683 | INFO     | CuttingEdgeTrainer | STEP 3: Mamba (Selective State Space)
+2026-01-05 06:03:10,683 | INFO     | CuttingEdgeTrainer | ======================================================================
+2026-01-05 06:03:10,683 | INFO     | CuttingEdgeTrainer | O(n) temporal modeling (replaces LSTM/Transformer)...
+2026-01-05 06:03:10,683 | INFO     | MLTrainer | ============================================================
+2026-01-05 06:03:10,683 | INFO     | MLTrainer | Training FinancialMamba (Selective State Space Model)
+2026-01-05 06:03:10,683 | INFO     | MLTrainer | ============================================================
+2026-01-05 06:03:10,683 | INFO     | MLTrainer | This is the cutting-edge architecture replacing LSTM/Transformer
+2026-01-05 06:03:10,684 | INFO     | MLTrainer | Using device: cpu
+2026-01-05 06:03:17,265 | INFO     | MLTrainer | Training samples: 89120, Test samples: 22280
+2026-01-05 06:03:17,266 | INFO     | MLTrainer | Input size: 29 features, Sequence length: 50
+2026-01-05 06:03:17,267 | INFO     | MLTrainer | Class distribution - Sell: 27786, Hold: 31272, Buy: 30062
+2026-01-05 06:03:17,349 | INFO     | models.temporal.mamba_financial | Built FinancialMamba with 1,061,508 parameters
+2026-01-05 09:28:55,175 | INFO     | MLTrainer | Epoch 1/50: Loss=1.0819, Train Acc=37.91%, Val Acc=45.90%
+forrtl: error (200): program aborting due to window-CLOSE event
+Image              PC                Routine            Line        Source             
+KERNELBASE.dll     00007FFF28004AF5  Unknown               Unknown  Unknown
+KERNEL32.DLL       00007FFF28B54CB0  Unknown               Unknown  Unknown
+ntdll.dll          00007FFF2A7DEDCB  Unknown               Unknown  Unknown

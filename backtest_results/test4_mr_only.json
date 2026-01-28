@@ -1,0 +1,39 @@
+{
+  "name": "Test 4: Mean Reversion Only (ranging pairs, ADX<25)",
+  "config": {
+    "sl_atr_mult": 1.0,
+    "tp_atr_mult": 2.0,
+    "min_sl_pips": 0.0,
+    "min_tp_pips": 0.0,
+    "symbols": [
+      "EURCHF",
+      "EURGBP",
+      "AUDUSD"
+    ],
+    "strategies": [
+      "mean_reversion"
+    ],
+    "adx_min": null,
+    "adx_max": 25.0,
+    "timeframe": "M5"
+  },
+  "total_trades": 672,
+  "win_rate": 20.8,
+  "profit_factor": 0.15,
+  "total_return_pct": -77.0,
+  "max_drawdown_pct": 77.0,
+  "sharpe_ratio": -13.68,
+  "avg_r": -0.44,
+  "expectancy": -11.47,
+  "strategy_breakdown": {
+    "mean_reversion": {
+      "trades": 672,
+      "winners": 140,
+      "losers": 532,
+      "win_rate": 0.20833333333333334,
+      "pnl": -7704.913582083394,
+      "pf": 0.153646540384038,
+      "avg_r": -0.4369179381429795
+    }
+  }
+}

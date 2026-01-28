@@ -1,0 +1,104 @@
+{
+  "strategy": "ICT Pure",
+  "date_run": "2026-01-20T05:42:20.415150",
+  "symbols": [
+    "EURUSD.x",
+    "GBPUSD.x",
+    "XAUUSD.x"
+  ],
+  "timeframe": "M15",
+  "summary": {
+    "total_trades": 2,
+    "wins": 0,
+    "losses": 2,
+    "timeouts": 0,
+    "win_rate": 0.0,
+    "profit_factor": 0.0,
+    "avg_rr_achieved": -1.41,
+    "total_r": -2.83,
+    "total_pips": 5.2
+  },
+  "by_kill_zone": {
+    "london": {
+      "trades": 0,
+      "win_rate": 0
+    },
+    "ny": {
+      "trades": 2,
+      "win_rate": 0.0
+    }
+  },
+  "by_entry_type": {
+    "fvg": {
+      "trades": 1,
+      "win_rate": 0.0
+    },
+    "ob": {
+      "trades": 1,
+      "win_rate": 0.0
+    }
+  },
+  "by_symbol": {
+    "EURUSD.x": {
+      "total_trades": 0
+    },
+    "GBPUSD.x": {
+      "total_trades": 2,
+      "wins": 0,
+      "losses": 2,
+      "timeouts": 0,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "avg_rr_achieved": -1.41,
+      "avg_winner_r": 0,
+      "avg_loser_r": -1.41,
+      "total_r": -2.83,
+      "total_pips": 5.2
+    },
+    "XAUUSD.x": {
+      "total_trades": 0
+    }
+  },
+  "trades": [
+    {
+      "timestamp": "2025-07-03 15:30:00",
+      "symbol": "GBPUSD.x",
+      "direction": "sell",
+      "entry": 1.36589,
+      "sl": 1.3660999999999999,
+      "tp": 1.36544,
+      "exit": 1.366175,
+      "outcome": "SL",
+      "rr_achieved": -1.36,
+      "pips": 2.8,
+      "kill_zone": "ny",
+      "entry_type": "ob",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "OB",
+        "PREMIUM"
+      ]
+    },
+    {
+      "timestamp": "2025-12-04 15:00:00",
+      "symbol": "GBPUSD.x",
+      "direction": "sell",
+      "entry": 1.33536,
+      "sl": 1.33552,
+      "tp": 1.33372,
+      "exit": 1.335595,
+      "outcome": "SL",
+      "rr_achieved": -1.47,
+      "pips": 2.3,
+      "kill_zone": "ny",
+      "entry_type": "fvg",
+      "confluence": [
+        "SWEEP",
+        "MSS",
+        "FVG",
+        "PREMIUM"
+      ]
+    }
+  ]
+}

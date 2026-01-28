@@ -1,0 +1,214 @@
+{
+  "timestamp": "2026-01-20T05:05:20.071588",
+  "results": [
+    {
+      "name": "Test 1: Scalping R:R (SL=2.0 ATR, TP=1.0 ATR)",
+      "config": {
+        "sl_atr_mult": 2.0,
+        "tp_atr_mult": 1.0,
+        "min_sl_pips": 0.0,
+        "min_tp_pips": 0.0,
+        "symbols": null,
+        "strategies": null,
+        "adx_min": null,
+        "adx_max": null,
+        "timeframe": "M5"
+      },
+      "total_trades": 227778,
+      "win_rate": 37.7,
+      "profit_factor": 0.31,
+      "total_return_pct": -1469.8,
+      "max_drawdown_pct": 1466.5,
+      "sharpe_ratio": 0.04,
+      "avg_r": -0.01,
+      "expectancy": -0.65,
+      "strategy_breakdown": {
+        "trend": {
+          "trades": 226119,
+          "winners": 85212,
+          "losers": 140907,
+          "win_rate": 0.3768458201212636,
+          "pnl": -146147.37360764685,
+          "pf": 0.3124872854194049,
+          "avg_r": -0.008029127557337482
+        },
+        "mean_reversion": {
+          "trades": 1659,
+          "winners": 632,
+          "losers": 1027,
+          "win_rate": 0.38095238095238093,
+          "pnl": -835.4734747886057,
+          "pf": 0.3389397312211678,
+          "avg_r": -0.003975727141155663
+        }
+      }
+    },
+    {
+      "name": "Test 2: 1:1 R:R (15 pip floors)",
+      "config": {
+        "sl_atr_mult": 1.0,
+        "tp_atr_mult": 1.0,
+        "min_sl_pips": 15.0,
+        "min_tp_pips": 15.0,
+        "symbols": null,
+        "strategies": null,
+        "adx_min": null,
+        "adx_max": null,
+        "timeframe": "M5"
+      },
+      "total_trades": 227778,
+      "win_rate": 30.3,
+      "profit_factor": 0.32,
+      "total_return_pct": -1481.1,
+      "max_drawdown_pct": 1476.6,
+      "sharpe_ratio": 0.04,
+      "avg_r": -0.01,
+      "expectancy": -0.65,
+      "strategy_breakdown": {
+        "trend": {
+          "trades": 226119,
+          "winners": 68500,
+          "losers": 157619,
+          "win_rate": 0.30293783361858134,
+          "pnl": -147239.42217788057,
+          "pf": 0.3197576809540487,
+          "avg_r": -0.007197614932615126
+        },
+        "mean_reversion": {
+          "trades": 1659,
+          "winners": 499,
+          "losers": 1160,
+          "win_rate": 0.30078360458107295,
+          "pnl": -869.5046590837521,
+          "pf": 0.350325580318388,
+          "avg_r": -0.006581594850325539
+        }
+      }
+    },
+    {
+      "name": "Test 3: H1 Timeframe",
+      "config": {
+        "sl_atr_mult": 1.0,
+        "tp_atr_mult": 2.0,
+        "min_sl_pips": 0.0,
+        "min_tp_pips": 0.0,
+        "symbols": null,
+        "strategies": null,
+        "adx_min": null,
+        "adx_max": null,
+        "timeframe": "H1"
+      },
+      "total_trades": 18130,
+      "win_rate": 37.6,
+      "profit_factor": 0.76,
+      "total_return_pct": -170.1,
+      "max_drawdown_pct": 156.0,
+      "sharpe_ratio": -0.22,
+      "avg_r": -0.28,
+      "expectancy": -0.94,
+      "strategy_breakdown": {
+        "trend": {
+          "trades": 18017,
+          "winners": 6781,
+          "losers": 11236,
+          "win_rate": 0.3763667647222068,
+          "pnl": -16802.37545307826,
+          "pf": 0.7587505024435309,
+          "avg_r": -0.28554970476486924
+        },
+        "mean_reversion": {
+          "trades": 113,
+          "winners": 43,
+          "losers": 70,
+          "win_rate": 0.3805309734513274,
+          "pnl": -211.25180603882526,
+          "pf": 0.5053109102569239,
+          "avg_r": -0.13434122162763248
+        }
+      }
+    },
+    {
+      "name": "Test 4: Mean Reversion Only (ranging pairs, ADX<25)",
+      "config": {
+        "sl_atr_mult": 1.0,
+        "tp_atr_mult": 2.0,
+        "min_sl_pips": 0.0,
+        "min_tp_pips": 0.0,
+        "symbols": [
+          "EURCHF",
+          "EURGBP",
+          "AUDUSD"
+        ],
+        "strategies": [
+          "mean_reversion"
+        ],
+        "adx_min": null,
+        "adx_max": 25.0,
+        "timeframe": "M5"
+      },
+      "total_trades": 672,
+      "win_rate": 20.8,
+      "profit_factor": 0.15,
+      "total_return_pct": -77.0,
+      "max_drawdown_pct": 77.0,
+      "sharpe_ratio": -13.68,
+      "avg_r": -0.44,
+      "expectancy": -11.47,
+      "strategy_breakdown": {
+        "mean_reversion": {
+          "trades": 672,
+          "winners": 140,
+          "losers": 532,
+          "win_rate": 0.20833333333333334,
+          "pnl": -7704.913582083394,
+          "pf": 0.153646540384038,
+          "avg_r": -0.4369179381429795
+        }
+      }
+    },
+    {
+      "name": "Test 5: Trend Only (JPY crosses + indices, ADX>30, H1)",
+      "config": {
+        "sl_atr_mult": 1.0,
+        "tp_atr_mult": 2.0,
+        "min_sl_pips": 0.0,
+        "min_tp_pips": 0.0,
+        "symbols": [
+          "USDJPY",
+          "EURJPY",
+          "GBPJPY",
+          "CADJPY",
+          "AUDJPY",
+          "US30",
+          "NAS100"
+        ],
+        "strategies": [
+          "trend"
+        ],
+        "adx_min": 30.0,
+        "adx_max": null,
+        "timeframe": "H1"
+      },
+      "total_trades": 2390,
+      "win_rate": 39.3,
+      "profit_factor": 0.77,
+      "total_return_pct": -63.6,
+      "max_drawdown_pct": 68.9,
+      "sharpe_ratio": -2.03,
+      "avg_r": -0.08,
+      "expectancy": -2.66,
+      "strategy_breakdown": {
+        "trend": {
+          "trades": 2390,
+          "winners": 940,
+          "losers": 1450,
+          "win_rate": 0.39330543933054396,
+          "pnl": -6360.9976709993325,
+          "pf": 0.770761422128063,
+          "avg_r": -0.08351004401049679
+        }
+      }
+    }
+  ],
+  "best_test": null
+}

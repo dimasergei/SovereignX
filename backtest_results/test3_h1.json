@@ -1,0 +1,42 @@
+{
+  "name": "Test 3: H1 Timeframe",
+  "config": {
+    "sl_atr_mult": 1.0,
+    "tp_atr_mult": 2.0,
+    "min_sl_pips": 0.0,
+    "min_tp_pips": 0.0,
+    "symbols": null,
+    "strategies": null,
+    "adx_min": null,
+    "adx_max": null,
+    "timeframe": "H1"
+  },
+  "total_trades": 18130,
+  "win_rate": 37.6,
+  "profit_factor": 0.76,
+  "total_return_pct": -170.1,
+  "max_drawdown_pct": 156.0,
+  "sharpe_ratio": -0.22,
+  "avg_r": -0.28,
+  "expectancy": -0.94,
+  "strategy_breakdown": {
+    "trend": {
+      "trades": 18017,
+      "winners": 6781,
+      "losers": 11236,
+      "win_rate": 0.3763667647222068,
+      "pnl": -16802.37545307826,
+      "pf": 0.7587505024435309,
+      "avg_r": -0.28554970476486924
+    },
+    "mean_reversion": {
+      "trades": 113,
+      "winners": 43,
+      "losers": 70,
+      "win_rate": 0.3805309734513274,
+      "pnl": -211.25180603882526,
+      "pf": 0.5053109102569239,
+      "avg_r": -0.13434122162763248
+    }
+  }
+}

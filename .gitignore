@@ -88,3 +88,30 @@ Thumbs.db
 # Paper trading state files
 storage/state/*_paper.json
 vc_redist.x64.exe
+
+# Large data files
+data/m5/
+data/dukascopy/
+*.pkl
+*.tar.gz
+*.zip
+
+# Model weights (tracked separately)
+models/*.pt
+models/*.npz
+storage/models/
+
+# Runtime state
+state/
+reports/
+
+# Junk/artifact files
+nul
+dir
+python
+0
+1.2.0
+50)
+
+# Claude settings
+.claude/
