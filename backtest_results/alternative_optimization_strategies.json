@@ -1,0 +1,312 @@
+{
+  "session_expansion": {
+    "EURJPY": {
+      "current": {
+        "trades": 12,
+        "monthly_trades": 1.0,
+        "pf": 6.574610244989892,
+        "wr": 58.333333333333336,
+        "sessions": [
+          "europe",
+          "asia"
+        ]
+      },
+      "add_us": {
+        "trades": 10,
+        "monthly_trades": 0.8333333333333334,
+        "pf": 7.809061488674508,
+        "wr": 60.0,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_asia": {
+        "trades": 12,
+        "monthly_trades": 1.0,
+        "pf": 6.574610244989892,
+        "wr": 58.333333333333336,
+        "sessions": [
+          "europe",
+          "asia"
+        ]
+      },
+      "add_europe": {
+        "trades": 12,
+        "monthly_trades": 1.0,
+        "pf": 6.574610244989892,
+        "wr": 58.333333333333336,
+        "sessions": [
+          "europe",
+          "asia"
+        ]
+      },
+      "all_sessions": {
+        "trades": 10,
+        "monthly_trades": 0.8333333333333334,
+        "pf": 7.809061488674508,
+        "wr": 60.0,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      }
+    },
+    "GBPJPY": {
+      "current": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 6.971153846153656,
+        "wr": 66.66666666666666,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_us": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 6.971153846153656,
+        "wr": 66.66666666666666,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_asia": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 6.971153846153656,
+        "wr": 66.66666666666666,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_europe": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 6.971153846153656,
+        "wr": 66.66666666666666,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "all_sessions": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 6.971153846153656,
+        "wr": 66.66666666666666,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      }
+    },
+    "USDJPY": {
+      "current": {
+        "trades": 7,
+        "monthly_trades": 0.5833333333333334,
+        "pf": 4.767507002801822,
+        "wr": 42.857142857142854,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_us": {
+        "trades": 7,
+        "monthly_trades": 0.5833333333333334,
+        "pf": 4.767507002801822,
+        "wr": 42.857142857142854,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_asia": {
+        "trades": 7,
+        "monthly_trades": 0.5833333333333334,
+        "pf": 4.767507002801822,
+        "wr": 42.857142857142854,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_europe": {
+        "trades": 7,
+        "monthly_trades": 0.5833333333333334,
+        "pf": 4.767507002801822,
+        "wr": 42.857142857142854,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "all_sessions": {
+        "trades": 7,
+        "monthly_trades": 0.5833333333333334,
+        "pf": 4.767507002801822,
+        "wr": 42.857142857142854,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      }
+    },
+    "USDCAD": {
+      "current": {
+        "trades": 11,
+        "monthly_trades": 0.9166666666666666,
+        "pf": 4.276679841897675,
+        "wr": 54.54545454545454,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_us": {
+        "trades": 11,
+        "monthly_trades": 0.9166666666666666,
+        "pf": 4.276679841897675,
+        "wr": 54.54545454545454,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_asia": {
+        "trades": 11,
+        "monthly_trades": 0.9166666666666666,
+        "pf": 4.276679841897675,
+        "wr": 54.54545454545454,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_europe": {
+        "trades": 11,
+        "monthly_trades": 0.9166666666666666,
+        "pf": 4.276679841897675,
+        "wr": 54.54545454545454,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "all_sessions": {
+        "trades": 11,
+        "monthly_trades": 0.9166666666666666,
+        "pf": 4.276679841897675,
+        "wr": 54.54545454545454,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      }
+    },
+    "US30": {
+      "current": {
+        "trades": 5,
+        "monthly_trades": 0.4166666666666667,
+        "pf": 3.4609375,
+        "wr": 60.0,
+        "sessions": [
+          "europe",
+          "asia"
+        ]
+      },
+      "add_us": {
+        "trades": 5,
+        "monthly_trades": 0.4166666666666667,
+        "pf": 16.763157894736842,
+        "wr": 80.0,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      },
+      "add_asia": {
+        "trades": 5,
+        "monthly_trades": 0.4166666666666667,
+        "pf": 3.4609375,
+        "wr": 60.0,
+        "sessions": [
+          "europe",
+          "asia"
+        ]
+      },
+      "add_europe": {
+        "trades": 5,
+        "monthly_trades": 0.4166666666666667,
+        "pf": 3.4609375,
+        "wr": 60.0,
+        "sessions": [
+          "europe",
+          "asia"
+        ]
+      },
+      "all_sessions": {
+        "trades": 5,
+        "monthly_trades": 0.4166666666666667,
+        "pf": 16.763157894736842,
+        "wr": 80.0,
+        "sessions": [
+          "us",
+          "europe",
+          "asia"
+        ]
+      }
+    }
+  },
+  "tier3_addition": {
+    "XAUUSD": {
+      "trades": 8,
+      "pf": 7.893999999999778,
+      "wr": 62.5,
+      "monthly_trades": 0.6666666666666666,
+      "atr_threshold": 45.07378896911891,
+      "sessions": [
+        "asia",
+        "europe"
+      ],
+      "score": 0.82
+    },
+    "EURUSD": {
+      "trades": 4,
+      "pf": 14.142857142843852,
+      "wr": 75.0,
+      "monthly_trades": 0.3333333333333333,
+      "atr_threshold": 6.103082740498614,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.76
+    }
+  },
+  "conservative_adjustment": 8.5,
+  "timeframe_analysis": {}
+}

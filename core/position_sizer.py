@@ -134,7 +134,7 @@ class PositionSizer:
         Returns:
             PositionSize with all sizing details
         """
-        # CLEAN TESTING MODE: Only check max positions (10)
+        # Check max positions
         if open_positions_count >= self.max_positions:
             return PositionSize(
                 size=0,
@@ -145,8 +145,8 @@ class PositionSizer:
                 reason="max_positions_reached"
             )
 
-        # CLEAN TESTING MODE: Fixed 0.1% risk - NO scaling, NO adjustments
-        risk_pct = 0.1  # Fixed $10 per trade on $10K
+        # AGGRESSIVE MODE: 5% risk per trade
+        risk_pct = 5.0
 
         # Calculate dollar risk
         risk_amount = account_balance * (risk_pct / 100)

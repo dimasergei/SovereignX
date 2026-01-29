@@ -1,0 +1,33 @@
+{
+  "verification_date": "2026-01-30",
+  "mt5_paths": {
+    "gft_account_1": {
+      "path": "C:\\MT5_GFT\\terminal64.exe",
+      "status": "configured",
+      "description": "GFT Account 1 - Original MT5 instance"
+    },
+    "gft_account_3": {
+      "path": "C:\\MT5_GFT3\\terminal64.exe",
+      "status": "configured",
+      "description": "GFT Account 3 - Separate MT5 instance"
+    }
+  },
+  "optimized_configs": {
+    "gft_account_1_optimized": {
+      "path": "C:\\MT5_GFT\\terminal64.exe",
+      "status": "fixed",
+      "matches_original": true
+    },
+    "gft_account_3_optimized": {
+      "path": "C:\\MT5_GFT3\\terminal64.exe",
+      "status": "fixed",
+      "matches_original": true
+    }
+  },
+  "recommendations": [
+    "Ensure MT5 instances are installed at specified paths",
+    "Test MT5 connections before going live",
+    "Verify each account can connect to its designated MT5 instance",
+    "Keep MT5 instances separate to avoid conflicts"
+  ]
+}

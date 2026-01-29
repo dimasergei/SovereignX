@@ -1,0 +1,116 @@
+{
+  "period": "2025",
+  "total_trades": 143,
+  "win_rate": 48.95104895104895,
+  "profit_factor": 3.260333887517004,
+  "avg_rr": 2.981488212929428,
+  "total_r": 426.3528144489081,
+  "by_symbol": {
+    "EURJPY.x": {
+      "total_trades": 8,
+      "wins": 5,
+      "losses": 3,
+      "timeouts": 0,
+      "win_rate": 62.5,
+      "profit_factor": 9.45,
+      "avg_rr": 9.97,
+      "total_r": 79.75
+    },
+    "GBPJPY.x": {
+      "total_trades": 8,
+      "wins": 5,
+      "losses": 3,
+      "timeouts": 0,
+      "win_rate": 62.5,
+      "profit_factor": 5.08,
+      "avg_rr": 3.45,
+      "total_r": 27.6
+    },
+    "USDCAD.x": {
+      "total_trades": 9,
+      "wins": 4,
+      "losses": 5,
+      "timeouts": 0,
+      "win_rate": 44.4,
+      "profit_factor": 2.42,
+      "avg_rr": 1.02,
+      "total_r": 9.16
+    },
+    "XAUUSD.x": {
+      "total_trades": 38,
+      "wins": 16,
+      "losses": 22,
+      "timeouts": 0,
+      "win_rate": 42.1,
+      "profit_factor": 1.73,
+      "avg_rr": 3.89,
+      "total_r": 147.89
+    },
+    "USDJPY.x": {
+      "total_trades": 5,
+      "wins": 2,
+      "losses": 3,
+      "timeouts": 0,
+      "win_rate": 40.0,
+      "profit_factor": 4.79,
+      "avg_rr": 0.05,
+      "total_r": 0.26
+    },
+    "US30.x": {
+      "total_trades": 6,
+      "wins": 5,
+      "losses": 1,
+      "timeouts": 0,
+      "win_rate": 83.3,
+      "profit_factor": 17.76,
+      "avg_rr": 3.4,
+      "total_r": 20.39
+    },
+    "GBPUSD.x": {
+      "total_trades": 13,
+      "wins": 4,
+      "losses": 9,
+      "timeouts": 0,
+      "win_rate": 30.8,
+      "profit_factor": 1.37,
+      "avg_rr": 1.28,
+      "total_r": 16.58
+    },
+    "BTCUSD.x": {
+      "total_trades": 27,
+      "wins": 14,
+      "losses": 13,
+      "timeouts": 0,
+      "win_rate": 51.9,
+      "profit_factor": 3.63,
+      "avg_rr": 2.19,
+      "total_r": 59.24
+    },
+    "SPX500.x": {
+      "total_trades": 23,
+      "wins": 12,
+      "losses": 11,
+      "timeouts": 0,
+      "win_rate": 52.2,
+      "profit_factor": 2.8,
+      "avg_rr": 2.3,
+      "total_r": 52.95
+    },
+    "NZDUSD.x": {
+      "total_trades": 6,
+      "wins": 3,
+      "losses": 3,
+      "timeouts": 0,
+      "win_rate": 50.0,
+      "profit_factor": 4.21,
+      "avg_rr": 2.09,
+      "total_r": 12.53
+    }
+  },
+  "validation": {
+    "pf_pass": "True",
+    "wr_pass": true,
+    "return_pass": "False",
+    "overall_pass": "False"
+  }
+}

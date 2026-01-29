@@ -1,0 +1,642 @@
+{
+  "EURJPY.x": {
+    "atr_2023_24": {
+      "avg_atr": 12.58847779319101,
+      "median_atr": 11.135714285713963,
+      "std_atr": 6.843381051709806,
+      "min_atr": 2.192857142857057,
+      "max_atr": 107.47142857142893,
+      "p25": 8.257142857142696,
+      "p75": 14.928571428571502,
+      "p90": 19.82857142857116,
+      "total_periods": 48608
+    },
+    "atr_2025": {
+      "avg_atr": 12.590785571539275,
+      "median_atr": 11.192857142856585,
+      "std_atr": 6.0268912200031215,
+      "min_atr": 2.7357142857141525,
+      "max_atr": 76.06428571428532,
+      "p25": 8.885714285714082,
+      "p75": 14.48571428571392,
+      "p90": 19.271428571428423,
+      "total_periods": 24519
+    },
+    "threshold_tests": [
+      {
+        "threshold": 6.605714285714157,
+        "result_2023_24": {
+          "total_trades": 23,
+          "wins": 11,
+          "losses": 12,
+          "timeouts": 0,
+          "win_rate": 47.82608695652174,
+          "profit_factor": 3.993061578491943,
+          "total_r": 101.3768433322117,
+          "original_periods": 48621,
+          "filtered_periods": 43233,
+          "filter_efficiency": 0.8891836860615784
+        },
+        "result_2025": {
+          "total_trades": 8,
+          "wins": 5,
+          "losses": 3,
+          "timeouts": 0,
+          "win_rate": 62.5,
+          "profit_factor": 9.452674897122554,
+          "total_r": 79.75312803881445,
+          "original_periods": 24532,
+          "filtered_periods": 22989,
+          "filter_efficiency": 0.9371025599217349
+        }
+      },
+      {
+        "threshold": 8.257142857142696,
+        "result_2023_24": {
+          "total_trades": 16,
+          "wins": 10,
+          "losses": 6,
+          "timeouts": 0,
+          "win_rate": 62.5,
+          "profit_factor": 10.16745283019351,
+          "total_r": 69.19429713410014,
+          "original_periods": 48621,
+          "filtered_periods": 36460,
+          "filter_efficiency": 0.7498817383435141
+        },
+        "result_2025": {
+          "total_trades": 9,
+          "wins": 5,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 55.55555555555556,
+          "profit_factor": 4.281795511223434,
+          "total_r": 65.99950485040577,
+          "original_periods": 24532,
+          "filtered_periods": 19890,
+          "filter_efficiency": 0.8107777596608511
+        }
+      },
+      {
+        "threshold": 11.135714285713963,
+        "result_2023_24": {
+          "total_trades": 8,
+          "wins": 4,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 2.9107505071000968,
+          "total_r": 16.778573687800524,
+          "original_periods": 48621,
+          "filtered_periods": 24304,
+          "filter_efficiency": 0.49986631291005945
+        },
+        "result_2025": {
+          "total_trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 12.860465116277103,
+          "total_r": 0.7025278058658353,
+          "original_periods": 24532,
+          "filtered_periods": 12404,
+          "filter_efficiency": 0.5056253057231371
+        }
+      },
+      {
+        "threshold": 14.928571428571502,
+        "result_2023_24": {
+          "total_trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 1.2374429223742716,
+          "total_r": 1.2560192265660035,
+          "original_periods": 48621,
+          "filtered_periods": 12152,
+          "filter_efficiency": 0.24993315645502973
+        },
+        "result_2025": {
+          "total_trades": 1,
+          "wins": 0,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 0.0,
+          "profit_factor": 0.0,
+          "total_r": -1.8695652173895851,
+          "original_periods": 24532,
+          "filtered_periods": 5584,
+          "filter_efficiency": 0.2276210663623023
+        }
+      },
+      {
+        "threshold": 17.845714285714045,
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48621,
+          "filtered_periods": 6929,
+          "filter_efficiency": 0.14251043787663767
+        },
+        "result_2025": {
+          "total_trades": 1,
+          "wins": 0,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 0.0,
+          "profit_factor": 0.0,
+          "total_r": -1.740740740740429,
+          "original_periods": 24532,
+          "filtered_periods": 3100,
+          "filter_efficiency": 0.12636556334583401
+        }
+      }
+    ],
+    "recommended_threshold": 6.605714285714157,
+    "best_score": 0.807420511984347
+  },
+  "GBPJPY.x": {
+    "atr_2023_24": {
+      "avg_atr": 15.416880872537462,
+      "median_atr": 13.671428571427668,
+      "std_atr": 8.188983245256589,
+      "min_atr": 3.0214285714283813,
+      "max_atr": 124.43571428571443,
+      "p25": 10.178571428571713,
+      "p75": 18.349999999999916,
+      "p90": 24.099999999999643,
+      "total_periods": 48607
+    },
+    "atr_2025": {
+      "avg_atr": 15.875502129717576,
+      "median_atr": 14.307142857142757,
+      "std_atr": 7.060692282870755,
+      "min_atr": 3.2499999999994804,
+      "max_atr": 81.99999999999993,
+      "p25": 11.392857142856931,
+      "p75": 18.242857142856955,
+      "p90": 24.045714285714084,
+      "total_periods": 24517
+    },
+    "threshold_tests": [
+      {
+        "threshold": 8.142857142857371,
+        "result_2023_24": {
+          "total_trades": 21,
+          "wins": 11,
+          "losses": 10,
+          "timeouts": 0,
+          "win_rate": 52.38095238095239,
+          "profit_factor": 3.9114369501468205,
+          "total_r": 76.01040563882725,
+          "original_periods": 48620,
+          "filtered_periods": 43301,
+          "filter_efficiency": 0.8906005758946935
+        },
+        "result_2025": {
+          "total_trades": 7,
+          "wins": 4,
+          "losses": 3,
+          "timeouts": 0,
+          "win_rate": 57.14285714285714,
+          "profit_factor": 4.215384615384425,
+          "total_r": 21.105785720874817,
+          "original_periods": 24530,
+          "filtered_periods": 23566,
+          "filter_efficiency": 0.9607011822258459
+        }
+      },
+      {
+        "threshold": 10.178571428571713,
+        "result_2023_24": {
+          "total_trades": 15,
+          "wins": 10,
+          "losses": 5,
+          "timeouts": 0,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 6.371655104063593,
+          "total_r": 80.16509806860145,
+          "original_periods": 48620,
+          "filtered_periods": 36458,
+          "filter_efficiency": 0.7498560263266145
+        },
+        "result_2025": {
+          "total_trades": 8,
+          "wins": 5,
+          "losses": 3,
+          "timeouts": 0,
+          "win_rate": 62.5,
+          "profit_factor": 5.182692307692128,
+          "total_r": 24.50443436952319,
+          "original_periods": 24530,
+          "filtered_periods": 20724,
+          "filter_efficiency": 0.8448430493273542
+        }
+      },
+      {
+        "threshold": 13.671428571427668,
+        "result_2023_24": {
+          "total_trades": 11,
+          "wins": 6,
+          "losses": 5,
+          "timeouts": 0,
+          "win_rate": 54.54545454545454,
+          "profit_factor": 5.1649601820257365,
+          "total_r": 35.810530761249076,
+          "original_periods": 48620,
+          "filtered_periods": 24304,
+          "filter_efficiency": 0.49987659399424106
+        },
+        "result_2025": {
+          "total_trades": 8,
+          "wins": 5,
+          "losses": 3,
+          "timeouts": 0,
+          "win_rate": 62.5,
+          "profit_factor": 4.303937007874174,
+          "total_r": 23.653017627721223,
+          "original_periods": 24530,
+          "filtered_periods": 13542,
+          "filter_efficiency": 0.5520587036282103
+        }
+      },
+      {
+        "threshold": 18.349999999999916,
+        "result_2023_24": {
+          "total_trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 1.2298387096774943,
+          "total_r": 17.950392376658854,
+          "original_periods": 48620,
+          "filtered_periods": 12153,
+          "filter_efficiency": 0.249958864664747
+        },
+        "result_2025": {
+          "total_trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 3.633333333333558,
+          "total_r": 1.6229591836734456,
+          "original_periods": 24530,
+          "filtered_periods": 6015,
+          "filter_efficiency": 0.24520994700366897
+        }
+      },
+      {
+        "threshold": 21.689999999999678,
+        "result_2023_24": {
+          "total_trades": 1,
+          "wins": 0,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 0.0,
+          "profit_factor": 0.0,
+          "total_r": -1.112107623318277,
+          "original_periods": 48620,
+          "filtered_periods": 7006,
+          "filter_efficiency": 0.14409707939119704
+        },
+        "result_2025": {
+          "total_trades": 1,
+          "wins": 0,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 0.0,
+          "profit_factor": 0.0,
+          "total_r": -1.102040816326436,
+          "original_periods": 24530,
+          "filtered_periods": 3531,
+          "filter_efficiency": 0.14394618834080716
+        }
+      }
+    ],
+    "recommended_threshold": 8.142857142857371,
+    "best_score": 0.7971402364451692
+  },
+  "USDJPY.x": {
+    "atr_2023_24": {
+      "avg_atr": 11.668665177653038,
+      "median_atr": 10.107142857142597,
+      "std_atr": 7.0334041299319745,
+      "min_atr": 0.9999999999994966,
+      "max_atr": 102.61428571428542,
+      "p25": 7.028571428571897,
+      "p75": 14.350000000000104,
+      "p90": 19.557142857143077,
+      "total_periods": 48610
+    },
+    "atr_2025": {
+      "avg_atr": 12.22757948646239,
+      "median_atr": 11.178571428571209,
+      "std_atr": 5.518892880935192,
+      "min_atr": 2.264285714285969,
+      "max_atr": 64.5857142857143,
+      "p25": 8.635714285714105,
+      "p75": 14.425000000000056,
+      "p90": 18.592857142857692,
+      "total_periods": 24519
+    },
+    "threshold_tests": [
+      {
+        "threshold": 5.6228571428575185,
+        "result_2023_24": {
+          "total_trades": 19,
+          "wins": 13,
+          "losses": 6,
+          "timeouts": 0,
+          "win_rate": 68.42105263157895,
+          "profit_factor": 9.753670473084641,
+          "total_r": 56.78111899814866,
+          "original_periods": 48623,
+          "filtered_periods": 41993,
+          "filter_efficiency": 0.863644777163071
+        },
+        "result_2025": {
+          "total_trades": 6,
+          "wins": 2,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 33.33333333333333,
+          "profit_factor": 1.9857142857148251,
+          "total_r": -0.8442741391458748,
+          "original_periods": 24532,
+          "filtered_periods": 23423,
+          "filter_efficiency": 0.9547937387901516
+        }
+      },
+      {
+        "threshold": 7.028571428571897,
+        "result_2023_24": {
+          "total_trades": 16,
+          "wins": 12,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 75.0,
+          "profit_factor": 14.435158501440087,
+          "total_r": 51.62160798371453,
+          "original_periods": 48623,
+          "filtered_periods": 36461,
+          "filter_efficiency": 0.7498714600086379
+        },
+        "result_2025": {
+          "total_trades": 7,
+          "wins": 3,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 42.857142857142854,
+          "profit_factor": 3.2071428571434604,
+          "total_r": 5.510509480626486,
+          "original_periods": 24532,
+          "filtered_periods": 21458,
+          "filter_efficiency": 0.8746942768628729
+        }
+      },
+      {
+        "threshold": 10.107142857142597,
+        "result_2023_24": {
+          "total_trades": 7,
+          "wins": 6,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 85.71428571428571,
+          "profit_factor": 18.943262411345643,
+          "total_r": 37.66678154433104,
+          "original_periods": 48623,
+          "filtered_periods": 24307,
+          "filter_efficiency": 0.49990745120621927
+        },
+        "result_2025": {
+          "total_trades": 6,
+          "wins": 1,
+          "losses": 5,
+          "timeouts": 0,
+          "win_rate": 16.666666666666664,
+          "profit_factor": 5.7948717948722654,
+          "total_r": 32.04759358281281,
+          "original_periods": 24532,
+          "filtered_periods": 14799,
+          "filter_efficiency": 0.6032528941790315
+        }
+      },
+      {
+        "threshold": 14.350000000000104,
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 12154,
+          "filter_efficiency": 0.24996400880241862
+        },
+        "result_2025": {
+          "total_trades": 1,
+          "wins": 0,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 0.0,
+          "profit_factor": 0.0,
+          "total_r": -1.2205882352937858,
+          "original_periods": 24532,
+          "filtered_periods": 6262,
+          "filter_efficiency": 0.2552584379585847
+        }
+      },
+      {
+        "threshold": 17.60142857142877,
+        "result_2023_24": {
+          "total_trades": 2,
+          "wins": 0,
+          "losses": 2,
+          "timeouts": 0,
+          "win_rate": 0.0,
+          "profit_factor": 0.0,
+          "total_r": -2.3192550714992457,
+          "original_periods": 48623,
+          "filtered_periods": 6852,
+          "filter_efficiency": 0.14092096333011125
+        },
+        "result_2025": {
+          "total_trades": 1,
+          "wins": 1,
+          "losses": 0,
+          "timeouts": 0,
+          "win_rate": 100.0,
+          "profit_factor": Infinity,
+          "total_r": 26.52083333330025,
+          "original_periods": 24532,
+          "filtered_periods": 3023,
+          "filter_efficiency": 0.1232268058046633
+        }
+      }
+    ],
+    "recommended_threshold": 7.028571428571897,
+    "best_score": 0.7799388553725746
+  },
+  "USDCAD.x": {
+    "atr_2023_24": {
+      "avg_atr": 6.572917536074292,
+      "median_atr": 5.714285714285561,
+      "std_atr": 3.258569622962979,
+      "min_atr": 1.0499999999997416,
+      "max_atr": 36.03571428571421,
+      "p25": 4.278571428571227,
+      "p75": 8.014285714286038,
+      "p90": 10.928571428571509,
+      "total_periods": 48610
+    },
+    "atr_2025": {
+      "avg_atr": 6.961556121408481,
+      "median_atr": 5.857142857142529,
+      "std_atr": 4.187201996420952,
+      "min_atr": 1.3142857142857598,
+      "max_atr": 45.557142857142665,
+      "p25": 4.3999999999999595,
+      "p75": 8.228571428571094,
+      "p90": 11.378571428571556,
+      "total_periods": 24517
+    },
+    "threshold_tests": [
+      {
+        "threshold": 3.422857142856982,
+        "result_2023_24": {
+          "total_trades": 23,
+          "wins": 16,
+          "losses": 7,
+          "timeouts": 0,
+          "win_rate": 69.56521739130434,
+          "profit_factor": 10.120204603581708,
+          "total_r": 71.75180318290491,
+          "original_periods": 48623,
+          "filtered_periods": 43721,
+          "filter_efficiency": 0.8991835139748678
+        },
+        "result_2025": {
+          "total_trades": 9,
+          "wins": 3,
+          "losses": 6,
+          "timeouts": 0,
+          "win_rate": 33.33333333333333,
+          "profit_factor": 1.7859649122809818,
+          "total_r": 2.4090514067093167,
+          "original_periods": 24530,
+          "filtered_periods": 22188,
+          "filter_efficiency": 0.9045250713412148
+        }
+      },
+      {
+        "threshold": 4.278571428571227,
+        "result_2023_24": {
+          "total_trades": 13,
+          "wins": 9,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 69.23076923076923,
+          "profit_factor": 10.030075187971127,
+          "total_r": 47.65621366190668,
+          "original_periods": 48623,
+          "filtered_periods": 36461,
+          "filter_efficiency": 0.7498714600086379
+        },
+        "result_2025": {
+          "total_trades": 12,
+          "wins": 6,
+          "losses": 6,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 3.4485294117652594,
+          "total_r": 10.562141689575634,
+          "original_periods": 24530,
+          "filtered_periods": 18912,
+          "filter_efficiency": 0.770974317162658
+        }
+      },
+      {
+        "threshold": 5.714285714285561,
+        "result_2023_24": {
+          "total_trades": 6,
+          "wins": 5,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 83.33333333333334,
+          "profit_factor": 60.75862068962919,
+          "total_r": 23.794007557590014,
+          "original_periods": 48623,
+          "filtered_periods": 24307,
+          "filter_efficiency": 0.49990745120621927
+        },
+        "result_2025": {
+          "total_trades": 4,
+          "wins": 2,
+          "losses": 2,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 4.40659340659257,
+          "total_r": 3.905491649468353,
+          "original_periods": 24530,
+          "filtered_periods": 12764,
+          "filter_efficiency": 0.520342437831227
+        }
+      },
+      {
+        "threshold": 8.014285714286038,
+        "result_2023_24": {
+          "total_trades": 2,
+          "wins": 2,
+          "losses": 0,
+          "timeouts": 0,
+          "win_rate": 100.0,
+          "profit_factor": Infinity,
+          "total_r": 5.194392253214199,
+          "original_periods": 48623,
+          "filtered_periods": 12156,
+          "filter_efficiency": 0.2500051415996545
+        },
+        "result_2025": {
+          "total_trades": 2,
+          "wins": 1,
+          "losses": 1,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 8.291666666674377,
+          "total_r": 7.283333333328642,
+          "original_periods": 24530,
+          "filtered_periods": 6530,
+          "filter_efficiency": 0.26620464737056665
+        }
+      },
+      {
+        "threshold": 9.835714285714358,
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 6805,
+          "filter_efficiency": 0.13995434259506817
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 3706,
+          "filter_efficiency": 0.15108030982470444
+        }
+      }
+    ],
+    "recommended_threshold": 4.278571428571227,
+    "best_score": 0.8341948634325316
+  }
+}

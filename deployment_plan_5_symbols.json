@@ -1,0 +1,38 @@
+{
+  "pre_deployment": [
+    "\u2705 Analyze top 5 new symbols",
+    "\u2705 Create configuration files",
+    "\u2705 Validate ATR thresholds and session filters",
+    "\u23f3 Update trading configuration",
+    "\u23f3 Test on demo account",
+    "\u23f3 Risk assessment validation"
+  ],
+  "deployment_day": [
+    "Add 5 new symbols to trading configuration",
+    "Verify all 15 symbols are active",
+    "Monitor first 24 hours of operation",
+    "Check trade execution quality",
+    "Validate performance metrics"
+  ],
+  "first_week_monitoring": [
+    "Daily trade count verification (target: ~15 trades/month)",
+    "Profit factor monitoring (target: \u2265 4.0)",
+    "Win rate tracking (target: \u2265 55%)",
+    "Individual symbol performance analysis",
+    "Drawdown monitoring (max: 15R)"
+  ],
+  "success_criteria": [
+    "Achieve 14-16 trades/month average",
+    "Maintain PF \u2265 4.0 across all symbols",
+    "Win rate \u2265 55%",
+    "No technical execution issues",
+    "Max drawdown < 15R"
+  ],
+  "risk_management": [
+    "Individual symbol stop-loss at 2R",
+    "Daily loss limit at 10R",
+    "Weekly performance review",
+    "Monthly strategy optimization",
+    "Quarterly symbol re-evaluation"
+  ]
+}

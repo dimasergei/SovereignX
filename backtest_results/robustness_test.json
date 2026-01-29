@@ -1,0 +1,563 @@
+{
+  "robust_symbols": [],
+  "non_robust_symbols": [
+    "EURJPY.x",
+    "GBPJPY.x",
+    "USDJPY.x",
+    "USDCAD.x"
+  ],
+  "detailed_results": {
+    "EURJPY.x": {
+      "original_atr": 6.6,
+      "original_sessions": [
+        "asia",
+        "europe"
+      ],
+      "variations": [
+        {
+          "total_trades": 13,
+          "win_rate": 53.84615384615385,
+          "profit_factor": 5.290322580646071,
+          "total_r": 128.46964311433905,
+          "atr_threshold": 5.9399999999999995,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 10,
+          "win_rate": 60.0,
+          "profit_factor": 7.809061488674508,
+          "total_r": 80.43181631560617,
+          "atr_threshold": 5.9399999999999995,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 13,
+          "win_rate": 53.84615384615385,
+          "profit_factor": 5.290322580646071,
+          "total_r": 128.46964311433905,
+          "atr_threshold": 5.9399999999999995,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 11,
+          "win_rate": 54.54545454545454,
+          "profit_factor": 6.784688995216569,
+          "total_r": 127.63630978100753,
+          "atr_threshold": 6.6,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 55.55555555555556,
+          "profit_factor": 7.4336569579301806,
+          "total_r": 78.43181631560813,
+          "atr_threshold": 6.6,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 11,
+          "win_rate": 54.54545454545454,
+          "profit_factor": 6.784688995216569,
+          "total_r": 127.63630978100753,
+          "atr_threshold": 6.6,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 12,
+          "win_rate": 58.333333333333336,
+          "profit_factor": 7.1172248803840965,
+          "total_r": 131.20041234511152,
+          "atr_threshold": 7.26,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 55.55555555555556,
+          "profit_factor": 7.4336569579301806,
+          "total_r": 78.43181631560813,
+          "atr_threshold": 7.26,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 12,
+          "win_rate": 58.333333333333336,
+          "profit_factor": 7.1172248803840965,
+          "total_r": 131.20041234511152,
+          "atr_threshold": 7.26,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "reduce"
+        }
+      ],
+      "robustness": {
+        "pf_range": 2.5187389080284364,
+        "pf_std": 0.854990567014804,
+        "pf_cv": 0.12602044215273892,
+        "original_pf": 6.784688995216569,
+        "within_5_percent": false
+      }
+    },
+    "GBPJPY.x": {
+      "original_atr": 8.1,
+      "original_sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "variations": [
+        {
+          "total_trades": 9,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 6.971153846153656,
+          "total_r": 28.99139747817443,
+          "atr_threshold": 7.29,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 6.971153846153656,
+          "total_r": 28.99139747817443,
+          "atr_threshold": 7.29,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 44.44444444444444,
+          "profit_factor": 3.351851851851789,
+          "total_r": 19.14591851627909,
+          "atr_threshold": 7.29,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 6.971153846153656,
+          "total_r": 28.99139747817443,
+          "atr_threshold": 8.1,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 6.971153846153656,
+          "total_r": 28.99139747817443,
+          "atr_threshold": 8.1,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 44.44444444444444,
+          "profit_factor": 3.351851851851789,
+          "total_r": 19.14591851627909,
+          "atr_threshold": 8.1,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 11,
+          "win_rate": 54.54545454545454,
+          "profit_factor": 5.525914634146073,
+          "total_r": 24.570226307015464,
+          "atr_threshold": 8.91,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 11,
+          "win_rate": 54.54545454545454,
+          "profit_factor": 5.525914634146073,
+          "total_r": 24.570226307015464,
+          "atr_threshold": 8.91,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 44.44444444444444,
+          "profit_factor": 3.5589887640447824,
+          "total_r": 19.01994508522109,
+          "atr_threshold": 8.91,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "reduce"
+        }
+      ],
+      "robustness": {
+        "pf_range": 3.6193019943018667,
+        "pf_std": 1.5508085932329903,
+        "pf_cv": 0.2836894741643196,
+        "original_pf": 6.971153846153656,
+        "within_5_percent": false
+      }
+    },
+    "USDJPY.x": {
+      "original_atr": 7.0,
+      "original_sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "variations": [
+        {
+          "total_trades": 8,
+          "win_rate": 37.5,
+          "profit_factor": 4.162962962963611,
+          "total_r": 47.71368040626881,
+          "atr_threshold": 6.3,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 8,
+          "win_rate": 37.5,
+          "profit_factor": 4.162962962963611,
+          "total_r": 47.71368040626881,
+          "atr_threshold": 6.3,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 8,
+          "win_rate": 50.0,
+          "profit_factor": 5.711111111113125,
+          "total_r": 56.64035983736823,
+          "atr_threshold": 6.3,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 8,
+          "win_rate": 50.0,
+          "profit_factor": 5.028011204482725,
+          "total_r": 53.889519407445,
+          "atr_threshold": 7.0,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 8,
+          "win_rate": 50.0,
+          "profit_factor": 5.028011204482725,
+          "total_r": 53.889519407445,
+          "atr_threshold": 7.0,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 7,
+          "win_rate": 57.14285714285714,
+          "profit_factor": 5.574394463669718,
+          "total_r": 47.81253827537799,
+          "atr_threshold": 7.0,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 44.44444444444444,
+          "profit_factor": 5.0382513661202415,
+          "total_r": 58.45380928424783,
+          "atr_threshold": 7.700000000000001,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 44.44444444444444,
+          "profit_factor": 5.0382513661202415,
+          "total_r": 58.45380928424783,
+          "atr_threshold": 7.700000000000001,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 8,
+          "win_rate": 50.0,
+          "profit_factor": 6.187919463087954,
+          "total_r": 59.73682815217182,
+          "atr_threshold": 7.700000000000001,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "reduce"
+        }
+      ],
+      "robustness": {
+        "pf_range": 2.0249565001243424,
+        "pf_std": 0.6285813069910942,
+        "pf_cv": 0.12316570196233574,
+        "original_pf": 5.028011204482725,
+        "within_5_percent": false
+      }
+    },
+    "USDCAD.x": {
+      "original_atr": 4.3,
+      "original_sessions": [
+        "asia",
+        "europe"
+      ],
+      "variations": [
+        {
+          "total_trades": 7,
+          "win_rate": 71.42857142857143,
+          "profit_factor": 7.322033898306514,
+          "total_r": 24.31029342845823,
+          "atr_threshold": 3.87,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 10,
+          "win_rate": 60.0,
+          "profit_factor": 5.81188118811889,
+          "total_r": 26.804974162963997,
+          "atr_threshold": 3.87,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 7,
+          "win_rate": 71.42857142857143,
+          "profit_factor": 7.322033898306514,
+          "total_r": 24.31029342845823,
+          "atr_threshold": 3.87,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 0.9,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 7,
+          "win_rate": 57.14285714285714,
+          "profit_factor": 5.604166666667682,
+          "total_r": 17.876984034319207,
+          "atr_threshold": 4.3,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 10,
+          "win_rate": 60.0,
+          "profit_factor": 6.329608938548454,
+          "total_r": 21.832520687585294,
+          "atr_threshold": 4.3,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 7,
+          "win_rate": 57.14285714285714,
+          "profit_factor": 5.604166666667682,
+          "total_r": 17.876984034319207,
+          "atr_threshold": 4.3,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.0,
+          "session_variation": "reduce"
+        },
+        {
+          "total_trades": 7,
+          "win_rate": 57.14285714285714,
+          "profit_factor": 5.343915343914236,
+          "total_r": 25.20418345476693,
+          "atr_threshold": 4.73,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "original"
+        },
+        {
+          "total_trades": 9,
+          "win_rate": 55.55555555555556,
+          "profit_factor": 5.312499999999009,
+          "total_r": 26.405003126900077,
+          "atr_threshold": 4.73,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "expand"
+        },
+        {
+          "total_trades": 7,
+          "win_rate": 57.14285714285714,
+          "profit_factor": 5.343915343914236,
+          "total_r": 25.20418345476693,
+          "atr_threshold": 4.73,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "atr_variation": 1.1,
+          "session_variation": "reduce"
+        }
+      ],
+      "robustness": {
+        "pf_range": 2.009533898307505,
+        "pf_std": 0.7664124755572377,
+        "pf_cv": 0.1277490818760657,
+        "original_pf": 5.604166666667682,
+        "within_5_percent": false
+      }
+    }
+  }
+}

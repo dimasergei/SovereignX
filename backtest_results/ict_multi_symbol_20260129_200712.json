@@ -1,0 +1,318 @@
+{
+  "run_date": "2026-01-29T20:07:12.483978",
+  "period": "2023-01-01 to 2025-12-31",
+  "skip_monday_asian": false,
+  "skip_friday_ny": false,
+  "symbols_tested": 21,
+  "symbols_with_data": 19,
+  "aggregate": {
+    "trades": 546,
+    "wins": 266,
+    "losses": 280,
+    "timeouts": 0,
+    "win_rate": 48.7,
+    "profit_factor": 3.66,
+    "total_r": 1069.43,
+    "avg_r_trade": 1.959,
+    "max_dd_r": 11.32,
+    "sharpe": 5.05
+  },
+  "by_symbol": {
+    "EURUSD": {
+      "trades": 32,
+      "wins": 14,
+      "losses": 18,
+      "timeouts": 0,
+      "win_rate": 43.8,
+      "profit_factor": 2.39,
+      "total_r": 32.81,
+      "avg_r_trade": 1.025,
+      "max_dd_r": 5.31,
+      "sharpe": 5.62
+    },
+    "GBPUSD": {
+      "trades": 36,
+      "wins": 20,
+      "losses": 16,
+      "timeouts": 0,
+      "win_rate": 55.6,
+      "profit_factor": 3.65,
+      "total_r": 66.13,
+      "avg_r_trade": 1.837,
+      "max_dd_r": 5.27,
+      "sharpe": 8.09
+    },
+    "USDJPY": {
+      "trades": 25,
+      "wins": 16,
+      "losses": 9,
+      "timeouts": 0,
+      "win_rate": 64.0,
+      "profit_factor": 4.52,
+      "total_r": 57.98,
+      "avg_r_trade": 2.319,
+      "max_dd_r": 9.28,
+      "sharpe": 9.48
+    },
+    "AUDUSD": {
+      "trades": 20,
+      "wins": 11,
+      "losses": 9,
+      "timeouts": 0,
+      "win_rate": 55.0,
+      "profit_factor": 3.02,
+      "total_r": 24.96,
+      "avg_r_trade": 1.248,
+      "max_dd_r": 6.0,
+      "sharpe": 7.35
+    },
+    "USDCAD": {
+      "trades": 32,
+      "wins": 21,
+      "losses": 11,
+      "timeouts": 0,
+      "win_rate": 65.6,
+      "profit_factor": 5.41,
+      "total_r": 91.42,
+      "avg_r_trade": 2.857,
+      "max_dd_r": 4.75,
+      "sharpe": 10.17
+    },
+    "USDCHF": {
+      "trades": 31,
+      "wins": 9,
+      "losses": 22,
+      "timeouts": 0,
+      "win_rate": 29.0,
+      "profit_factor": 0.99,
+      "total_r": -0.33,
+      "avg_r_trade": -0.011,
+      "max_dd_r": 16.76,
+      "sharpe": -0.06
+    },
+    "NZDUSD": {
+      "trades": 18,
+      "wins": 10,
+      "losses": 8,
+      "timeouts": 0,
+      "win_rate": 55.6,
+      "profit_factor": 3.09,
+      "total_r": 26.45,
+      "avg_r_trade": 1.47,
+      "max_dd_r": 3.35,
+      "sharpe": 6.53
+    },
+    "EURGBP": {
+      "trades": 33,
+      "wins": 17,
+      "losses": 16,
+      "timeouts": 0,
+      "win_rate": 51.5,
+      "profit_factor": 2.82,
+      "total_r": 56.81,
+      "avg_r_trade": 1.722,
+      "max_dd_r": 12.01,
+      "sharpe": 3.84
+    },
+    "EURJPY": {
+      "trades": 32,
+      "wins": 16,
+      "losses": 16,
+      "timeouts": 0,
+      "win_rate": 50.0,
+      "profit_factor": 9.12,
+      "total_r": 179.88,
+      "avg_r_trade": 5.621,
+      "max_dd_r": 7.6,
+      "sharpe": 7.04
+    },
+    "GBPJPY": {
+      "trades": 31,
+      "wins": 18,
+      "losses": 13,
+      "timeouts": 0,
+      "win_rate": 58.1,
+      "profit_factor": 7.56,
+      "total_r": 111.54,
+      "avg_r_trade": 3.598,
+      "max_dd_r": 3.4,
+      "sharpe": 7.81
+    },
+    "AUDJPY": {
+      "trades": 30,
+      "wins": 12,
+      "losses": 18,
+      "timeouts": 0,
+      "win_rate": 40.0,
+      "profit_factor": 1.99,
+      "total_r": 25.86,
+      "avg_r_trade": 0.862,
+      "max_dd_r": 13.07,
+      "sharpe": 4.13
+    },
+    "CADJPY": {
+      "trades": 19,
+      "wins": 9,
+      "losses": 10,
+      "timeouts": 0,
+      "win_rate": 47.4,
+      "profit_factor": 2.47,
+      "total_r": 24.01,
+      "avg_r_trade": 1.264,
+      "max_dd_r": 10.43,
+      "sharpe": 5.78
+    },
+    "XAUUSD": {
+      "trades": 62,
+      "wins": 27,
+      "losses": 35,
+      "timeouts": 0,
+      "win_rate": 43.5,
+      "profit_factor": 5.25,
+      "total_r": 176.53,
+      "avg_r_trade": 2.847,
+      "max_dd_r": 4.82,
+      "sharpe": 4.37
+    },
+    "XAGUSD": {
+      "trades": 19,
+      "wins": 9,
+      "losses": 10,
+      "timeouts": 0,
+      "win_rate": 47.4,
+      "profit_factor": 1.55,
+      "total_r": 10.54,
+      "avg_r_trade": 0.555,
+      "max_dd_r": 5.12,
+      "sharpe": 3.18
+    },
+    "USOIL": {
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "timeouts": 0,
+      "win_rate": 0,
+      "profit_factor": 0,
+      "total_r": 0,
+      "avg_r_trade": 0,
+      "max_dd_r": 0,
+      "sharpe": 0
+    },
+    "US30": {
+      "trades": 14,
+      "wins": 7,
+      "losses": 7,
+      "timeouts": 0,
+      "win_rate": 50.0,
+      "profit_factor": 3.98,
+      "total_r": 23.69,
+      "avg_r_trade": 1.692,
+      "max_dd_r": 4.53,
+      "sharpe": 8.94
+    },
+    "NAS100": {
+      "trades": 10,
+      "wins": 5,
+      "losses": 5,
+      "timeouts": 0,
+      "win_rate": 50.0,
+      "profit_factor": 3.04,
+      "total_r": 11.82,
+      "avg_r_trade": 1.182,
+      "max_dd_r": 3.58,
+      "sharpe": 6.88
+    },
+    "SPX500": {
+      "trades": 47,
+      "wins": 18,
+      "losses": 29,
+      "timeouts": 0,
+      "win_rate": 38.3,
+      "profit_factor": 3.1,
+      "total_r": 64.28,
+      "avg_r_trade": 1.368,
+      "max_dd_r": 6.58,
+      "sharpe": 5.44
+    },
+    "BTCUSD": {
+      "trades": 45,
+      "wins": 22,
+      "losses": 23,
+      "timeouts": 0,
+      "win_rate": 48.9,
+      "profit_factor": 3.52,
+      "total_r": 73.03,
+      "avg_r_trade": 1.623,
+      "max_dd_r": 4.03,
+      "sharpe": 6.93
+    },
+    "ETHUSD": {
+      "trades": 10,
+      "wins": 5,
+      "losses": 5,
+      "timeouts": 0,
+      "win_rate": 50.0,
+      "profit_factor": 2.94,
+      "total_r": 12.01,
+      "avg_r_trade": 1.201,
+      "max_dd_r": 3.55,
+      "sharpe": 7.25
+    }
+  },
+  "rankings": {
+    "top_5_pf": [
+      "EURJPY",
+      "GBPJPY",
+      "USDCAD",
+      "XAUUSD",
+      "USDJPY"
+    ],
+    "top_5_wr": [
+      "USDCAD",
+      "USDJPY",
+      "GBPJPY",
+      "GBPUSD",
+      "NZDUSD"
+    ],
+    "top_5_r": [
+      "EURJPY",
+      "XAUUSD",
+      "GBPJPY",
+      "USDCAD",
+      "BTCUSD"
+    ],
+    "bottom_5": [
+      "CADJPY",
+      "EURUSD",
+      "AUDJPY",
+      "XAGUSD",
+      "USDCHF"
+    ]
+  },
+  "recommendations": {
+    "include": [
+      "EURJPY",
+      "GBPJPY",
+      "USDCAD",
+      "XAUUSD",
+      "USDJPY",
+      "US30",
+      "GBPUSD",
+      "BTCUSD",
+      "SPX500",
+      "NZDUSD",
+      "NAS100",
+      "AUDUSD",
+      "ETHUSD",
+      "EURGBP",
+      "CADJPY",
+      "EURUSD",
+      "AUDJPY",
+      "XAGUSD"
+    ],
+    "consider": [],
+    "exclude": [
+      "USDCHF"
+    ]
+  }
+}

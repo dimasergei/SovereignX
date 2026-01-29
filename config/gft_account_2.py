@@ -4,7 +4,7 @@
 from config.symbols import get_mt5_symbols
 
 # Account Enable/Disable Toggle
-ENABLED = True  # Set to True to enable trading on this account
+ENABLED = False  # Disabled - not part of aggressive test
 BROKER = "gft"
 
 MT5_LOGIN = 314329148

@@ -41,6 +41,13 @@ from monitoring import TelegramNotifier, TelegramConfig, AlertLevel
 from config.symbols import is_valid_symbol
 from reports import SessionReporter
 
+# XGBoost filter (optional)
+try:
+    from signals.xgboost_filter import get_xgboost_filter
+    XGBOOST_AVAILABLE = True
+except ImportError:
+    XGBOOST_AVAILABLE = False
+
 # Continuous learning imports (optional)
 try:
     from core.experience_buffer import ExperienceBuffer
@@ -165,13 +172,15 @@ class BaseTradingBot(ABC):
                 else:
                     strategy = getattr(self.config, 'STRATEGY', 'ml')
 
-            if strategy == 'multi':
-                logger.info("Multi-Strategy mode - skipping ML component initialization")
-            elif strategy == 'ict':
+            if strategy == 'ict':
                 logger.info("ICT Strategy mode - skipping ML component initialization")
             else:
+                # Initialize ML ensemble for all non-ICT strategies (including multi)
                 self._init_ml_components()
-                self._init_signal_generator()
+                if strategy != 'multi':
+                    self._init_signal_generator()
+                else:
+                    logger.info("Multi-Strategy mode with ML ensemble confluence enabled")
 
             self._init_telegram()
 
@@ -281,24 +290,43 @@ class BaseTradingBot(ABC):
     def _init_ml_components(self):
         """Initialize ML models and calibrator."""
         logger.info("Initializing ML components...")
-        
+
         # Calibrator
         self.calibrator = MarketCalibrator()
-        
+
         # Feature engineer (will be configured after first calibration)
         self.feature_engineer = FeatureEngineer()
-        
-        # Regime detector
+
+        # Regime detector (statistical - no trained weights needed)
         self.regime_detector = RegimeDetector()
-        
-        # Mean reversion model
+
+        # Mean reversion model (statistical - fits online from price data)
         mr_model = MeanReversionModel()
-        
-        # Ensemble
+
+        # Ensemble meta-learner
         self.ensemble = EnsembleMetaLearner(
             models={'mean_reversion': mr_model, 'regime': self.regime_detector},
             min_confidence=0.5,
             agreement_threshold=0.5
+        )
+
+        # XGBoost signal filter (pre-trained model on disk)
+        self.xgboost_filter = None
+        if XGBOOST_AVAILABLE:
+            try:
+                self.xgboost_filter = get_xgboost_filter()
+                if self.xgboost_filter.is_ready:
+                    logger.info(f"XGBoost filter loaded: threshold={self.xgboost_filter.threshold}")
+                else:
+                    logger.warning("XGBoost filter not ready (model file missing)")
+                    self.xgboost_filter = None
+            except Exception as e:
+                logger.warning(f"Failed to initialize XGBoost filter: {e}")
+                self.xgboost_filter = None
+
+        logger.info(
+            f"ML ensemble initialized: RegimeDetector + MeanReversion + "
+            f"{'XGBoost' if self.xgboost_filter else 'no XGBoost'}"
         )
     
     def _init_signal_generator(self):
@@ -585,22 +613,8 @@ class BaseTradingBot(ABC):
                     logger.info(f"Heartbeat: Bot alive, {len(positions)} positions, DD={dd_pct:.2f}%")
                     last_heartbeat = time.time()
 
-                # CRITICAL: Check floating PnL frequently for GFT accounts
-                if time.time() - last_floating_check >= FLOATING_CHECK_INTERVAL:
-                    if self.risk_manager and self.risk_manager.rules.max_trade_floating_loss_pct:
-                        positions_at_risk = self.risk_manager.monitor_floating_pnl()
-                        for pos in positions_at_risk:
-                            self.risk_manager.emergency_close_position(
-                                pos["ticket"],
-                                pos["reason"]
-                            )
-                            if self.telegram:
-                                self.telegram.send_alert(
-                                    f"🚨 EMERGENCY CLOSE: {pos['symbol']} "
-                                    f"({pos['floating_pnl_pct']:.2f}% loss)",
-                                    AlertLevel.CRITICAL
-                                )
-                    last_floating_check = time.time()
+                # Floating PnL check disabled - aggressive test mode
+                last_floating_check = time.time()
 
                 # Skip if paused
                 if self.is_paused:
@@ -612,11 +626,7 @@ class BaseTradingBot(ABC):
                     time.sleep(30)
                     continue
 
-                # Check if locked
-                if self.risk_manager.state.is_locked:
-                    logger.warning("Account locked, skipping trading")
-                    time.sleep(60)
-                    continue
+                # Account lock check disabled - aggressive test mode
 
                 # Scan symbols for signals
                 logger.debug(f"Starting scan cycle for {len(self.symbols)} symbols")

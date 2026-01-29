@@ -1,0 +1,77 @@
+{
+  "implementation_date": "2026-01-29T23:34:23.905660",
+  "action": "Add top 5 new symbols",
+  "previous_monthly_trades": 9.5,
+  "new_monthly_trades": 12.916666666666668,
+  "increase": 3.416666666666667,
+  "percentage_increase": 35.96491228070175,
+  "target_achieved": false,
+  "new_symbols": {
+    "EURCAD": {
+      "monthly_trades": 1.0833333333333333,
+      "pf": 5.095011876485403,
+      "wr": 61.53846153846154,
+      "atr_threshold": 6.707195097079462,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.8180769230769231
+    },
+    "GBPAUD": {
+      "monthly_trades": 0.6666666666666666,
+      "pf": 21.338983050851635,
+      "wr": 87.5,
+      "atr_threshold": 9.929364752426785,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.795
+    },
+    "CADJPY": {
+      "monthly_trades": 0.5833333333333334,
+      "pf": 21.417910447757205,
+      "wr": 85.71428571428571,
+      "atr_threshold": 6.387597283406758,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.7764285714285715
+    },
+    "GBPCAD": {
+      "monthly_trades": 0.8333333333333334,
+      "pf": 6.7172619047622835,
+      "wr": 60.0,
+      "atr_threshold": 7.558024759340842,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.77
+    },
+    "GBPCHF": {
+      "monthly_trades": 0.25,
+      "pf": Infinity,
+      "wr": 100.0,
+      "atr_threshold": 6.183168561290241,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.7450000000000001
+    }
+  },
+  "total_symbols": 15,
+  "quality_metrics": {
+    "average_pf": Infinity,
+    "average_wr": 78.95054945054946,
+    "quality_assessment": "Excellent"
+  }
+}

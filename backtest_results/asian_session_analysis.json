@@ -1,0 +1,1216 @@
+{
+  "EURJPY.x": {
+    "session_2023_24": {
+      "total_trades": 24,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 24,
+          "wins": 11,
+          "losses": 13,
+          "total_r": 100.12684333221189,
+          "pf": 6.626499503703191,
+          "win_rate": 45.83333333333333,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "session_2025": {
+      "total_trades": 8,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 8,
+          "wins": 5,
+          "losses": 3,
+          "total_r": 79.75312803881445,
+          "pf": 19.249018989467665,
+          "win_rate": 62.5,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "filter_tests": [
+      {
+        "filter_name": "Asia Only",
+        "sessions": [
+          "asia"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48621,
+          "filtered_periods": 20266,
+          "filter_efficiency": 0.4168157791900619
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 10222,
+          "filter_efficiency": 0.41668025436165007
+        }
+      },
+      {
+        "filter_name": "Europe Only",
+        "sessions": [
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48621,
+          "filtered_periods": 20257,
+          "filter_efficiency": 0.41663067398860576
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 10218,
+          "filter_efficiency": 0.416517202021849
+        }
+      },
+      {
+        "filter_name": "US Only",
+        "sessions": [
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48621,
+          "filtered_periods": 6070,
+          "filter_efficiency": 0.12484317475987743
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 3072,
+          "filter_efficiency": 0.12522419696722648
+        }
+      },
+      {
+        "filter_name": "Asia + Europe",
+        "sessions": [
+          "asia",
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 15,
+          "wins": 7,
+          "losses": 8,
+          "timeouts": 0,
+          "win_rate": 46.666666666666664,
+          "profit_factor": 3.9039473684217376,
+          "total_r": 64.41608075804466,
+          "original_periods": 48621,
+          "filtered_periods": 40523,
+          "filter_efficiency": 0.8334464531786676
+        },
+        "result_2025": {
+          "total_trades": 12,
+          "wins": 7,
+          "losses": 5,
+          "timeouts": 0,
+          "win_rate": 58.333333333333336,
+          "profit_factor": 6.574610244989892,
+          "total_r": 129.69436221546243,
+          "original_periods": 24532,
+          "filtered_periods": 20440,
+          "filter_efficiency": 0.8331974563834991
+        }
+      },
+      {
+        "filter_name": "Asia + US",
+        "sessions": [
+          "asia",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48621,
+          "filtered_periods": 26336,
+          "filter_efficiency": 0.5416589539499393
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 13294,
+          "filter_efficiency": 0.5419044513288765
+        }
+      },
+      {
+        "filter_name": "Europe + US",
+        "sessions": [
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48621,
+          "filtered_periods": 26327,
+          "filter_efficiency": 0.5414738487484831
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 13290,
+          "filter_efficiency": 0.5417413989890755
+        }
+      },
+      {
+        "filter_name": "All Sessions",
+        "sessions": [
+          "asia",
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 22,
+          "wins": 11,
+          "losses": 11,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 4.508152173914166,
+          "total_r": 111.58750358649384,
+          "original_periods": 48621,
+          "filtered_periods": 46593,
+          "filter_efficiency": 0.9582896279385451
+        },
+        "result_2025": {
+          "total_trades": 9,
+          "wins": 6,
+          "losses": 3,
+          "timeouts": 0,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 9.140151515153825,
+          "total_r": 82.23181631560436,
+          "original_periods": 24532,
+          "filtered_periods": 23512,
+          "filter_efficiency": 0.9584216533507256
+        }
+      }
+    ],
+    "best_filter": {
+      "filter_name": "Asia + Europe",
+      "sessions": [
+        "asia",
+        "europe"
+      ],
+      "result_2023_24": {
+        "total_trades": 15,
+        "wins": 7,
+        "losses": 8,
+        "timeouts": 0,
+        "win_rate": 46.666666666666664,
+        "profit_factor": 3.9039473684217376,
+        "total_r": 64.41608075804466,
+        "original_periods": 48621,
+        "filtered_periods": 40523,
+        "filter_efficiency": 0.8334464531786676
+      },
+      "result_2025": {
+        "total_trades": 12,
+        "wins": 7,
+        "losses": 5,
+        "timeouts": 0,
+        "win_rate": 58.333333333333336,
+        "profit_factor": 6.574610244989892,
+        "total_r": 129.69436221546243,
+        "original_periods": 24532,
+        "filtered_periods": 20440,
+        "filter_efficiency": 0.8331974563834991
+      }
+    },
+    "best_score": 0.94
+  },
+  "GBPJPY.x": {
+    "session_2023_24": {
+      "total_trades": 23,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 23,
+          "wins": 13,
+          "losses": 10,
+          "total_r": 83.94461616513966,
+          "pf": 7.269438490140971,
+          "win_rate": 56.52173913043478,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "session_2025": {
+      "total_trades": 8,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 8,
+          "wins": 5,
+          "losses": 3,
+          "total_r": 27.59853934406216,
+          "pf": 8.65507297969231,
+          "win_rate": 62.5,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "filter_tests": [
+      {
+        "filter_name": "Asia Only",
+        "sessions": [
+          "asia"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48620,
+          "filtered_periods": 20264,
+          "filter_efficiency": 0.4167832167832168
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 10220,
+          "filter_efficiency": 0.4166326946596005
+        }
+      },
+      {
+        "filter_name": "Europe Only",
+        "sessions": [
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48620,
+          "filtered_periods": 20258,
+          "filter_efficiency": 0.41665981077745784
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 10218,
+          "filter_efficiency": 0.4165511618426417
+        }
+      },
+      {
+        "filter_name": "US Only",
+        "sessions": [
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48620,
+          "filtered_periods": 6070,
+          "filter_efficiency": 0.12484574249280132
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 3072,
+          "filter_efficiency": 0.1252344068487566
+        }
+      },
+      {
+        "filter_name": "Asia + Europe",
+        "sessions": [
+          "asia",
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 17,
+          "wins": 7,
+          "losses": 10,
+          "timeouts": 0,
+          "win_rate": 41.17647058823529,
+          "profit_factor": 1.7273255813953656,
+          "total_r": 16.66721017909029,
+          "original_periods": 48620,
+          "filtered_periods": 40522,
+          "filter_efficiency": 0.8334430275606746
+        },
+        "result_2025": {
+          "total_trades": 11,
+          "wins": 5,
+          "losses": 6,
+          "timeouts": 0,
+          "win_rate": 45.45454545454545,
+          "profit_factor": 3.7167701863352036,
+          "total_r": 23.741933009034938,
+          "original_periods": 24530,
+          "filtered_periods": 20438,
+          "filter_efficiency": 0.8331838565022421
+        }
+      },
+      {
+        "filter_name": "Asia + US",
+        "sessions": [
+          "asia",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48620,
+          "filtered_periods": 26334,
+          "filter_efficiency": 0.5416289592760181
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 13292,
+          "filter_efficiency": 0.5418671015083572
+        }
+      },
+      {
+        "filter_name": "Europe + US",
+        "sessions": [
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48620,
+          "filtered_periods": 26328,
+          "filter_efficiency": 0.5415055532702592
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 13290,
+          "filter_efficiency": 0.5417855686913983
+        }
+      },
+      {
+        "filter_name": "All Sessions",
+        "sessions": [
+          "asia",
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 18,
+          "wins": 9,
+          "losses": 9,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 3.5411931818183997,
+          "total_r": 35.41348206539624,
+          "original_periods": 48620,
+          "filtered_periods": 46592,
+          "filter_efficiency": 0.9582887700534759
+        },
+        "result_2025": {
+          "total_trades": 11,
+          "wins": 7,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 63.63636363636363,
+          "profit_factor": 7.158172231985376,
+          "total_r": 33.442484434698564,
+          "original_periods": 24530,
+          "filtered_periods": 23510,
+          "filter_efficiency": 0.9584182633509988
+        }
+      }
+    ],
+    "best_filter": {
+      "filter_name": "All Sessions",
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "result_2023_24": {
+        "total_trades": 18,
+        "wins": 9,
+        "losses": 9,
+        "timeouts": 0,
+        "win_rate": 50.0,
+        "profit_factor": 3.5411931818183997,
+        "total_r": 35.41348206539624,
+        "original_periods": 48620,
+        "filtered_periods": 46592,
+        "filter_efficiency": 0.9582887700534759
+      },
+      "result_2025": {
+        "total_trades": 11,
+        "wins": 7,
+        "losses": 4,
+        "timeouts": 0,
+        "win_rate": 63.63636363636363,
+        "profit_factor": 7.158172231985376,
+        "total_r": 33.442484434698564,
+        "original_periods": 24530,
+        "filtered_periods": 23510,
+        "filter_efficiency": 0.9584182633509988
+      }
+    },
+    "best_score": 0.9199999999999999
+  },
+  "USDJPY.x": {
+    "session_2023_24": {
+      "total_trades": 20,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 20,
+          "wins": 14,
+          "losses": 6,
+          "total_r": 57.72680614298763,
+          "pf": 9.020840286818409,
+          "win_rate": 70.0,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "session_2025": {
+      "total_trades": 5,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 5,
+          "wins": 2,
+          "losses": 3,
+          "total_r": 0.2563970017936308,
+          "pf": 1.0276200022256818,
+          "win_rate": 40.0,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "filter_tests": [
+      {
+        "filter_name": "Asia Only",
+        "sessions": [
+          "asia"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 20266,
+          "filter_efficiency": 0.4167986343911318
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 10222,
+          "filter_efficiency": 0.41668025436165007
+        }
+      },
+      {
+        "filter_name": "Europe Only",
+        "sessions": [
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 20259,
+          "filter_efficiency": 0.4166546696008062
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 10218,
+          "filter_efficiency": 0.416517202021849
+        }
+      },
+      {
+        "filter_name": "US Only",
+        "sessions": [
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 6070,
+          "filter_efficiency": 0.12483803961088374
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 3072,
+          "filter_efficiency": 0.12522419696722648
+        }
+      },
+      {
+        "filter_name": "Asia + Europe",
+        "sessions": [
+          "asia",
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 13,
+          "wins": 9,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 69.23076923076923,
+          "profit_factor": 9.74099099098986,
+          "total_r": 39.767060344134485,
+          "original_periods": 48623,
+          "filtered_periods": 40525,
+          "filter_efficiency": 0.833453303991938
+        },
+        "result_2025": {
+          "total_trades": 6,
+          "wins": 4,
+          "losses": 2,
+          "timeouts": 0,
+          "win_rate": 66.66666666666666,
+          "profit_factor": 14.800000000007822,
+          "total_r": 50.768888121175266,
+          "original_periods": 24532,
+          "filtered_periods": 20440,
+          "filter_efficiency": 0.8331974563834991
+        }
+      },
+      {
+        "filter_name": "Asia + US",
+        "sessions": [
+          "asia",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 26336,
+          "filter_efficiency": 0.5416366740020155
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 13294,
+          "filter_efficiency": 0.5419044513288765
+        }
+      },
+      {
+        "filter_name": "Europe + US",
+        "sessions": [
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 26329,
+          "filter_efficiency": 0.5414927092116899
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24532,
+          "filtered_periods": 13290,
+          "filter_efficiency": 0.5417413989890755
+        }
+      },
+      {
+        "filter_name": "All Sessions",
+        "sessions": [
+          "asia",
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 17,
+          "wins": 12,
+          "losses": 5,
+          "timeouts": 0,
+          "win_rate": 70.58823529411765,
+          "profit_factor": 9.845303867402489,
+          "total_r": 50.972309874220954,
+          "original_periods": 48623,
+          "filtered_periods": 46595,
+          "filter_efficiency": 0.9582913436028218
+        },
+        "result_2025": {
+          "total_trades": 7,
+          "wins": 3,
+          "losses": 4,
+          "timeouts": 0,
+          "win_rate": 42.857142857142854,
+          "profit_factor": 6.198529411765451,
+          "total_r": 49.03452200175343,
+          "original_periods": 24532,
+          "filtered_periods": 23512,
+          "filter_efficiency": 0.9584216533507256
+        }
+      }
+    ],
+    "best_filter": {
+      "filter_name": "All Sessions",
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "result_2023_24": {
+        "total_trades": 17,
+        "wins": 12,
+        "losses": 5,
+        "timeouts": 0,
+        "win_rate": 70.58823529411765,
+        "profit_factor": 9.845303867402489,
+        "total_r": 50.972309874220954,
+        "original_periods": 48623,
+        "filtered_periods": 46595,
+        "filter_efficiency": 0.9582913436028218
+      },
+      "result_2025": {
+        "total_trades": 7,
+        "wins": 3,
+        "losses": 4,
+        "timeouts": 0,
+        "win_rate": 42.857142857142854,
+        "profit_factor": 6.198529411765451,
+        "total_r": 49.03452200175343,
+        "original_periods": 24532,
+        "filtered_periods": 23512,
+        "filter_efficiency": 0.9584216533507256
+      }
+    },
+    "best_score": 0.84
+  },
+  "USDCAD.x": {
+    "session_2023_24": {
+      "total_trades": 23,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 23,
+          "wins": 17,
+          "losses": 6,
+          "total_r": 82.25871421334065,
+          "pf": 7.548787112853376,
+          "win_rate": 73.91304347826086,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "session_2025": {
+      "total_trades": 9,
+      "session_stats": {
+        "asia": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "europe": {
+          "trades": 9,
+          "wins": 4,
+          "losses": 5,
+          "total_r": 9.159385631316784,
+          "pf": 2.119754915783466,
+          "win_rate": 44.44444444444444,
+          "trade_pct": 100.0
+        },
+        "us": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        },
+        "other": {
+          "trades": 0,
+          "wins": 0,
+          "losses": 0,
+          "total_r": 0,
+          "pf": Infinity,
+          "win_rate": 0,
+          "trade_pct": 0.0
+        }
+      }
+    },
+    "filter_tests": [
+      {
+        "filter_name": "Asia Only",
+        "sessions": [
+          "asia"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 20266,
+          "filter_efficiency": 0.4167986343911318
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 10221,
+          "filter_efficiency": 0.4166734610680799
+        }
+      },
+      {
+        "filter_name": "Europe Only",
+        "sessions": [
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 20259,
+          "filter_efficiency": 0.4166546696008062
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 10218,
+          "filter_efficiency": 0.4165511618426417
+        }
+      },
+      {
+        "filter_name": "US Only",
+        "sessions": [
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 6070,
+          "filter_efficiency": 0.12483803961088374
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 3071,
+          "filter_efficiency": 0.1251936404402772
+        }
+      },
+      {
+        "filter_name": "Asia + Europe",
+        "sessions": [
+          "asia",
+          "europe"
+        ],
+        "result_2023_24": {
+          "total_trades": 22,
+          "wins": 14,
+          "losses": 8,
+          "timeouts": 0,
+          "win_rate": 63.63636363636363,
+          "profit_factor": 10.04081632653491,
+          "total_r": 61.62590144328737,
+          "original_periods": 48623,
+          "filtered_periods": 40525,
+          "filter_efficiency": 0.833453303991938
+        },
+        "result_2025": {
+          "total_trades": 8,
+          "wins": 6,
+          "losses": 2,
+          "timeouts": 0,
+          "win_rate": 75.0,
+          "profit_factor": 8.442477876107185,
+          "total_r": 29.17827471188754,
+          "original_periods": 24530,
+          "filtered_periods": 20439,
+          "filter_efficiency": 0.8332246229107215
+        }
+      },
+      {
+        "filter_name": "Asia + US",
+        "sessions": [
+          "asia",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 26336,
+          "filter_efficiency": 0.5416366740020155
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 13292,
+          "filter_efficiency": 0.5418671015083572
+        }
+      },
+      {
+        "filter_name": "Europe + US",
+        "sessions": [
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 48623,
+          "filtered_periods": 26329,
+          "filter_efficiency": 0.5414927092116899
+        },
+        "result_2025": {
+          "total_trades": 0,
+          "win_rate": 0,
+          "profit_factor": 0,
+          "total_r": 0,
+          "original_periods": 24530,
+          "filtered_periods": 13289,
+          "filter_efficiency": 0.5417448022829189
+        }
+      },
+      {
+        "filter_name": "All Sessions",
+        "sessions": [
+          "asia",
+          "europe",
+          "us"
+        ],
+        "result_2023_24": {
+          "total_trades": 25,
+          "wins": 18,
+          "losses": 7,
+          "timeouts": 0,
+          "win_rate": 72.0,
+          "profit_factor": 15.924242424244605,
+          "total_r": 83.07331576424599,
+          "original_periods": 48623,
+          "filtered_periods": 46595,
+          "filter_efficiency": 0.9582913436028218
+        },
+        "result_2025": {
+          "total_trades": 10,
+          "wins": 5,
+          "losses": 5,
+          "timeouts": 0,
+          "win_rate": 50.0,
+          "profit_factor": 3.637096774193651,
+          "total_r": 23.871506843440983,
+          "original_periods": 24530,
+          "filtered_periods": 23510,
+          "filter_efficiency": 0.9584182633509988
+        }
+      }
+    ],
+    "best_filter": {
+      "filter_name": "Asia + Europe",
+      "sessions": [
+        "asia",
+        "europe"
+      ],
+      "result_2023_24": {
+        "total_trades": 22,
+        "wins": 14,
+        "losses": 8,
+        "timeouts": 0,
+        "win_rate": 63.63636363636363,
+        "profit_factor": 10.04081632653491,
+        "total_r": 61.62590144328737,
+        "original_periods": 48623,
+        "filtered_periods": 40525,
+        "filter_efficiency": 0.833453303991938
+      },
+      "result_2025": {
+        "total_trades": 8,
+        "wins": 6,
+        "losses": 2,
+        "timeouts": 0,
+        "win_rate": 75.0,
+        "profit_factor": 8.442477876107185,
+        "total_r": 29.17827471188754,
+        "original_periods": 24530,
+        "filtered_periods": 20439,
+        "filter_efficiency": 0.8332246229107215
+      }
+    },
+    "best_score": 0.86
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "US30.x": {
+    "atr_threshold": 268443.2041684258,
+    "sessions": [
+      "asia",
+      "europe"
+    ],
+    "result_2023_24": {
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "wr": 100.0,
+      "pf": Infinity,
+      "atr_threshold": 268443.2041684258,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "result_2025": {
+      "trades": 3,
+      "wins": 2,
+      "losses": 1,
+      "wr": 66.66666666666666,
+      "pf": 4.0777777777777775,
+      "atr_threshold": 268443.2041684258,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "score": 0.6799999999999999
+  },
+  "BTCUSD.x": {
+    "atr_threshold": 140.93958856739755,
+    "sessions": [
+      "asia",
+      "europe"
+    ],
+    "result_2023_24": {
+      "trades": 19,
+      "wins": 11,
+      "losses": 8,
+      "wr": 57.89473684210527,
+      "pf": 7.208189731120093,
+      "atr_threshold": 140.93958856739755,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "result_2025": {
+      "trades": 26,
+      "wins": 16,
+      "losses": 10,
+      "wr": 61.53846153846154,
+      "pf": 4.685058972684129,
+      "atr_threshold": 140.93958856739755,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "score": 1.0
+  },
+  "SPX500.x": {
+    "atr_threshold": 37093.625465181736,
+    "sessions": [
+      "asia",
+      "europe",
+      "us"
+    ],
+    "result_2023_24": {
+      "trades": 9,
+      "wins": 2,
+      "losses": 7,
+      "wr": 22.22222222222222,
+      "pf": 0.45194274028627573,
+      "atr_threshold": 37093.625465181736,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ]
+    },
+    "result_2025": {
+      "trades": 12,
+      "wins": 6,
+      "losses": 6,
+      "wr": 50.0,
+      "pf": 4.423197492162395,
+      "atr_threshold": 37093.625465181736,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ]
+    },
+    "score": 0.92
+  },
+  "AUDUSD.x": {
+    "atr_threshold": 4.591871012111717,
+    "sessions": [
+      "asia",
+      "europe",
+      "us"
+    ],
+    "result_2023_24": {
+      "trades": 9,
+      "wins": 5,
+      "losses": 4,
+      "wr": 55.55555555555556,
+      "pf": 3.8504983388699783,
+      "atr_threshold": 4.591871012111717,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ]
+    },
+    "result_2025": {
+      "trades": 2,
+      "wins": 1,
+      "losses": 1,
+      "wr": 50.0,
+      "pf": 3.9245283018871246,
+      "atr_threshold": 4.591871012111717,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ]
+    },
+    "score": 0.642012578616402
+  },
+  "NZDUSD.x": {
+    "atr_threshold": 4.340834665663501,
+    "sessions": [
+      "asia",
+      "europe"
+    ],
+    "result_2023_24": {
+      "trades": 4,
+      "wins": 3,
+      "losses": 1,
+      "wr": 75.0,
+      "pf": 5.521126760563362,
+      "atr_threshold": 4.340834665663501,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "result_2025": {
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "wr": 100.0,
+      "pf": Infinity,
+      "atr_threshold": 4.340834665663501,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "score": 0.6266666666666666
+  },
+  "EURGBP.x": {
+    "atr_threshold": 2.9805472350230433,
+    "sessions": [
+      "asia",
+      "europe"
+    ],
+    "result_2023_24": {
+      "trades": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0,
+      "pf": 2.2156133828990177,
+      "atr_threshold": 2.9805472350230433,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "result_2025": {
+      "trades": 8,
+      "wins": 5,
+      "losses": 3,
+      "wr": 62.5,
+      "pf": 5.6391752577310195,
+      "atr_threshold": 2.9805472350230433,
+      "sessions": [
+        "asia",
+        "europe"
+      ]
+    },
+    "score": 0.8133333333333334
+  },
+  "CADJPY.x": {
+    "atr_threshold": 7.27020524049554,
+    "sessions": [
+      "asia",
+      "europe",
+      "us"
+    ],
+    "result_2023_24": {
+      "trades": 8,
+      "wins": 1,
+      "losses": 7,
+      "wr": 12.5,
+      "pf": 0.4039634146340694,
+      "atr_threshold": 7.27020524049554,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ]
+    },
+    "result_2025": {
+      "trades": 4,
+      "wins": 4,
+      "losses": 0,
+      "wr": 100.0,
+      "pf": Infinity,
+      "atr_threshold": 7.27020524049554,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ]
+    },
+    "score": 0.7066666666666667
+  }
+}

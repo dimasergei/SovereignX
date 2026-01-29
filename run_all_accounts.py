@@ -54,7 +54,7 @@ def print_banner(paper_mode: bool = False, accounts: list = None):
     print()
 
 
-# Account configurations
+# Account configurations - AGGRESSIVE TEST: Only accounts 1 and 3
 ACCOUNTS = [
     {
         'name': 'GFT Account 1',
@@ -63,22 +63,10 @@ ACCOUNTS = [
         'bot_class': 'GFTBot',
     },
     {
-        'name': 'GFT Account 2',
-        'config': 'config/gft_account_2.py',
-        'bot_module': 'bots.gft_bot',
-        'bot_class': 'GFTBot',
-    },
-    {
         'name': 'GFT Account 3',
         'config': 'config/gft_account_3.py',
-        'bot_module': 'bots.gft_bot',
-        'bot_class': 'GFTBot',
-    },
-    {
-        'name': 'The5ers Account',
-        'config': 'config/the5ers_account.py',
-        'bot_module': 'bots.the5ers_bot',
-        'bot_class': 'The5ersBot',
+        'bot_module': 'bots.ict_bot',
+        'bot_class': 'ICTBot',
     },
 ]
 
@@ -269,7 +257,6 @@ Examples:
 Account Configs:
     Edit the config files in config/ directory with your credentials:
     - config/gft_account_1.py
-    - config/gft_account_2.py
     - config/gft_account_3.py
     - config/the5ers_account.py
         """
@@ -288,7 +275,7 @@ Account Configs:
         '--accounts',
         type=str,
         nargs='+',
-        choices=['gft1', 'gft2', 'gft3', 'the5ers', 'all'],
+        choices=['gft1', 'gft3', 'the5ers', 'all'],
         default=['all'],
         help='Which accounts to run (default: all)'
     )
@@ -310,9 +297,8 @@ Account Configs:
     else:
         account_map = {
             'gft1': 0,
-            'gft2': 1,
-            'gft3': 2,
-            'the5ers': 3,
+            'gft3': 1,
+            'the5ers': 2,
         }
         selected_accounts = [ACCOUNTS[account_map[a]] for a in args.accounts if a in account_map]
 

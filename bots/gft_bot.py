@@ -529,11 +529,6 @@ class GFTBot(BaseTradingBot):
 
         logger = logging.getLogger(__name__)
 
-        # Skip if market is closed
-        if not is_market_open(symbol):
-            logger.debug(f"[{symbol}] Market closed, skipping")
-            return
-
         # Route to appropriate strategy
         if self.using_multi_strategy:
             self._multi_strategy_analyze(symbol)
@@ -676,14 +671,16 @@ class GFTBot(BaseTradingBot):
 
     def _multi_strategy_analyze(self, symbol: str):
         """
-        Analyze symbol using multi-strategy engine.
+        Analyze symbol using multi-strategy engine + ML ensemble.
 
-        Routes to per-asset-class strategies:
-        - Forex: Session breakouts + mean reversion
-        - Crypto: 24/7 momentum + range trading
-        - Stocks: Gap trading + momentum
-        - Indices: Gap fade + trend following
-        - Commodities: Pure trend following
+        Two signal sources:
+        1. Strategy engine (per-asset-class rules) - ML adjusts lot size
+        2. ML ensemble (independent) - generates signals when rules don't
+
+        ML confluence scoring adjusts position size:
+        - Full agreement (regime + MR + XGB): 1.5x lots
+        - Partial agreement: 1.0x lots (unchanged)
+        - Disagreement: 0.5x lots (halved, still trades)
         """
         logger = logging.getLogger(__name__)
 
@@ -718,7 +715,14 @@ class GFTBot(BaseTradingBot):
             # Update strategy engine balance
             self.strategy_engine.update_balance(account_info['balance'])
 
-            # Process symbol through strategy engine (pass bid/ask for limit order validation)
+            # =================================================================
+            # Run ML analysis on every symbol (needed for both confluence & independent signals)
+            # =================================================================
+            ml_data = self._compute_ml_features(symbol, df, tick)
+
+            # =================================================================
+            # SOURCE 1: Strategy engine signal
+            # =================================================================
             signal = self.strategy_engine.process_symbol(
                 symbol=symbol,
                 df=df,
@@ -727,127 +731,439 @@ class GFTBot(BaseTradingBot):
                 current_ask=tick['ask']
             )
 
-            if signal is None:
+            if signal is not None:
+                # Strategy found a signal - apply ML confluence sizing
+                ml_multiplier, ml_info_str = self._ml_size_adjustment(signal, ml_data)
+                self._place_signal(symbol, signal, tick, account_info, ml_data, ml_multiplier, ml_info_str)
                 return
 
-            # Get symbol info for lot validation
-            symbol_info = self.connector.get_symbol_info(symbol)
-            if not symbol_info:
-                return
-
-            # Validate lot size
-            vol_step = symbol_info.get('volume_step', 0.01)
-            lots = round(signal.lot_size / vol_step) * vol_step
-            vol_min = symbol_info.get('volume_min', 0.01)
-            if lots < vol_min:
-                logger.debug(f"[{symbol}] Position size too small: {lots} < {vol_min}")
-                return
-
-            # Validate trade with risk manager
-            direction = 'buy' if signal.direction == 'BUY' else 'sell'
-            valid, violation, msg = self.risk_manager.validate_trade(
-                symbol=symbol,
-                lot_size=lots,
-                direction=direction,
-                entry_price=signal.entry_price,
-                stop_loss=signal.stop_loss,
-                take_profit=signal.take_profit
-            )
-
-            if not valid:
-                # Log rejected signal
-                self.log_signal(
-                    symbol=symbol,
-                    direction=direction,
-                    entry_price=signal.entry_price,
-                    strategy=signal.strategy,
-                    regime=signal.regime,
-                    adx=getattr(signal, 'adx', 0),
-                    outcome='rejected_risk',
-                    rejection_reason=msg
-                )
-                logger.warning(f"[{symbol}] Trade rejected: {msg}")
-                return
-
-            # Log signal
-            logger.info(
-                f"[{symbol}] {signal.strategy.upper()} LIMIT: {signal.direction} @ {signal.entry_price:.5f}\n"
-                f"  SL: {signal.stop_loss:.5f} | TP: {signal.take_profit:.5f}\n"
-                f"  Lots: {lots:.2f} | Expiry: {signal.expiry_minutes}min\n"
-                f"  Regime: {signal.regime} | Confidence: {signal.confidence:.2f}\n"
-                f"  Reason: {signal.reason}"
-            )
-
-            # Place limit order
-            result = self.connector.place_limit_order(
-                symbol=symbol,
-                direction=direction,
-                volume=lots,
-                limit_price=signal.entry_price,
-                sl=signal.stop_loss,
-                tp=signal.take_profit,
-                expiry_minutes=signal.expiry_minutes,
-                comment=f"MULTI_{signal.strategy}"
-            )
-
-            if result.get('success'):
-                self._trades_executed_today += 1
-                order_ticket = result.get('ticket')
-
-                # Log signal as placed
-                self.log_signal(
-                    symbol=symbol,
-                    direction=direction,
-                    entry_price=signal.entry_price,
-                    strategy=signal.strategy,
-                    regime=signal.regime,
-                    adx=getattr(signal, 'adx', 0),
-                    outcome='placed',
-                    lot_size=lots,
-                    sl=signal.stop_loss,
-                    tp=signal.take_profit
-                )
-
-                # Register pending order with strategy engine
-                self.strategy_engine.register_pending_order(symbol, {
-                    'ticket': order_ticket,
-                    'direction': direction,
-                    'entry': signal.entry_price,
-                    'sl': signal.stop_loss,
-                    'tp': signal.take_profit,
-                    'lots': lots,
-                    'strategy': signal.strategy
-                })
-
-                logger.info(f"[{symbol}] Limit order placed: Ticket #{order_ticket}")
-
-                if self.telegram:
-                    self.telegram.send_alert(
-                        f"MULTI {signal.direction} LIMIT {symbol}\n"
-                        f"Strategy: {signal.strategy}\n"
-                        f"Limit Price: {signal.entry_price:.5f}\n"
-                        f"SL: {signal.stop_loss:.5f}\n"
-                        f"TP: {signal.take_profit:.5f}\n"
-                        f"Regime: {signal.regime}\n"
-                        f"Expiry: {signal.expiry_minutes}min",
-                        level=AlertLevel.INFO
-                    )
-            else:
-                # Log signal as rejected
-                self.log_signal(
-                    symbol=symbol,
-                    direction=direction,
-                    entry_price=signal.entry_price,
-                    strategy=signal.strategy,
-                    regime=signal.regime,
-                    adx=getattr(signal, 'adx', 0),
-                    outcome='rejected_order',
-                    rejection_reason=result.get('message', 'order_failed')
-                )
-                logger.error(f"[{symbol}] Limit order failed: {result.get('message')}")
+            # =================================================================
+            # SOURCE 2: ML ensemble independent signal generation
+            # =================================================================
+            # Only if no pending order already exists for this symbol
+            if ml_data and symbol not in self.strategy_engine.pending_orders:
+                ml_signal = self._generate_ml_signal(symbol, df, tick, ml_data, asset_class, account_info)
+                if ml_signal is not None:
+                    self._place_signal(symbol, ml_signal, tick, account_info, ml_data, 1.0, "ML_INDEPENDENT")
 
         except Exception as e:
             logger.error(f"[{symbol}] Error in multi_strategy_analyze: {e}", exc_info=True)
+
+    def _compute_ml_features(self, symbol: str, df, tick) -> dict:
+        """
+        Compute all ML features for a symbol. Used by both confluence and
+        independent signal generation.
+
+        Returns dict with regime, mean reversion, and XGBoost data.
+        """
+        logger = logging.getLogger(__name__)
+        result = {}
+
+        try:
+            close = df['close'].values
+            high = df['high'].values
+            low = df['low'].values
+
+            if len(close) < 100:
+                return result
+
+            # --- Statistical Regime Detection ---
+            if hasattr(self, 'ensemble') and self.ensemble is not None:
+                mr_model = self.ensemble.models.get('mean_reversion')
+                regime_model = self.ensemble.models.get('regime')
+
+                if mr_model is not None:
+                    mr_model.fit(close[-200:] if len(close) >= 200 else close)
+                    mr_pred = mr_model.predict(close)
+                    result['mr_direction'] = mr_pred.direction
+                    result['mr_confidence'] = mr_pred.confidence
+                    result['mr_zscore'] = mr_pred.metadata.get('zscore', 0)
+                    result['mr_halflife'] = mr_pred.metadata.get('halflife', 0)
+                    result['mr_mean'] = mr_pred.metadata.get('mean', close[-1])
+                    result['mr_std'] = mr_pred.metadata.get('std', 0)
+
+                if regime_model is not None:
+                    regime_pred = regime_model.predict(close)
+                    result['stat_regime'] = regime_pred.metadata.get('regime', 'unknown')
+                    result['stat_regime_confidence'] = regime_pred.confidence
+                    result['regime_direction'] = regime_pred.direction
+                    result['hurst'] = regime_pred.metadata.get('hurst', 0.5)
+                    result['volatility_ratio'] = regime_pred.metadata.get('volatility_ratio', 1.0)
+                    result['trend_strength'] = regime_pred.metadata.get('trend_strength', 0)
+
+            # --- XGBoost features ---
+            if hasattr(self, 'xgboost_filter') and self.xgboost_filter is not None:
+                try:
+                    import pytz
+                    from datetime import datetime as dt
+
+                    delta = np.diff(close)
+                    gain = np.where(delta > 0, delta, 0)
+                    loss = np.where(delta < 0, -delta, 0)
+                    avg_gain = np.mean(gain[-14:])
+                    avg_loss = np.mean(loss[-14:])
+                    rs = avg_gain / (avg_loss + 1e-10)
+                    rsi = 100 - (100 / (1 + rs))
+
+                    lookback = min(50, len(close))
+                    mean_price = np.mean(close[-lookback:])
+                    std_price = np.std(close[-lookback:])
+                    zscore = (close[-1] - mean_price) / (std_price + 1e-10)
+
+                    tr = np.maximum(
+                        high[-14:] - low[-14:],
+                        np.maximum(
+                            np.abs(high[-14:] - np.roll(close, 1)[-14:]),
+                            np.abs(low[-14:] - np.roll(close, 1)[-14:])
+                        )
+                    )
+                    atr = np.mean(tr)
+                    atr_pct = atr / close[-1]
+
+                    spread_pct = (tick['ask'] - tick['bid']) / close[-1] if tick else 0
+
+                    ema20 = np.mean(close[-20:])
+                    ema50 = np.mean(close[-50:]) if len(close) >= 50 else np.mean(close)
+                    ema20_dist = (close[-1] - ema20) / ema20 * 100
+                    ema50_dist = (close[-1] - ema50) / ema50 * 100
+                    mom5 = (close[-1] / close[-6] - 1) * 100 if len(close) > 5 else 0
+
+                    now_utc = dt.now(pytz.UTC)
+                    hour_est = (now_utc.hour - 5) % 24
+
+                    xgb_features = {
+                        'rsi': rsi, 'zscore': zscore, 'spread_pct': spread_pct,
+                        'atr_pct': atr_pct, 'hour_est': hour_est,
+                        'ema20_distance_pct': ema20_dist,
+                        'ema50_distance_pct': ema50_dist, 'momentum_5': mom5,
+                    }
+
+                    should_trade, prob, reason = self.xgboost_filter.should_trade(xgb_features)
+                    result['xgb_prob'] = prob
+                    result['xgb_pass'] = should_trade
+                    result['xgb_reason'] = reason
+                    result['rsi'] = rsi
+                    result['atr'] = atr
+                    result['atr_pct'] = atr_pct
+                    result['ema20_dist'] = ema20_dist
+                    result['ema50_dist'] = ema50_dist
+                    result['mom5'] = mom5
+
+                except Exception as e:
+                    logger.debug(f"[{symbol}] XGBoost feature error: {e}")
+
+        except Exception as e:
+            logger.debug(f"[{symbol}] ML feature computation error: {e}")
+
+        return result
+
+    def _ml_size_adjustment(self, signal, ml_data: dict) -> tuple:
+        """
+        Calculate lot size multiplier based on ML confluence with strategy signal.
+
+        Returns:
+            (multiplier: float, info_string: str)
+            - Full agreement: 1.5x
+            - Partial/neutral: 1.0x
+            - Disagreement: 0.5x
+        """
+        if not ml_data:
+            return 1.0, "no_ml"
+
+        signal_dir = 1.0 if signal.direction == 'BUY' else -1.0
+        score = 0  # -3 to +3
+
+        # 1. Regime agreement (+1 / -1)
+        regime = ml_data.get('stat_regime', '')
+        if ('trending_up' in regime and signal_dir > 0) or \
+           ('trending_down' in regime and signal_dir < 0):
+            score += 1
+        elif ('trending_up' in regime and signal_dir < 0) or \
+             ('trending_down' in regime and signal_dir > 0):
+            score -= 1
+
+        # 2. Mean reversion agreement (+1 / -1)
+        mr_dir = ml_data.get('mr_direction', 0)
+        mr_conf = ml_data.get('mr_confidence', 0)
+        if mr_conf > 0.3:
+            if (mr_dir > 0 and signal_dir > 0) or (mr_dir < 0 and signal_dir < 0):
+                score += 1
+            elif mr_dir != 0:
+                score -= 1
+
+        # 3. XGBoost win probability (+1 / -1)
+        xgb_prob = ml_data.get('xgb_prob', 0.5)
+        if xgb_prob >= 0.65:
+            score += 1
+        elif xgb_prob < 0.40:
+            score -= 1
+
+        # Map score to multiplier
+        if score >= 2:
+            return 1.5, f"ML_AGREE({score})"
+        elif score <= -2:
+            return 0.5, f"ML_DISAGREE({score})"
+        else:
+            return 1.0, f"ML_NEUTRAL({score})"
+
+    def _generate_ml_signal(self, symbol: str, df, tick, ml_data: dict,
+                            asset_class: str, account_info: dict):
+        """
+        Generate an independent signal from ML ensemble when strategy engine
+        produces no signal.
+
+        Conditions for ML signal:
+        - Mean reversion z-score >= 2.0 (strong deviation from mean)
+        - XGBoost win probability >= 0.55
+        - Regime is not 'choppy'
+
+        OR:
+        - Strong trending regime (Hurst > 0.6, trend_strength > 0.6)
+        - Regime direction agrees with trend
+        - XGBoost win probability >= 0.50
+        """
+        logger = logging.getLogger(__name__)
+        from signals.strategies.base_strategy import LimitOrderSignal
+
+        close = df['close'].values
+        high = df['high'].values
+        low = df['low'].values
+        current_price = close[-1]
+
+        mr_zscore = ml_data.get('mr_zscore', 0)
+        mr_dir = ml_data.get('mr_direction', 0)
+        mr_conf = ml_data.get('mr_confidence', 0)
+        xgb_prob = ml_data.get('xgb_prob', 0.5)
+        regime = ml_data.get('stat_regime', 'unknown')
+        hurst = ml_data.get('hurst', 0.5)
+        trend_str = ml_data.get('trend_strength', 0)
+        regime_dir = ml_data.get('regime_direction', 0)
+        atr = ml_data.get('atr', current_price * 0.01)
+
+        direction = None
+        strategy_name = None
+        confidence = 0.0
+
+        # --- PATH A: Mean Reversion Signal ---
+        # Strong z-score deviation + XGBoost confirms
+        if abs(mr_zscore) >= 2.0 and mr_conf >= 0.4 and regime != 'choppy':
+            if xgb_prob >= 0.55:
+                direction = 'BUY' if mr_dir > 0 else 'SELL'  # MR direction is opposite of deviation
+                strategy_name = 'ml_mean_reversion'
+                confidence = min(1.0, mr_conf * 0.7 + xgb_prob * 0.3)
+                logger.info(
+                    f"[{symbol}] ML SIGNAL (MR): zscore={mr_zscore:.2f}, "
+                    f"dir={direction}, XGB={xgb_prob:.1%}, regime={regime}"
+                )
+
+        # --- PATH B: Trend Following Signal ---
+        # Strong Hurst + strong trend + regime direction
+        if direction is None and hurst > 0.60 and abs(trend_str) > 0.6:
+            if xgb_prob >= 0.50 and regime not in ('choppy', 'mean_reverting'):
+                if regime_dir > 0.3:
+                    direction = 'BUY'
+                elif regime_dir < -0.3:
+                    direction = 'SELL'
+
+                if direction is not None:
+                    strategy_name = 'ml_trend_follow'
+                    confidence = min(1.0, abs(trend_str) * 0.5 + xgb_prob * 0.3 + hurst * 0.2)
+                    logger.info(
+                        f"[{symbol}] ML SIGNAL (Trend): hurst={hurst:.2f}, "
+                        f"trend={trend_str:.2f}, dir={direction}, XGB={xgb_prob:.1%}"
+                    )
+
+        if direction is None:
+            return None
+
+        # --- Build limit order signal ---
+        # Enforce minimum SL distance per asset class
+        from config.symbols import SYMBOL_METADATA
+        metadata = SYMBOL_METADATA.get(symbol, {})
+        pip_mult = metadata.get('pip_multiplier', 1)
+        # Minimum SL distances (in price terms)
+        min_sl_map = {
+            'forex_major': 0.0010, 'forex_cross': 0.0015,
+            'crypto': 0, 'stock': 0.50, 'index': 5.0,
+            'commodity': 5.0, 'metal': 5.0,
+        }
+        min_sl_dist = min_sl_map.get(asset_class, 0)
+
+        # Use at least 2x ATR for SL, but enforce minimum
+        sl_distance = max(atr * 2.0, min_sl_dist)
+        tp_distance = sl_distance * 2.0  # 2:1 R:R
+
+        # Entry: slightly better than current price (limit order)
+        atr_entry_offset = max(atr * 0.3, min_sl_dist * 0.15)
+
+        if direction == 'BUY':
+            entry_price = tick['bid'] - atr_entry_offset  # Below current bid
+            sl = entry_price - sl_distance
+            tp = entry_price + tp_distance
+        else:
+            entry_price = tick['ask'] + atr_entry_offset  # Above current ask
+            sl = entry_price + sl_distance
+            tp = entry_price - tp_distance
+
+        # Validate entry makes sense
+        if direction == 'BUY' and entry_price <= 0:
+            return None
+        if direction == 'SELL' and tp <= 0:
+            return None
+
+        # Expiry
+        expiry_map = {
+            'forex_major': 90, 'forex_cross': 90, 'crypto': 240,
+            'stock': 60, 'index': 90, 'commodity': 120, 'metal': 90,
+        }
+        expiry = expiry_map.get(asset_class, 120)
+
+        try:
+            ml_signal = LimitOrderSignal(
+                symbol=symbol,
+                direction=direction,
+                entry_price=round(entry_price, 5),
+                stop_loss=round(sl, 5),
+                take_profit=round(tp, 5),
+                lot_size=0.0,  # Will be calculated by _place_signal
+                expiry_minutes=expiry,
+                strategy=strategy_name,
+                regime=regime,
+                confidence=confidence,
+                reason=f"ML ensemble: {strategy_name} | zscore={mr_zscore:.1f} hurst={hurst:.2f} XGB={xgb_prob:.0%}"
+            )
+        except Exception as e:
+            logger.debug(f"[{symbol}] ML signal creation failed: {e}")
+            return None
+
+        # Calculate lot size via strategy engine
+        ml_signal.lot_size = self.strategy_engine._calculate_lot_size(ml_signal, asset_class)
+        if ml_signal.lot_size <= 0:
+            logger.debug(f"[{symbol}] ML signal rejected: lot_size=0")
+            return None
+
+        return ml_signal
+
+    def _place_signal(self, symbol: str, signal, tick, account_info, ml_data: dict,
+                      ml_multiplier: float, ml_info_str: str):
+        """
+        Validate and place a limit order for any signal source (strategy or ML).
+
+        Applies ML size multiplier to lot size before placement.
+        """
+        logger = logging.getLogger(__name__)
+
+        # Get symbol info for lot validation
+        symbol_info = self.connector.get_symbol_info(symbol)
+        if not symbol_info:
+            return
+
+        # Apply ML multiplier to lot size, clamp to broker limits
+        adjusted_lots = signal.lot_size * ml_multiplier
+        vol_step = symbol_info.get('volume_step', 0.01)
+        vol_min = symbol_info.get('volume_min', 0.01)
+        vol_max = symbol_info.get('volume_max', 100.0)
+        lots = min(adjusted_lots, vol_max)
+        lots = round(lots / vol_step) * vol_step
+        if lots < vol_min:
+            logger.debug(f"[{symbol}] Position size too small: {lots} < {vol_min}")
+            return
+
+        # Validate trade with risk manager
+        direction = 'buy' if signal.direction == 'BUY' else 'sell'
+        valid, violation, msg = self.risk_manager.validate_trade(
+            symbol=symbol,
+            lot_size=lots,
+            direction=direction,
+            entry_price=signal.entry_price,
+            stop_loss=signal.stop_loss,
+            take_profit=signal.take_profit
+        )
+
+        if not valid:
+            self.log_signal(
+                symbol=symbol, direction=direction,
+                entry_price=signal.entry_price, strategy=signal.strategy,
+                regime=signal.regime, adx=getattr(signal, 'adx', 0),
+                outcome='rejected_risk', rejection_reason=msg
+            )
+            logger.warning(f"[{symbol}] Trade rejected: {msg}")
+            return
+
+        # Build ML info string for logging
+        ml_detail = ""
+        if ml_data:
+            xgb_str = f"{ml_data['xgb_prob']:.0%}" if isinstance(ml_data.get('xgb_prob'), float) else ml_data.get('xgb_prob', 'N/A')
+            ml_detail = (
+                f"\n  ML: {ml_info_str} x{ml_multiplier:.1f} | "
+                f"Regime: {ml_data.get('stat_regime', 'N/A')} | "
+                f"MR z={ml_data.get('mr_zscore', 0):.2f} | "
+                f"XGB: {xgb_str}"
+            )
+
+        logger.info(
+            f"[{symbol}] {signal.strategy.upper()} LIMIT: {signal.direction} @ {signal.entry_price:.5f}\n"
+            f"  SL: {signal.stop_loss:.5f} | TP: {signal.take_profit:.5f}\n"
+            f"  Lots: {lots:.2f} (base {signal.lot_size:.2f}) | Expiry: {signal.expiry_minutes}min\n"
+            f"  Regime: {signal.regime} | Confidence: {signal.confidence:.2f}\n"
+            f"  Reason: {signal.reason}{ml_detail}"
+        )
+
+        # Place limit order
+        result = self.connector.place_limit_order(
+            symbol=symbol,
+            direction=direction,
+            volume=lots,
+            limit_price=signal.entry_price,
+            sl=signal.stop_loss,
+            tp=signal.take_profit,
+            expiry_minutes=signal.expiry_minutes,
+            comment=f"MULTI_{signal.strategy}"
+        )
+
+        if result.get('success'):
+            self._trades_executed_today += 1
+            order_ticket = result.get('ticket')
+
+            self.log_signal(
+                symbol=symbol, direction=direction,
+                entry_price=signal.entry_price, strategy=signal.strategy,
+                regime=signal.regime, adx=getattr(signal, 'adx', 0),
+                outcome='placed', lot_size=lots,
+                sl=signal.stop_loss, tp=signal.take_profit
+            )
+
+            self.strategy_engine.register_pending_order(symbol, {
+                'ticket': order_ticket, 'direction': direction,
+                'entry': signal.entry_price, 'sl': signal.stop_loss,
+                'tp': signal.take_profit, 'lots': lots,
+                'strategy': signal.strategy
+            })
+
+            logger.info(f"[{symbol}] Limit order placed: Ticket #{order_ticket}")
+
+            if self.telegram:
+                xgb_str = f"{ml_data['xgb_prob']:.0%}" if isinstance(ml_data.get('xgb_prob'), float) else 'N/A'
+                self.telegram.send_alert(
+                    f"MULTI {signal.direction} LIMIT {symbol}\n"
+                    f"Strategy: {signal.strategy}\n"
+                    f"Limit Price: {signal.entry_price:.5f}\n"
+                    f"SL: {signal.stop_loss:.5f}\n"
+                    f"TP: {signal.take_profit:.5f}\n"
+                    f"Lots: {lots:.2f} ({ml_info_str} x{ml_multiplier:.1f})\n"
+                    f"Regime: {signal.regime} | XGB: {xgb_str}\n"
+                    f"Expiry: {signal.expiry_minutes}min",
+                    level=AlertLevel.INFO
+                )
+        else:
+            self.log_signal(
+                symbol=symbol, direction=direction,
+                entry_price=signal.entry_price, strategy=signal.strategy,
+                regime=signal.regime, adx=getattr(signal, 'adx', 0),
+                outcome='rejected_order',
+                rejection_reason=result.get('message', 'order_failed')
+            )
+            logger.error(f"[{symbol}] Limit order failed: {result.get('message')}")
 
     def _check_pending_orders(self, symbol: str):
         """
@@ -974,11 +1290,6 @@ class GFTBot(BaseTradingBot):
         4. Risk checks
         """
         logger = logging.getLogger(__name__)
-
-        # Skip if market is closed
-        if not is_market_open(symbol):
-            logger.debug(f"[{symbol}] Market closed, skipping")
-            return
 
         try:
             # Fetch multi-timeframe data

@@ -297,7 +297,7 @@ class StrategyEngine:
         metadata = SYMBOL_METADATA.get(signal.symbol, {})
         pip_value = metadata.get('pip_value', 10.0)
         min_lot = metadata.get('min_lot', 0.01)
-        max_lot = metadata.get('max_lot', 100.0)
+        max_lot = metadata.get('max_lot', 50.0)  # Conservative default (broker max)
 
         # Calculate risk amount
         risk_amount = self.account_balance * (risk_pct / 100)
@@ -327,46 +327,12 @@ class StrategyEngine:
             # For crypto, lot_size = units where units * sl_distance = risk_amount
             lot_size = risk_amount / sl_distance
 
-            # SAFETY: Cap position value at 5% of account (avoid massive exposure)
-            # 1 lot = 1 unit of crypto at current price
-            current_price = signal.entry_price
-            max_position_value = self.account_balance * 0.05  # 5% max per position
-            max_lots_by_value = max_position_value / current_price if current_price > 0 else lot_size
-
-            if lot_size > max_lots_by_value:
-                logger.info(
-                    f"[{signal.symbol}] Crypto lot size capped: {lot_size:.2f} -> {max_lots_by_value:.2f} "
-                    f"(max 5% position value = ${max_position_value:.0f})"
-                )
-                lot_size = max_lots_by_value
+            # Crypto position value cap removed - aggressive mode
         else:
             # Stocks, indices, commodities
             lot_size = risk_amount / (sl_distance * pip_value)
 
-        # DYNAMIC POSITION SIZE MULTIPLIERS
-        # Applies all PAIR_POSITION_MULTIPLIERS from asset_class_params.py:
-        # - GBPJPY: 0.5 (50% reduction) - "The Beast"
-        # - EURJPY: 0.8 (20% reduction) - Cross pair
-        # - XAGUSD: 0.5 (50% reduction) - Silver more volatile than gold
-        # - NVDA/PLTR/NFLX/META: 0.75 (25% reduction) - High-vol tech
-        # - BA: 0.6 (40% reduction) - Industrial tail risk
-        # - KO: 1.5 (50% increase) - Defensive can size up
-        # Also applies asset class base multipliers (e.g., NAS100 = 0.75)
-        position_multiplier = get_position_size_multiplier(signal.symbol)
-        if position_multiplier != 1.0:
-            original_lot = lot_size
-            lot_size = lot_size * position_multiplier
-            reduction_pct = (1.0 - position_multiplier) * 100
-            if position_multiplier < 1.0:
-                logger.info(
-                    f"[{signal.symbol}] Position size reduced {reduction_pct:.0f}%: "
-                    f"{original_lot:.2f} -> {lot_size:.2f} lots (multiplier={position_multiplier})"
-                )
-            else:
-                logger.info(
-                    f"[{signal.symbol}] Position size increased {-reduction_pct:.0f}%: "
-                    f"{original_lot:.2f} -> {lot_size:.2f} lots (multiplier={position_multiplier})"
-                )
+        # Position size multipliers disabled - aggressive mode (all 1.0x)
 
         # Clamp to valid range
         lot_size = max(min_lot, min(max_lot, lot_size))

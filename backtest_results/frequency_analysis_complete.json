@@ -1,0 +1,211 @@
+{
+  "frequency_table": [
+    {
+      "Symbol": "EURJPY",
+      "Tier": "T1",
+      "3Yr Trades": 32,
+      "3Yr Mo/Avg": 0.89,
+      "2025 Trades": 8,
+      "2025 Mo/Avg": 0.67,
+      "ATR Filter": "5.9 pips",
+      "Sessions": "Asia+Europe",
+      "Expected Live Mo/Trades": 0.6
+    },
+    {
+      "Symbol": "GBPJPY",
+      "Tier": "T1",
+      "3Yr Trades": 31,
+      "3Yr Mo/Avg": 0.86,
+      "2025 Trades": 8,
+      "2025 Mo/Avg": 0.67,
+      "ATR Filter": "8.9 pips",
+      "Sessions": "All",
+      "Expected Live Mo/Trades": 0.6
+    },
+    {
+      "Symbol": "USDJPY",
+      "Tier": "T1",
+      "3Yr Trades": 25,
+      "3Yr Mo/Avg": 0.69,
+      "2025 Trades": 5,
+      "2025 Mo/Avg": 0.42,
+      "ATR Filter": "7.7 pips",
+      "Sessions": "All",
+      "Expected Live Mo/Trades": 0.38
+    },
+    {
+      "Symbol": "USDCAD",
+      "Tier": "T1",
+      "3Yr Trades": 32,
+      "3Yr Mo/Avg": 0.89,
+      "2025 Trades": 9,
+      "2025 Mo/Avg": 0.75,
+      "ATR Filter": "3.9 pips",
+      "Sessions": "All",
+      "Expected Live Mo/Trades": 0.68
+    },
+    {
+      "Symbol": "US30",
+      "Tier": "T2",
+      "3Yr Trades": 14,
+      "3Yr Mo/Avg": 0.39,
+      "2025 Trades": 6,
+      "2025 Mo/Avg": 0.5,
+      "ATR Filter": "268443 pips",
+      "Sessions": "asia+europe",
+      "Expected Live Mo/Trades": 0.42
+    },
+    {
+      "Symbol": "BTCUSD",
+      "Tier": "T2",
+      "3Yr Trades": 45,
+      "3Yr Mo/Avg": 1.25,
+      "2025 Trades": 27,
+      "2025 Mo/Avg": 2.25,
+      "ATR Filter": "140.9 pips",
+      "Sessions": "asia+europe",
+      "Expected Live Mo/Trades": 1.91
+    },
+    {
+      "Symbol": "SPX500",
+      "Tier": "T2",
+      "3Yr Trades": 47,
+      "3Yr Mo/Avg": 1.31,
+      "2025 Trades": 23,
+      "2025 Mo/Avg": 1.92,
+      "ATR Filter": "37094 pips",
+      "Sessions": "asia+europe+us",
+      "Expected Live Mo/Trades": 1.63
+    },
+    {
+      "Symbol": "AUDUSD",
+      "Tier": "T2",
+      "3Yr Trades": 20,
+      "3Yr Mo/Avg": 0.56,
+      "2025 Trades": 4,
+      "2025 Mo/Avg": 0.33,
+      "ATR Filter": "4.6 pips",
+      "Sessions": "asia+europe+us",
+      "Expected Live Mo/Trades": 0.28
+    },
+    {
+      "Symbol": "NZDUSD",
+      "Tier": "T2",
+      "3Yr Trades": 18,
+      "3Yr Mo/Avg": 0.5,
+      "2025 Trades": 6,
+      "2025 Mo/Avg": 0.5,
+      "ATR Filter": "4.3 pips",
+      "Sessions": "asia+europe",
+      "Expected Live Mo/Trades": 0.42
+    },
+    {
+      "Symbol": "EURGBP",
+      "Tier": "T2",
+      "3Yr Trades": 33,
+      "3Yr Mo/Avg": 0.92,
+      "2025 Trades": 13,
+      "2025 Mo/Avg": 1.08,
+      "ATR Filter": "3.0 pips",
+      "Sessions": "asia+europe",
+      "Expected Live Mo/Trades": 0.92
+    },
+    {
+      "Symbol": "CADJPY",
+      "Tier": "T2",
+      "3Yr Trades": 19,
+      "3Yr Mo/Avg": 0.53,
+      "2025 Trades": 6,
+      "2025 Mo/Avg": 0.5,
+      "ATR Filter": "7.3 pips",
+      "Sessions": "asia+europe+us",
+      "Expected Live Mo/Trades": 0.42
+    }
+  ],
+  "bottleneck_analysis": {
+    "tier1_expected": 2.26,
+    "tier2_expected": 6.0,
+    "total_expected": 8.26,
+    "tier1_raw_2025": 2.5100000000000002,
+    "tier2_raw_2025": 7.08,
+    "total_raw_2025": 9.59,
+    "conservative_factor": 0.8613138686131386,
+    "gap_to_target": -0.2599999999999998
+  },
+  "atr_restrictiveness": [],
+  "frequency_classification": {
+    "low_frequency": [
+      {
+        "Symbol": "USDJPY",
+        "3Yr Monthly": 0.69,
+        "2025 Monthly": 0.42,
+        "Expected Live": 0.38
+      },
+      {
+        "Symbol": "US30",
+        "3Yr Monthly": 0.39,
+        "2025 Monthly": 0.5,
+        "Expected Live": 0.42
+      },
+      {
+        "Symbol": "AUDUSD",
+        "3Yr Monthly": 0.56,
+        "2025 Monthly": 0.33,
+        "Expected Live": 0.28
+      },
+      {
+        "Symbol": "NZDUSD",
+        "3Yr Monthly": 0.5,
+        "2025 Monthly": 0.5,
+        "Expected Live": 0.42
+      },
+      {
+        "Symbol": "CADJPY",
+        "3Yr Monthly": 0.53,
+        "2025 Monthly": 0.5,
+        "Expected Live": 0.42
+      }
+    ],
+    "moderate_frequency": [
+      {
+        "Symbol": "EURJPY",
+        "3Yr Monthly": 0.89,
+        "2025 Monthly": 0.67,
+        "Expected Live": 0.6
+      },
+      {
+        "Symbol": "GBPJPY",
+        "3Yr Monthly": 0.86,
+        "2025 Monthly": 0.67,
+        "Expected Live": 0.6
+      },
+      {
+        "Symbol": "USDCAD",
+        "3Yr Monthly": 0.89,
+        "2025 Monthly": 0.75,
+        "Expected Live": 0.68
+      }
+    ],
+    "high_frequency": [
+      {
+        "Symbol": "BTCUSD",
+        "3Yr Monthly": 1.25,
+        "2025 Monthly": 2.25,
+        "Expected Live": 1.91
+      },
+      {
+        "Symbol": "SPX500",
+        "3Yr Monthly": 1.31,
+        "2025 Monthly": 1.92,
+        "Expected Live": 1.63
+      },
+      {
+        "Symbol": "EURGBP",
+        "3Yr Monthly": 0.92,
+        "2025 Monthly": 1.08,
+        "Expected Live": 0.92
+      }
+    ]
+  },
+  "overly_restrictive_symbols": []
+}

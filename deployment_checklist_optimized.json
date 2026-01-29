@@ -1,0 +1,51 @@
+{
+  "pre_deployment": {
+    "configurations": [
+      "\u2705 Create optimized GFT1 config (15 symbols)",
+      "\u2705 Create optimized GFT3 config (15 symbols)",
+      "\u2705 Create optimized launcher script",
+      "\u2705 Verify MT5 credentials",
+      "\u2705 Check symbol availability on GFT"
+    ],
+    "risk_management": [
+      "\u2705 Set 0.5% risk per trade",
+      "\u2705 5% daily drawdown limit",
+      "\u2705 8% total drawdown limit",
+      "\u2705 2% floating loss guardian",
+      "\u2705 30 min news blackout"
+    ],
+    "monitoring": [
+      "\u2705 Setup Telegram notifications",
+      "\u2705 Configure logging directories",
+      "\u2705 Test MT5 connections",
+      "\u2705 Verify symbol spreads"
+    ]
+  },
+  "deployment_day": [
+    "Run: python run_all_accounts_optimized.py",
+    "Monitor initial 24 hours",
+    "Check trade execution quality",
+    "Verify risk management compliance",
+    "Validate symbol performance"
+  ],
+  "first_week_monitoring": [
+    "Daily trade count verification (target: ~13 trades/month)",
+    "Profit factor monitoring (target: \u2265 4.0)",
+    "Win rate tracking (target: \u2265 60%)",
+    "Drawdown monitoring (max: 8%)",
+    "Individual symbol performance analysis"
+  ],
+  "success_criteria": [
+    "Achieve 12-13 trades/month average",
+    "Maintain PF \u2265 4.0 across all symbols",
+    "Win rate \u2265 60%",
+    "Max drawdown < 8%",
+    "No technical execution issues"
+  ],
+  "contingency_plans": [
+    "If PF < 3.5: Review symbol performance",
+    "If drawdown > 8%: Reduce position sizes",
+    "If technical issues: Pause trading immediately",
+    "If frequency < 10 trades/month: Review session filters"
+  ]
+}

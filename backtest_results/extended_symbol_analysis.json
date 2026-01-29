@@ -1,0 +1,837 @@
+{
+  "analysis_date": "2026-01-29T23:26:47.764670",
+  "symbols_tested": 56,
+  "successful_tests": 10,
+  "results": {
+    "CADJPY": {
+      "trades": 7,
+      "pf": 21.417910447757205,
+      "wr": 85.71428571428571,
+      "monthly_trades": 0.5833333333333334,
+      "atr_threshold": 6.387597283406758,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.7764285714285715,
+      "mean_atr": 9.12513897629537,
+      "std_atr": 4.574275514461499
+    },
+    "EURAUD": {
+      "trades": 6,
+      "pf": 2.0183823529412996,
+      "wr": 33.33333333333333,
+      "monthly_trades": 0.5,
+      "atr_threshold": 8.845750030588528,
+      "sessions": [
+        "asia",
+        "europe"
+      ],
+      "score": 0.4930637254902166,
+      "mean_atr": 12.636785757983612,
+      "std_atr": 7.452051229994843
+    },
+    "EURCHF": {
+      "trades": 5,
+      "pf": 3.481012658227911,
+      "wr": 80.0,
+      "monthly_trades": 0.4166666666666667,
+      "atr_threshold": 3.5635778375953335,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.735,
+      "mean_atr": 5.090825482279048,
+      "std_atr": 2.9290676408554077
+    },
+    "EURCAD": {
+      "trades": 13,
+      "pf": 5.095011876485403,
+      "wr": 61.53846153846154,
+      "monthly_trades": 1.0833333333333333,
+      "atr_threshold": 6.707195097079462,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.8180769230769231,
+      "mean_atr": 9.581707281542089,
+      "std_atr": 5.233983335405597
+    },
+    "EURNZD": {
+      "trades": 3,
+      "pf": 31.22222222224854,
+      "wr": 66.66666666666666,
+      "monthly_trades": 0.25,
+      "atr_threshold": 9.524762836983566,
+      "sessions": [
+        "asia",
+        "europe"
+      ],
+      "score": 0.6783333333333333,
+      "mean_atr": 13.606804052833667,
+      "std_atr": 6.600168602570882
+    },
+    "GBPAUD": {
+      "trades": 8,
+      "pf": 21.338983050851635,
+      "wr": 87.5,
+      "monthly_trades": 0.6666666666666666,
+      "atr_threshold": 9.929364752426785,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.795,
+      "mean_atr": 14.184806789181124,
+      "std_atr": 7.384970885881808
+    },
+    "GBPCAD": {
+      "trades": 10,
+      "pf": 6.7172619047622835,
+      "wr": 60.0,
+      "monthly_trades": 0.8333333333333334,
+      "atr_threshold": 7.558024759340842,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.77,
+      "mean_atr": 10.797178227629775,
+      "std_atr": 5.094809605742758
+    },
+    "GBPCHF": {
+      "trades": 3,
+      "pf": Infinity,
+      "wr": 100.0,
+      "monthly_trades": 0.25,
+      "atr_threshold": 6.183168561290241,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.7450000000000001,
+      "mean_atr": 7.274315954459108,
+      "std_atr": 3.742117735901387
+    },
+    "USDCAD": {
+      "trades": 8,
+      "pf": 4.1428571428572605,
+      "wr": 50.0,
+      "monthly_trades": 0.6666666666666666,
+      "atr_threshold": 4.873089284985936,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.72,
+      "mean_atr": 6.961556121408481,
+      "std_atr": 4.187201996420952
+    },
+    "USDCHF": {
+      "trades": 3,
+      "pf": 2.25174825174803,
+      "wr": 33.33333333333333,
+      "monthly_trades": 0.25,
+      "atr_threshold": 7.31154743938608,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.48695804195800496,
+      "mean_atr": 6.092956199488401,
+      "std_atr": 3.253361392406754
+    }
+  },
+  "categories": {
+    "excellent": [
+      [
+        "CADJPY",
+        {
+          "monthly_trades": 0.5833333333333334,
+          "pf": 21.417910447757205,
+          "score": 0.7764285714285715
+        }
+      ],
+      [
+        "EURCAD",
+        {
+          "monthly_trades": 1.0833333333333333,
+          "pf": 5.095011876485403,
+          "score": 0.8180769230769231
+        }
+      ],
+      [
+        "EURNZD",
+        {
+          "monthly_trades": 0.25,
+          "pf": 31.22222222224854,
+          "score": 0.6783333333333333
+        }
+      ],
+      [
+        "GBPAUD",
+        {
+          "monthly_trades": 0.6666666666666666,
+          "pf": 21.338983050851635,
+          "score": 0.795
+        }
+      ],
+      [
+        "GBPCAD",
+        {
+          "monthly_trades": 0.8333333333333334,
+          "pf": 6.7172619047622835,
+          "score": 0.77
+        }
+      ],
+      [
+        "GBPCHF",
+        {
+          "monthly_trades": 0.25,
+          "pf": Infinity,
+          "score": 0.7450000000000001
+        }
+      ],
+      [
+        "USDCAD",
+        {
+          "monthly_trades": 0.6666666666666666,
+          "pf": 4.1428571428572605,
+          "score": 0.72
+        }
+      ]
+    ],
+    "good": [
+      [
+        "EURCHF",
+        {
+          "monthly_trades": 0.4166666666666667,
+          "pf": 3.481012658227911,
+          "score": 0.735
+        }
+      ]
+    ],
+    "acceptable": [
+      [
+        "EURAUD",
+        {
+          "monthly_trades": 0.5,
+          "pf": 2.0183823529412996,
+          "score": 0.4930637254902166
+        }
+      ],
+      [
+        "USDCHF",
+        {
+          "monthly_trades": 0.25,
+          "pf": 2.25174825174803,
+          "score": 0.48695804195800496
+        }
+      ]
+    ],
+    "high_frequency": [],
+    "high_quality": [
+      [
+        "CADJPY",
+        {
+          "monthly_trades": 0.5833333333333334,
+          "pf": 21.417910447757205,
+          "score": 0.7764285714285715
+        }
+      ],
+      [
+        "EURCAD",
+        {
+          "monthly_trades": 1.0833333333333333,
+          "pf": 5.095011876485403,
+          "score": 0.8180769230769231
+        }
+      ],
+      [
+        "GBPAUD",
+        {
+          "monthly_trades": 0.6666666666666666,
+          "pf": 21.338983050851635,
+          "score": 0.795
+        }
+      ],
+      [
+        "GBPCAD",
+        {
+          "monthly_trades": 0.8333333333333334,
+          "pf": 6.7172619047622835,
+          "score": 0.77
+        }
+      ],
+      [
+        "USDCAD",
+        {
+          "monthly_trades": 0.6666666666666666,
+          "pf": 4.1428571428572605,
+          "score": 0.72
+        }
+      ]
+    ]
+  },
+  "impact_analysis": {
+    "scenarios": {
+      "excellent_only": [
+        [
+          "CADJPY",
+          {
+            "trades": 7,
+            "pf": 21.417910447757205,
+            "wr": 85.71428571428571,
+            "monthly_trades": 0.5833333333333334,
+            "atr_threshold": 6.387597283406758,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.7764285714285715,
+            "mean_atr": 9.12513897629537,
+            "std_atr": 4.574275514461499
+          }
+        ],
+        [
+          "EURCAD",
+          {
+            "trades": 13,
+            "pf": 5.095011876485403,
+            "wr": 61.53846153846154,
+            "monthly_trades": 1.0833333333333333,
+            "atr_threshold": 6.707195097079462,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.8180769230769231,
+            "mean_atr": 9.581707281542089,
+            "std_atr": 5.233983335405597
+          }
+        ],
+        [
+          "EURNZD",
+          {
+            "trades": 3,
+            "pf": 31.22222222224854,
+            "wr": 66.66666666666666,
+            "monthly_trades": 0.25,
+            "atr_threshold": 9.524762836983566,
+            "sessions": [
+              "asia",
+              "europe"
+            ],
+            "score": 0.6783333333333333,
+            "mean_atr": 13.606804052833667,
+            "std_atr": 6.600168602570882
+          }
+        ],
+        [
+          "GBPAUD",
+          {
+            "trades": 8,
+            "pf": 21.338983050851635,
+            "wr": 87.5,
+            "monthly_trades": 0.6666666666666666,
+            "atr_threshold": 9.929364752426785,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.795,
+            "mean_atr": 14.184806789181124,
+            "std_atr": 7.384970885881808
+          }
+        ],
+        [
+          "GBPCAD",
+          {
+            "trades": 10,
+            "pf": 6.7172619047622835,
+            "wr": 60.0,
+            "monthly_trades": 0.8333333333333334,
+            "atr_threshold": 7.558024759340842,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.77,
+            "mean_atr": 10.797178227629775,
+            "std_atr": 5.094809605742758
+          }
+        ],
+        [
+          "GBPCHF",
+          {
+            "trades": 3,
+            "pf": Infinity,
+            "wr": 100.0,
+            "monthly_trades": 0.25,
+            "atr_threshold": 6.183168561290241,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.7450000000000001,
+            "mean_atr": 7.274315954459108,
+            "std_atr": 3.742117735901387
+          }
+        ],
+        [
+          "USDCAD",
+          {
+            "trades": 8,
+            "pf": 4.1428571428572605,
+            "wr": 50.0,
+            "monthly_trades": 0.6666666666666666,
+            "atr_threshold": 4.873089284985936,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.72,
+            "mean_atr": 6.961556121408481,
+            "std_atr": 4.187201996420952
+          }
+        ]
+      ],
+      "high_quality": [
+        [
+          "CADJPY",
+          {
+            "trades": 7,
+            "pf": 21.417910447757205,
+            "wr": 85.71428571428571,
+            "monthly_trades": 0.5833333333333334,
+            "atr_threshold": 6.387597283406758,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.7764285714285715,
+            "mean_atr": 9.12513897629537,
+            "std_atr": 4.574275514461499
+          }
+        ],
+        [
+          "EURCAD",
+          {
+            "trades": 13,
+            "pf": 5.095011876485403,
+            "wr": 61.53846153846154,
+            "monthly_trades": 1.0833333333333333,
+            "atr_threshold": 6.707195097079462,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.8180769230769231,
+            "mean_atr": 9.581707281542089,
+            "std_atr": 5.233983335405597
+          }
+        ],
+        [
+          "GBPAUD",
+          {
+            "trades": 8,
+            "pf": 21.338983050851635,
+            "wr": 87.5,
+            "monthly_trades": 0.6666666666666666,
+            "atr_threshold": 9.929364752426785,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.795,
+            "mean_atr": 14.184806789181124,
+            "std_atr": 7.384970885881808
+          }
+        ],
+        [
+          "GBPCAD",
+          {
+            "trades": 10,
+            "pf": 6.7172619047622835,
+            "wr": 60.0,
+            "monthly_trades": 0.8333333333333334,
+            "atr_threshold": 7.558024759340842,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.77,
+            "mean_atr": 10.797178227629775,
+            "std_atr": 5.094809605742758
+          }
+        ],
+        [
+          "USDCAD",
+          {
+            "trades": 8,
+            "pf": 4.1428571428572605,
+            "wr": 50.0,
+            "monthly_trades": 0.6666666666666666,
+            "atr_threshold": 4.873089284985936,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.72,
+            "mean_atr": 6.961556121408481,
+            "std_atr": 4.187201996420952
+          }
+        ]
+      ],
+      "high_frequency": [],
+      "all_acceptable": [
+        [
+          "CADJPY",
+          {
+            "trades": 7,
+            "pf": 21.417910447757205,
+            "wr": 85.71428571428571,
+            "monthly_trades": 0.5833333333333334,
+            "atr_threshold": 6.387597283406758,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.7764285714285715,
+            "mean_atr": 9.12513897629537,
+            "std_atr": 4.574275514461499
+          }
+        ],
+        [
+          "EURCAD",
+          {
+            "trades": 13,
+            "pf": 5.095011876485403,
+            "wr": 61.53846153846154,
+            "monthly_trades": 1.0833333333333333,
+            "atr_threshold": 6.707195097079462,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.8180769230769231,
+            "mean_atr": 9.581707281542089,
+            "std_atr": 5.233983335405597
+          }
+        ],
+        [
+          "EURNZD",
+          {
+            "trades": 3,
+            "pf": 31.22222222224854,
+            "wr": 66.66666666666666,
+            "monthly_trades": 0.25,
+            "atr_threshold": 9.524762836983566,
+            "sessions": [
+              "asia",
+              "europe"
+            ],
+            "score": 0.6783333333333333,
+            "mean_atr": 13.606804052833667,
+            "std_atr": 6.600168602570882
+          }
+        ],
+        [
+          "GBPAUD",
+          {
+            "trades": 8,
+            "pf": 21.338983050851635,
+            "wr": 87.5,
+            "monthly_trades": 0.6666666666666666,
+            "atr_threshold": 9.929364752426785,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.795,
+            "mean_atr": 14.184806789181124,
+            "std_atr": 7.384970885881808
+          }
+        ],
+        [
+          "GBPCAD",
+          {
+            "trades": 10,
+            "pf": 6.7172619047622835,
+            "wr": 60.0,
+            "monthly_trades": 0.8333333333333334,
+            "atr_threshold": 7.558024759340842,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.77,
+            "mean_atr": 10.797178227629775,
+            "std_atr": 5.094809605742758
+          }
+        ],
+        [
+          "GBPCHF",
+          {
+            "trades": 3,
+            "pf": Infinity,
+            "wr": 100.0,
+            "monthly_trades": 0.25,
+            "atr_threshold": 6.183168561290241,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.7450000000000001,
+            "mean_atr": 7.274315954459108,
+            "std_atr": 3.742117735901387
+          }
+        ],
+        [
+          "USDCAD",
+          {
+            "trades": 8,
+            "pf": 4.1428571428572605,
+            "wr": 50.0,
+            "monthly_trades": 0.6666666666666666,
+            "atr_threshold": 4.873089284985936,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.72,
+            "mean_atr": 6.961556121408481,
+            "std_atr": 4.187201996420952
+          }
+        ],
+        [
+          "EURCHF",
+          {
+            "trades": 5,
+            "pf": 3.481012658227911,
+            "wr": 80.0,
+            "monthly_trades": 0.4166666666666667,
+            "atr_threshold": 3.5635778375953335,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.735,
+            "mean_atr": 5.090825482279048,
+            "std_atr": 2.9290676408554077
+          }
+        ],
+        [
+          "EURAUD",
+          {
+            "trades": 6,
+            "pf": 2.0183823529412996,
+            "wr": 33.33333333333333,
+            "monthly_trades": 0.5,
+            "atr_threshold": 8.845750030588528,
+            "sessions": [
+              "asia",
+              "europe"
+            ],
+            "score": 0.4930637254902166,
+            "mean_atr": 12.636785757983612,
+            "std_atr": 7.452051229994843
+          }
+        ],
+        [
+          "USDCHF",
+          {
+            "trades": 3,
+            "pf": 2.25174825174803,
+            "wr": 33.33333333333333,
+            "monthly_trades": 0.25,
+            "atr_threshold": 7.31154743938608,
+            "sessions": [
+              "asia",
+              "europe",
+              "us"
+            ],
+            "score": 0.48695804195800496,
+            "mean_atr": 6.092956199488401,
+            "std_atr": 3.253361392406754
+          }
+        ]
+      ]
+    },
+    "optimal_combination": [
+      [
+        "EURCAD",
+        {
+          "trades": 13,
+          "pf": 5.095011876485403,
+          "wr": 61.53846153846154,
+          "monthly_trades": 1.0833333333333333,
+          "atr_threshold": 6.707195097079462,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.8180769230769231,
+          "mean_atr": 9.581707281542089,
+          "std_atr": 5.233983335405597
+        }
+      ],
+      [
+        "GBPAUD",
+        {
+          "trades": 8,
+          "pf": 21.338983050851635,
+          "wr": 87.5,
+          "monthly_trades": 0.6666666666666666,
+          "atr_threshold": 9.929364752426785,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.795,
+          "mean_atr": 14.184806789181124,
+          "std_atr": 7.384970885881808
+        }
+      ],
+      [
+        "CADJPY",
+        {
+          "trades": 7,
+          "pf": 21.417910447757205,
+          "wr": 85.71428571428571,
+          "monthly_trades": 0.5833333333333334,
+          "atr_threshold": 6.387597283406758,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.7764285714285715,
+          "mean_atr": 9.12513897629537,
+          "std_atr": 4.574275514461499
+        }
+      ],
+      [
+        "GBPCAD",
+        {
+          "trades": 10,
+          "pf": 6.7172619047622835,
+          "wr": 60.0,
+          "monthly_trades": 0.8333333333333334,
+          "atr_threshold": 7.558024759340842,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.77,
+          "mean_atr": 10.797178227629775,
+          "std_atr": 5.094809605742758
+        }
+      ],
+      [
+        "GBPCHF",
+        {
+          "trades": 3,
+          "pf": Infinity,
+          "wr": 100.0,
+          "monthly_trades": 0.25,
+          "atr_threshold": 6.183168561290241,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.7450000000000001,
+          "mean_atr": 7.274315954459108,
+          "std_atr": 3.742117735901387
+        }
+      ],
+      [
+        "EURCHF",
+        {
+          "trades": 5,
+          "pf": 3.481012658227911,
+          "wr": 80.0,
+          "monthly_trades": 0.4166666666666667,
+          "atr_threshold": 3.5635778375953335,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.735,
+          "mean_atr": 5.090825482279048,
+          "std_atr": 2.9290676408554077
+        }
+      ],
+      [
+        "USDCAD",
+        {
+          "trades": 8,
+          "pf": 4.1428571428572605,
+          "wr": 50.0,
+          "monthly_trades": 0.6666666666666666,
+          "atr_threshold": 4.873089284985936,
+          "sessions": [
+            "asia",
+            "europe",
+            "us"
+          ],
+          "score": 0.72,
+          "mean_atr": 6.961556121408481,
+          "std_atr": 4.187201996420952
+        }
+      ],
+      [
+        "EURNZD",
+        {
+          "trades": 3,
+          "pf": 31.22222222224854,
+          "wr": 66.66666666666666,
+          "monthly_trades": 0.25,
+          "atr_threshold": 9.524762836983566,
+          "sessions": [
+            "asia",
+            "europe"
+          ],
+          "score": 0.6783333333333333,
+          "mean_atr": 13.606804052833667,
+          "std_atr": 6.600168602570882
+        }
+      ]
+    ],
+    "projected_total": 14.25,
+    "target_achieved": false
+  }
+}

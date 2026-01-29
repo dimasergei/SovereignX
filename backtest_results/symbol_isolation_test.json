@@ -1,0 +1,397 @@
+[
+  {
+    "symbol": "EURJPY.x",
+    "pf_3yr": 9.12,
+    "trades_3yr": 32,
+    "pf_2025": 9.452674897122554,
+    "trades_2025": 8,
+    "win_rate_2025": 62.5,
+    "total_r_2025": 79.75312803881445,
+    "sharpe_2025": 1.5470860884985744,
+    "pf_degradation_pct": -3.6477510649402944,
+    "trade_degradation_pct": 75.0,
+    "recommendation": "YES - Strong performer",
+    "detailed_trades": [
+      {
+        "timestamp": "2025-01-09 09:30:00",
+        "direction": "sell",
+        "entry_price": 162.9515,
+        "outcome": "SL",
+        "actual_rr": -1.2409638554215547,
+        "pnl_pips": 5.14999999999759
+      },
+      {
+        "timestamp": "2025-03-21 15:30:00",
+        "direction": "sell",
+        "entry_price": 161.5105,
+        "outcome": "SL",
+        "actual_rr": -1.2597402597400296,
+        "pnl_pips": 4.8499999999989996
+      },
+      {
+        "timestamp": "2025-03-31 08:00:00",
+        "direction": "buy",
+        "entry_price": 161.4395,
+        "outcome": "SL",
+        "actual_rr": -1.8695652173895851,
+        "pnl_pips": 2.1500000000003183
+      },
+      {
+        "timestamp": "2025-05-02 15:30:00",
+        "direction": "sell",
+        "entry_price": 163.9535,
+        "outcome": "TP",
+        "actual_rr": 2.5720930232554204,
+        "pnl_pips": 27.649999999999864
+      },
+      {
+        "timestamp": "2025-05-23 14:30:00",
+        "direction": "sell",
+        "entry_price": 162.6245,
+        "outcome": "TP",
+        "actual_rr": 5.1600000000015465,
+        "pnl_pips": 19.350000000002865
+      },
+      {
+        "timestamp": "2025-05-27 08:30:00",
+        "direction": "buy",
+        "entry_price": 162.8945,
+        "outcome": "TP",
+        "actual_rr": 5.666666666668171,
+        "pnl_pips": 17.850000000001387
+      },
+      {
+        "timestamp": "2025-10-14 08:45:00",
+        "direction": "sell",
+        "entry_price": 175.893,
+        "outcome": "TP",
+        "actual_rr": 14.391304347829257,
+        "pnl_pips": 33.10000000000173
+      },
+      {
+        "timestamp": "2025-11-07 15:45:00",
+        "direction": "buy",
+        "entry_price": 177.20299999999997,
+        "outcome": "TP",
+        "actual_rr": 56.333333333611236,
+        "pnl_pips": 16.900000000003956
+      }
+    ]
+  },
+  {
+    "symbol": "GBPJPY.x",
+    "pf_3yr": 7.56,
+    "trades_3yr": 31,
+    "pf_2025": 5.076923076922892,
+    "trades_2025": 8,
+    "win_rate_2025": 62.5,
+    "total_r_2025": 27.59853934406216,
+    "sharpe_2025": 1.8379315018759252,
+    "pf_degradation_pct": 32.844932844935286,
+    "trade_degradation_pct": 74.19354838709677,
+    "recommendation": "YES - Strong performer",
+    "detailed_trades": [
+      {
+        "timestamp": "2025-03-06 16:00:00",
+        "direction": "buy",
+        "entry_price": 190.067,
+        "outcome": "TP",
+        "actual_rr": 2.7249999999998815,
+        "pnl_pips": 49.04999999999973
+      },
+      {
+        "timestamp": "2025-04-01 16:15:00",
+        "direction": "buy",
+        "entry_price": 192.59300000000002,
+        "outcome": "SL",
+        "actual_rr": -1.2314814814811403,
+        "pnl_pips": 6.65000000000191
+      },
+      {
+        "timestamp": "2025-04-08 16:00:00",
+        "direction": "buy",
+        "entry_price": 187.4115,
+        "outcome": "SL",
+        "actual_rr": -1.102040816326436,
+        "pnl_pips": 13.49999999999909
+      },
+      {
+        "timestamp": "2025-05-01 09:45:00",
+        "direction": "buy",
+        "entry_price": 191.88299999999998,
+        "outcome": "TP",
+        "actual_rr": 15.71052631578593,
+        "pnl_pips": 29.85000000000184
+      },
+      {
+        "timestamp": "2025-06-26 09:00:00",
+        "direction": "sell",
+        "entry_price": 198.39499999999998,
+        "outcome": "TP",
+        "actual_rr": 2.7833333333301438,
+        "pnl_pips": 8.349999999998658
+      },
+      {
+        "timestamp": "2025-07-23 09:15:00",
+        "direction": "sell",
+        "entry_price": 198.93200000000002,
+        "outcome": "TP",
+        "actual_rr": 3.49218750000085,
+        "pnl_pips": 22.35000000000298
+      },
+      {
+        "timestamp": "2025-08-21 15:30:00",
+        "direction": "sell",
+        "entry_price": 199.013,
+        "outcome": "SL",
+        "actual_rr": -1.2717391304344132,
+        "pnl_pips": 5.850000000000932
+      },
+      {
+        "timestamp": "2025-09-11 09:15:00",
+        "direction": "buy",
+        "entry_price": 199.5395,
+        "outcome": "TP",
+        "actual_rr": 6.492753623187343,
+        "pnl_pips": 22.400000000001796
+      }
+    ]
+  },
+  {
+    "symbol": "XAUUSD.x",
+    "pf_3yr": 5.25,
+    "trades_3yr": 62,
+    "pf_2025": 1.7340986074519265,
+    "trades_2025": 38,
+    "win_rate_2025": 42.10526315789473,
+    "total_r_2025": 147.89451614724078,
+    "sharpe_2025": 1.8664366938086168,
+    "pf_degradation_pct": 66.96955033424902,
+    "trade_degradation_pct": 38.70967741935484,
+    "recommendation": "CAUTION - Marginal",
+    "detailed_trades": [
+      {
+        "timestamp": "2025-01-07 08:45:00",
+        "direction": "sell",
+        "entry_price": 2644.5,
+        "outcome": "SL",
+        "actual_rr": -1.5555555555559297,
+        "pnl_pips": 4.200000000000728
+      },
+      {
+        "timestamp": "2025-01-09 09:45:00",
+        "direction": "sell",
+        "entry_price": 2665.37,
+        "outcome": "SL",
+        "actual_rr": -1.1260504201681378,
+        "pnl_pips": 13.400000000001455
+      },
+      {
+        "timestamp": "2025-01-15 08:00:00",
+        "direction": "buy",
+        "entry_price": 2678.41,
+        "outcome": "TP",
+        "actual_rr": 2.9687500000035527,
+        "pnl_pips": 9.500000000002728
+      },
+      {
+        "timestamp": "2025-01-24 16:00:00",
+        "direction": "sell",
+        "entry_price": 2782.325,
+        "outcome": "SL",
+        "actual_rr": -1.049099836333904,
+        "pnl_pips": 32.05000000000382
+      },
+      {
+        "timestamp": "2025-02-17 14:45:00",
+        "direction": "sell",
+        "entry_price": 2900.225,
+        "outcome": "SL",
+        "actual_rr": -1.1234567901235168,
+        "pnl_pips": 13.650000000002365
+      },
+      {
+        "timestamp": "2025-02-19 16:15:00",
+        "direction": "sell",
+        "entry_price": 2937.7749999999996,
+        "outcome": "SL",
+        "actual_rr": -1.060851926977721,
+        "pnl_pips": 26.150000000002365
+      },
+      {
+        "timestamp": "2025-02-20 15:30:00",
+        "direction": "sell",
+        "entry_price": 2945.85,
+        "outcome": "TP",
+        "actual_rr": 2.2842105263157793,
+        "pnl_pips": 65.09999999999764
+      },
+      {
+        "timestamp": "2025-03-06 09:15:00",
+        "direction": "sell",
+        "entry_price": 2920.75,
+        "outcome": "TP",
+        "actual_rr": 2.4973821989530602,
+        "pnl_pips": 47.69999999999982
+      },
+      {
+        "timestamp": "2025-03-07 15:45:00",
+        "direction": "sell",
+        "entry_price": 2921.8,
+        "outcome": "SL",
+        "actual_rr": -1.0815217391304979,
+        "pnl_pips": 19.899999999997817
+      },
+      {
+        "timestamp": "2025-03-12 16:00:00",
+        "direction": "sell",
+        "entry_price": 2918.305,
+        "outcome": "SL",
+        "actual_rr": -1.10309278350519,
+        "pnl_pips": 16.05000000000473
+      }
+    ]
+  },
+  {
+    "symbol": "USDCAD.x",
+    "pf_3yr": 5.41,
+    "trades_3yr": 32,
+    "pf_2025": 2.415322580645406,
+    "trades_2025": 9,
+    "win_rate_2025": 44.44444444444444,
+    "total_r_2025": 9.159385631316784,
+    "sharpe_2025": 0.9839021727273422,
+    "pf_degradation_pct": 55.35448094925313,
+    "trade_degradation_pct": 71.875,
+    "recommendation": "MONITOR - Acceptable",
+    "detailed_trades": [
+      {
+        "timestamp": "2025-03-13 14:30:00",
+        "direction": "buy",
+        "entry_price": 1.437685,
+        "outcome": "TP",
+        "actual_rr": 2.129496402877247,
+        "pnl_pips": 14.799999999999258
+      },
+      {
+        "timestamp": "2025-04-22 09:30:00",
+        "direction": "buy",
+        "entry_price": 1.3804599999999998,
+        "outcome": "TP",
+        "actual_rr": 4.772727272735531,
+        "pnl_pips": 5.250000000001087
+      },
+      {
+        "timestamp": "2025-04-28 15:00:00",
+        "direction": "sell",
+        "entry_price": 1.38696,
+        "outcome": "SL",
+        "actual_rr": -1.4411764705885042,
+        "pnl_pips": 2.4500000000005073
+      },
+      {
+        "timestamp": "2025-05-01 16:15:00",
+        "direction": "sell",
+        "entry_price": 1.38172,
+        "outcome": "SL",
+        "actual_rr": -1.2083333333335133,
+        "pnl_pips": 4.349999999999632
+      },
+      {
+        "timestamp": "2025-07-09 15:45:00",
+        "direction": "sell",
+        "entry_price": 1.37025,
+        "outcome": "SL",
+        "actual_rr": -1.7500000000005551,
+        "pnl_pips": 1.7500000000003624
+      },
+      {
+        "timestamp": "2025-08-06 16:00:00",
+        "direction": "sell",
+        "entry_price": 1.375175,
+        "outcome": "TP",
+        "actual_rr": 5.14285714286681,
+        "pnl_pips": 5.399999999999849
+      },
+      {
+        "timestamp": "2025-11-11 15:30:00",
+        "direction": "sell",
+        "entry_price": 1.401885,
+        "outcome": "TP",
+        "actual_rr": 5.294117647066353,
+        "pnl_pips": 4.500000000000615
+      },
+      {
+        "timestamp": "2025-11-13 09:30:00",
+        "direction": "sell",
+        "entry_price": 1.400725,
+        "outcome": "SL",
+        "actual_rr": -2.3636363636392996,
+        "pnl_pips": 1.2999999999996348
+      },
+      {
+        "timestamp": "2025-12-23 16:00:00",
+        "direction": "buy",
+        "entry_price": 1.3694899999999999,
+        "outcome": "SL",
+        "actual_rr": -1.4166666666672834,
+        "pnl_pips": 2.549999999998942
+      }
+    ]
+  },
+  {
+    "symbol": "USDJPY.x",
+    "pf_3yr": 4.52,
+    "trades_3yr": 25,
+    "pf_2025": 4.793103448277298,
+    "trades_2025": 5,
+    "win_rate_2025": 40.0,
+    "total_r_2025": 0.2563970017936308,
+    "sharpe_2025": 0.025999600046833698,
+    "pf_degradation_pct": -6.042111687550857,
+    "trade_degradation_pct": 80.0,
+    "recommendation": "YES - Strong performer",
+    "detailed_trades": [
+      {
+        "timestamp": "2025-03-17 16:00:00",
+        "direction": "buy",
+        "entry_price": 148.6855,
+        "outcome": "SL",
+        "actual_rr": -2.0,
+        "pnl_pips": 1.4999999999986358
+      },
+      {
+        "timestamp": "2025-04-28 09:00:00",
+        "direction": "buy",
+        "entry_price": 143.4425,
+        "outcome": "SL",
+        "actual_rr": -6.0000000000189475,
+        "pnl_pips": 0.899999999998613
+      },
+      {
+        "timestamp": "2025-07-28 14:45:00",
+        "direction": "sell",
+        "entry_price": 148.3775,
+        "outcome": "SL",
+        "actual_rr": -1.283018867923982,
+        "pnl_pips": 3.4000000000020236
+      },
+      {
+        "timestamp": "2025-08-18 16:00:00",
+        "direction": "buy",
+        "entry_price": 147.7025,
+        "outcome": "TP",
+        "actual_rr": 2.5205479452065567,
+        "pnl_pips": 9.200000000001296
+      },
+      {
+        "timestamp": "2025-11-25 15:00:00",
+        "direction": "sell",
+        "entry_price": 156.33550000000002,
+        "outcome": "TP",
+        "actual_rr": 7.018867924530002,
+        "pnl_pips": 18.600000000003547
+      }
+    ]
+  }
+]

@@ -1,0 +1,209 @@
+{
+  "target": 20.0,
+  "current": 9.5,
+  "strategies": {
+    "conservative_atr": {
+      "name": "Conservative ATR Reduction (25%)",
+      "potential_increase": 30,
+      "quality_risk": "Low",
+      "complexity": "Low"
+    },
+    "aggressive_atr": {
+      "name": "Aggressive ATR Reduction (40%)",
+      "potential_increase": 60,
+      "quality_risk": "Medium",
+      "complexity": "Low"
+    },
+    "all_sessions": {
+      "name": "All Sessions for All Symbols",
+      "potential_increase": 15,
+      "quality_risk": "Low",
+      "complexity": "Very Low"
+    },
+    "tier3_full": {
+      "name": "Add All Tier 3 Symbols",
+      "potential_increase": 25,
+      "quality_risk": "Medium",
+      "complexity": "Medium"
+    },
+    "multi_timeframe": {
+      "name": "Multi-Timeframe (M5 + M15)",
+      "potential_increase": 80,
+      "quality_risk": "High",
+      "complexity": "High"
+    },
+    "dynamic_atr": {
+      "name": "Dynamic ATR Adjustment",
+      "potential_increase": 40,
+      "quality_risk": "Medium",
+      "complexity": "High"
+    },
+    "symbol_rotation": {
+      "name": "Symbol Rotation (Top 8)",
+      "potential_increase": 20,
+      "quality_risk": "Low",
+      "complexity": "Medium"
+    },
+    "market_regime": {
+      "name": "Market Regime Detection",
+      "potential_increase": 50,
+      "quality_risk": "Medium",
+      "complexity": "High"
+    }
+  },
+  "combinations": [
+    {
+      "name": "Conservative Approach",
+      "strategies": [
+        "conservative_atr",
+        "all_sessions",
+        "tier3_full"
+      ],
+      "total_increase": 70,
+      "quality_risk": "Low-Medium",
+      "complexity": "Medium"
+    },
+    {
+      "name": "Balanced Approach",
+      "strategies": [
+        "aggressive_atr",
+        "tier3_full",
+        "symbol_rotation"
+      ],
+      "total_increase": 105,
+      "quality_risk": "Medium",
+      "complexity": "Medium-High"
+    },
+    {
+      "name": "Aggressive Approach",
+      "strategies": [
+        "aggressive_atr",
+        "multi_timeframe",
+        "tier3_full"
+      ],
+      "total_increase": 165,
+      "quality_risk": "High",
+      "complexity": "Very High"
+    }
+  ],
+  "atr_test_results": {
+    "BTCUSD": {
+      "25%": {
+        "trades": 26,
+        "monthly_trades": 2.1666666666666665,
+        "pf": 4.305740015743098,
+        "wr": 57.692307692307686,
+        "threshold": 89.85
+      },
+      "40%": {
+        "trades": 26,
+        "monthly_trades": 2.1666666666666665,
+        "pf": 4.305740015743098,
+        "wr": 57.692307692307686,
+        "threshold": 71.88
+      },
+      "50%": {
+        "trades": 26,
+        "monthly_trades": 2.1666666666666665,
+        "pf": 4.305740015743098,
+        "wr": 57.692307692307686,
+        "threshold": 59.9
+      }
+    },
+    "SPX500": {
+      "25%": {
+        "trades": 21,
+        "monthly_trades": 1.75,
+        "pf": 4.3872437357625715,
+        "wr": 52.38095238095239,
+        "threshold": 23647.199999999997
+      },
+      "40%": {
+        "trades": 21,
+        "monthly_trades": 1.75,
+        "pf": 5.0897435897428815,
+        "wr": 57.14285714285714,
+        "threshold": 18917.76
+      },
+      "50%": {
+        "trades": 22,
+        "monthly_trades": 1.8333333333333333,
+        "pf": 4.281179138321425,
+        "wr": 50.0,
+        "threshold": 15764.8
+      }
+    },
+    "EURJPY": {
+      "25%": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 9.140151515153825,
+        "wr": 66.66666666666666,
+        "threshold": 3.75
+      },
+      "40%": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 9.140151515153825,
+        "wr": 66.66666666666666,
+        "threshold": 3.0
+      },
+      "50%": {
+        "trades": 9,
+        "monthly_trades": 0.75,
+        "pf": 9.140151515153825,
+        "wr": 66.66666666666666,
+        "threshold": 2.5
+      }
+    }
+  },
+  "tier3_results": {
+    "XAUUSD": {
+      "trades": 10,
+      "pf": 3.2541037426132857,
+      "wr": 70.0,
+      "monthly_trades": 0.8333333333333334,
+      "atr_threshold": 39.43956534797904,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.8666666666666667
+    },
+    "EURUSD": {
+      "trades": 6,
+      "pf": 10.156716417904423,
+      "wr": 66.66666666666666,
+      "monthly_trades": 0.5,
+      "atr_threshold": 5.340197397936287,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.76
+    },
+    "XAGUSD": {
+      "trades": 1,
+      "pf": Infinity,
+      "wr": 100.0,
+      "monthly_trades": 0.08333333333333333,
+      "atr_threshold": 0.9802752384835144,
+      "sessions": [
+        "asia",
+        "europe",
+        "us"
+      ],
+      "score": 0.6266666666666666
+    }
+  },
+  "projections": {
+    "conservative": 15.674999999999999,
+    "balanced": 18.05,
+    "aggressive": 20.900000000000002
+  },
+  "recommendation": "NOT_RECOMMENDED",
+  "optimal_range": "10-12 trades/month",
+  "quality_threshold": "15 trades/month"
+}

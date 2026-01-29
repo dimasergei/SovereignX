@@ -1,0 +1,189 @@
+{
+  "aggregate_original": {
+    "trades": 90,
+    "wins": 55,
+    "losses": 35,
+    "total_r": 324.0569798536799,
+    "total_wins_pips": 1081.9000000000308,
+    "total_losses_pips": 196.04999999997972,
+    "win_rate": 61.111111111111114,
+    "profit_factor": 5.518490181076984,
+    "avg_rr": 3.600633109485332
+  },
+  "aggregate_filtered": {
+    "trades": 66,
+    "wins": 36,
+    "losses": 30,
+    "total_r": 215.06000938343146,
+    "total_wins_pips": 829.8000000000224,
+    "total_losses_pips": 175.04999999999075,
+    "win_rate": 54.54545454545454,
+    "profit_factor": 4.740359897172615,
+    "avg_rr": 3.2584849906580526
+  },
+  "individual_results": [
+    {
+      "symbol": "EURJPY.x",
+      "original": {
+        "total_trades": 24,
+        "original_periods": 48621,
+        "filtered_periods": 48621,
+        "wins": 11,
+        "losses": 13,
+        "timeouts": 0,
+        "win_rate": 45.83333333333333,
+        "total_wins_pips": 230.20000000000778,
+        "total_losses_pips": 62.649999999985084,
+        "total_r": 100.12684333221189,
+        "profit_factor": 3.6743814844383493,
+        "avg_rr": 4.171951805508829,
+        "sharpe": 2.098987132768998
+      },
+      "filtered": {
+        "total_trades": 22,
+        "original_periods": 48621,
+        "filtered_periods": 45607,
+        "filter_efficiency": 0.9380103247567924,
+        "wins": 11,
+        "losses": 11,
+        "timeouts": 0,
+        "win_rate": 50.0,
+        "total_wins_pips": 248.8500000000073,
+        "total_losses_pips": 55.19999999998788,
+        "total_r": 111.58750358649384,
+        "profit_factor": 4.508152173914166,
+        "avg_rr": 5.072159253931539,
+        "sharpe": 2.374665469922819
+      },
+      "changes": {
+        "trade_change_pct": -8.333333333333337,
+        "pf_change_pct": 22.69145686170535,
+        "return_change_pct": 11.446141586883464
+      }
+    },
+    {
+      "symbol": "GBPJPY.x",
+      "original": {
+        "total_trades": 23,
+        "original_periods": 48620,
+        "filtered_periods": 48620,
+        "wins": 13,
+        "losses": 10,
+        "timeouts": 0,
+        "win_rate": 56.52173913043478,
+        "total_wins_pips": 354.30000000001485,
+        "total_losses_pips": 85.2499999999992,
+        "total_r": 83.94461616513966,
+        "profit_factor": 4.156011730205492,
+        "avg_rr": 3.6497659202234636,
+        "sharpe": 2.217039776725259
+      },
+      "filtered": {
+        "total_trades": 18,
+        "original_periods": 48620,
+        "filtered_periods": 46437,
+        "filter_efficiency": 0.9551007815713698,
+        "wins": 9,
+        "losses": 9,
+        "timeouts": 0,
+        "win_rate": 50.0,
+        "total_wins_pips": 249.30000000000803,
+        "total_losses_pips": 70.39999999999793,
+        "total_r": 35.41348206539624,
+        "profit_factor": 3.5411931818183997,
+        "avg_rr": 1.9674156702997907,
+        "sharpe": 2.196850984352179
+      },
+      "changes": {
+        "trade_change_pct": -21.739130434782606,
+        "pf_change_pct": -14.793474809482621,
+        "return_change_pct": -57.81327775002363
+      }
+    },
+    {
+      "symbol": "USDJPY.x",
+      "original": {
+        "total_trades": 20,
+        "original_periods": 48623,
+        "filtered_periods": 48623,
+        "wins": 14,
+        "losses": 6,
+        "timeouts": 0,
+        "win_rate": 70.0,
+        "total_wins_pips": 289.3000000000171,
+        "total_losses_pips": 35.3999999999985,
+        "total_r": 57.72680614298763,
+        "profit_factor": 8.17231638418162,
+        "avg_rr": 2.886340307149381,
+        "sharpe": 3.667374776674729
+      },
+      "filtered": {
+        "total_trades": 15,
+        "original_periods": 48623,
+        "filtered_periods": 42392,
+        "filter_efficiency": 0.8718507702116283,
+        "wins": 10,
+        "losses": 5,
+        "timeouts": 0,
+        "win_rate": 66.66666666666666,
+        "total_wins_pips": 242.40000000000634,
+        "total_losses_pips": 27.15000000000316,
+        "total_r": 41.72777137885956,
+        "profit_factor": 8.928176795579304,
+        "avg_rr": 2.7818514252573037,
+        "sharpe": 2.8372926701908727
+      },
+      "changes": {
+        "trade_change_pct": -25.0,
+        "pf_change_pct": 9.249035106628178,
+        "return_change_pct": -27.715087379854207
+      }
+    },
+    {
+      "symbol": "USDCAD.x",
+      "original": {
+        "total_trades": 23,
+        "original_periods": 48623,
+        "filtered_periods": 48623,
+        "wins": 17,
+        "losses": 6,
+        "timeouts": 0,
+        "win_rate": 73.91304347826086,
+        "total_wins_pips": 208.09999999999104,
+        "total_losses_pips": 12.74999999999693,
+        "total_r": 82.25871421334065,
+        "profit_factor": 16.32156862745421,
+        "avg_rr": 3.576465835362637,
+        "sharpe": 3.6540608401174466
+      },
+      "filtered": {
+        "total_trades": 11,
+        "original_periods": 48623,
+        "filtered_periods": 29451,
+        "filter_efficiency": 0.6057010056968924,
+        "wins": 6,
+        "losses": 5,
+        "timeouts": 0,
+        "win_rate": 54.54545454545454,
+        "total_wins_pips": 89.25000000000071,
+        "total_losses_pips": 22.300000000001763,
+        "total_r": 26.331252352681854,
+        "profit_factor": 4.002242152466083,
+        "avg_rr": 2.3937502138801685,
+        "sharpe": 1.7922464483360192
+      },
+      "changes": {
+        "trade_change_pct": -52.17391304347826,
+        "pf_change_pct": -75.4788142989272,
+        "return_change_pct": -67.98971075041254
+      }
+    }
+  ],
+  "decision_gate": {
+    "pf_pass": "True",
+    "trade_preservation_pass": true,
+    "overall_pass": true,
+    "filtered_pf": 4.740359897172615,
+    "trade_preservation": 0.7333333333333333
+  }
+}

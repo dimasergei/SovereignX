@@ -9,28 +9,28 @@ Risk management (position sizing, stops, drawdown limits) kept intact.
 # RISK CONFIGURATION (UNCHANGED - keep risk management intact)
 # =============================================================================
 
-# Risk per asset class (% of account per trade)
+# Risk per asset class (% of account per trade) - AGGRESSIVE MODE
 RISK_CONFIG = {
-    'forex_major': 0.50,   # Standard 0.5% risk
-    'forex_cross': 0.40,   # Slightly reduced for wider spreads
-    'crypto': 0.25,        # Reduced due to volatility
-    'stock': 0.50,         # Standard 0.5% risk
-    'index': 0.50,         # Standard 0.5% risk
-    'commodity': 0.40,     # Slightly reduced
-    'metal': 0.30,         # Reduced for gold/silver volatility
-    'unknown': 0.25,       # Conservative default
+    'forex_major': 5.0,
+    'forex_cross': 5.0,
+    'crypto': 5.0,
+    'stock': 5.0,
+    'index': 5.0,
+    'commodity': 5.0,
+    'metal': 5.0,
+    'unknown': 5.0,
 }
 
 # =============================================================================
-# POSITION LIMITS (INCREASED for more simultaneous trades)
+# POSITION LIMITS - AGGRESSIVE MODE
 # =============================================================================
 
 POSITION_LIMITS = {
-    'max_per_symbol': 1,       # Max 1 position per symbol
-    'max_per_class': 5,        # Was 3 - allow more per asset class
-    'max_total': 15,           # Was 8 - allow more total positions
-    'max_pending_per_symbol': 1,
-    'max_pending_total': 10,   # Was 5
+    'max_per_symbol': 1,
+    'max_per_class': 20,
+    'max_total': 50,
+    'max_pending_per_symbol': 3,
+    'max_pending_total': 30,
 }
 
 # =============================================================================

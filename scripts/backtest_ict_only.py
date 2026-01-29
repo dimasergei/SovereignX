@@ -38,7 +38,7 @@ except ImportError:
     print("ERROR: MetaTrader5 not installed")
     sys.exit(1)
 
-from config import gft_account_2
+from config import gft_account_3
 
 
 # =============================================================================
@@ -494,10 +494,10 @@ def simulate_limit_order(df: pd.DataFrame, i: int, trade_params: Dict, symbol: s
 def connect_mt5() -> bool:
     print("\n[MT5] Connecting...")
     if not mt5.initialize(
-        path=gft_account_2.MT5_PATH,
-        login=gft_account_2.MT5_LOGIN,
-        password=gft_account_2.MT5_PASSWORD,
-        server=gft_account_2.MT5_SERVER
+        path=gft_account_3.MT5_PATH,
+        login=gft_account_3.MT5_LOGIN,
+        password=gft_account_3.MT5_PASSWORD,
+        server=gft_account_3.MT5_SERVER
     ):
         print(f"[MT5] Failed: {mt5.last_error()}")
         return False

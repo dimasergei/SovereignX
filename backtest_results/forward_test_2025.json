@@ -1,0 +1,114 @@
+{
+  "aggregate_2025": {
+    "trades": 34,
+    "wins": 21,
+    "losses": 13,
+    "total_r": 191.0594054614471,
+    "total_wins_pips": 0,
+    "total_losses_pips": 0,
+    "win_rate": 61.76470588235294,
+    "profit_factor": Infinity,
+    "avg_rr": 5.6193942782778565
+  },
+  "individual_results": [
+    {
+      "symbol": "EURJPY.x",
+      "result": {
+        "total_trades": 10,
+        "wins": 6,
+        "losses": 4,
+        "timeouts": 0,
+        "win_rate": 60.0,
+        "profit_factor": 7.809061488674508,
+        "total_r": 80.43181631560617,
+        "avg_rr": 8.043181631560618,
+        "sharpe": 1.5169687287332836,
+        "original_periods": 24532,
+        "filtered_periods": 23345,
+        "filter_efficiency": 0.9516142181640307
+      },
+      "recommendation": "\u2705 GO",
+      "trade_vs_baseline": -39.39393939393939
+    },
+    {
+      "symbol": "GBPJPY.x",
+      "result": {
+        "total_trades": 11,
+        "wins": 7,
+        "losses": 4,
+        "timeouts": 0,
+        "win_rate": 63.63636363636363,
+        "profit_factor": 7.158172231985376,
+        "total_r": 33.442484434698564,
+        "avg_rr": 3.04022585769987,
+        "sharpe": 2.0765313259567453,
+        "original_periods": 24530,
+        "filtered_periods": 23473,
+        "filter_efficiency": 0.9569099062372605
+      },
+      "recommendation": "\u2705 GO",
+      "trade_vs_baseline": -33.333333333333336
+    },
+    {
+      "symbol": "USDJPY.x",
+      "result": {
+        "total_trades": 6,
+        "wins": 3,
+        "losses": 3,
+        "timeouts": 0,
+        "win_rate": 50.0,
+        "profit_factor": 8.735751295338302,
+        "total_r": 50.26889700175314,
+        "avg_rr": 8.37814950029219,
+        "sharpe": 1.2247767551095334,
+        "original_periods": 24532,
+        "filtered_periods": 22972,
+        "filter_efficiency": 0.9364095874775803
+      },
+      "recommendation": "\u2705 GO",
+      "trade_vs_baseline": -63.63636363636363
+    },
+    {
+      "symbol": "USDCAD.x",
+      "result": {
+        "total_trades": 7,
+        "wins": 5,
+        "losses": 2,
+        "timeouts": 0,
+        "win_rate": 71.42857142857143,
+        "profit_factor": 12.999999999997886,
+        "total_r": 26.916207709389216,
+        "avg_rr": 3.845172529912745,
+        "sharpe": 2.0115777582388024,
+        "original_periods": 24530,
+        "filtered_periods": 15460,
+        "filter_efficiency": 0.6302486750917244
+      },
+      "recommendation": "\u2705 GO",
+      "trade_vs_baseline": -57.57575757575757
+    }
+  ],
+  "baseline_comparison": {
+    "baseline_trades": 66,
+    "baseline_return": 215.06000938343146,
+    "trade_restoration": 0.5151515151515151,
+    "return_vs_baseline": 0.8884004330196342
+  },
+  "pass_criteria": {
+    "trade_restoration_pass": false,
+    "pf_maintained_pass": true,
+    "return_preservation_pass": "True",
+    "all_symbols_above_1_8": true,
+    "overall_pass": false
+  },
+  "recommendations": {
+    "go_symbols": [
+      "EURJPY.x",
+      "GBPJPY.x",
+      "USDJPY.x",
+      "USDCAD.x"
+    ],
+    "monitor_symbols": [],
+    "no_go_symbols": []
+  }
+}

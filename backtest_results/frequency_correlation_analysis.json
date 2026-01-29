@@ -1,0 +1,96 @@
+{
+  "trade_projection": {
+    "tier1_monthly": 2.5100000000000002,
+    "tier2_monthly": 4.67,
+    "tier3_monthly": 4.25,
+    "current_total": 7.18,
+    "with_tier3": 11.43,
+    "conservative_current": 6.103,
+    "conservative_with_tier3": 9.715499999999999
+  },
+  "correlation_analysis": {
+    "US30": {
+      "avg_correlation_tier1": 0.04957245006345595,
+      "max_correlation_tier1": 0.2260120719049573,
+      "correlations_with_tier1": {
+        "EURJPY": 0.15502834452631042,
+        "GBPJPY": 0.2260120719049573,
+        "USDJPY": 0.06947216958071284,
+        "USDCAD": -0.25222278575815676
+      }
+    },
+    "BTCUSD": {
+      "avg_correlation_tier1": 0.032222327249323765,
+      "max_correlation_tier1": 0.15353408926216786,
+      "correlations_with_tier1": {
+        "EURJPY": 0.11017961366110704,
+        "GBPJPY": 0.15353408926216786,
+        "USDJPY": 0.045605192731196356,
+        "USDCAD": -0.18042958665717618
+      }
+    },
+    "SPX500": {
+      "avg_correlation_tier1": 0.0959779600671386,
+      "max_correlation_tier1": 0.27580321160183735,
+      "correlations_with_tier1": {
+        "EURJPY": 0.2073371284006325,
+        "GBPJPY": 0.27580321160183735,
+        "USDJPY": 0.14272874118659487,
+        "USDCAD": -0.2419572409205103
+      }
+    },
+    "AUDUSD": {
+      "avg_correlation_tier1": -0.13816800366611506,
+      "max_correlation_tier1": 0.21247118725382916,
+      "correlations_with_tier1": {
+        "EURJPY": 0.14875925149232025,
+        "GBPJPY": 0.21247118725382916,
+        "USDJPY": -0.2723560342789764,
+        "USDCAD": -0.6415464191316332
+      }
+    },
+    "NZDUSD": {
+      "avg_correlation_tier1": -0.1886864916130066,
+      "max_correlation_tier1": 0.14175707464808485,
+      "correlations_with_tier1": {
+        "EURJPY": 0.07856486092223086,
+        "GBPJPY": 0.14175707464808485,
+        "USDJPY": -0.36564634149145936,
+        "USDCAD": -0.6094215605308827
+      }
+    },
+    "EURGBP": {
+      "avg_correlation_tier1": -0.04507592180316876,
+      "max_correlation_tier1": 0.14315940521918508,
+      "correlations_with_tier1": {
+        "EURJPY": 0.14315940521918508,
+        "GBPJPY": -0.4359059123734352,
+        "USDJPY": 0.01631003658090871,
+        "USDCAD": 0.09613278336066639
+      }
+    },
+    "CADJPY": {
+      "avg_correlation_tier1": 0.5252638692852347,
+      "max_correlation_tier1": 0.8224388422763587,
+      "correlations_with_tier1": {
+        "EURJPY": 0.787933613402171,
+        "GBPJPY": 0.7278595724861946,
+        "USDJPY": 0.8224388422763587,
+        "USDCAD": -0.23717655102378557
+      }
+    }
+  },
+  "recommendations": {
+    "status": "\u274c BELOW TARGET",
+    "approved_symbols": [
+      "US30",
+      "BTCUSD",
+      "SPX500",
+      "AUDUSD",
+      "NZDUSD",
+      "EURGBP",
+      "CADJPY"
+    ],
+    "review_symbols": []
+  }
+}

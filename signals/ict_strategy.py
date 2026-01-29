@@ -1119,76 +1119,24 @@ class ICTStrategy:
 
     def check_kill_zone(self, asset_type: str = AssetType.FOREX) -> Dict:
         """
-        Check if current time is in a valid trading window for the asset type.
-
-        Asset-specific trading windows:
-        - Forex: Standard kill zones (London 08:00-10:00, NY 14:30-16:30 UTC)
-        - Crypto: 24/7 trading (no kill zone filter)
-        - Stock: US market hours only (14:30-21:00 UTC)
-        - Index: Extended hours (08:00-21:00 UTC - London open to US close)
-        - Commodity: London/NY sessions (08:00-10:00, 14:30-16:30 UTC)
-        - Metal: Same as commodity
-
-        Args:
-            asset_type: The type of asset being traded
-
-        Returns:
-            Dict with 'active', 'zone', and optionally 'reason'
+        Check if current time is in a valid trading window.
+        AGGRESSIVE MODE: Always active 24/5 for all asset types.
         """
         now_utc = datetime.now(pytz.UTC)
         current_time = now_utc.time()
         weekday = now_utc.weekday()
 
-        # Crypto trades 24/7 - always active
-        if asset_type == AssetType.CRYPTO:
-            # Skip weekends for crypto too? Some brokers don't offer weekend trading
-            # For now, allow 24/7
-            return {'active': True, 'zone': 'crypto_24h'}
-
-        # Skip weekends for non-crypto
-        if weekday >= 5:  # Saturday = 5, Sunday = 6
-            return {'active': False, 'zone': None, 'reason': 'weekend'}
-
-        # Stock-specific: US market hours only
-        if asset_type == AssetType.STOCK:
-            if self.US_STOCK_OPEN <= current_time < self.US_STOCK_CLOSE:
-                return {'active': True, 'zone': 'us_market'}
-            return {'active': False, 'zone': None, 'reason': 'outside_stock_hours'}
-
-        # Index-specific: Extended hours (London to US close)
-        if asset_type == AssetType.INDEX:
-            if self.INDEX_EXTENDED_START <= current_time < self.INDEX_EXTENDED_END:
-                # Determine which session we're in
-                if self.LONDON_START <= current_time < self.LONDON_END:
-                    zone = 'london'
-                elif self.NY_START <= current_time < self.NY_END:
-                    zone = 'ny'
-                else:
-                    zone = 'extended'
-                return {'active': True, 'zone': zone}
-            return {'active': False, 'zone': None, 'reason': 'outside_index_hours'}
-
-        # Forex, Commodity, Metal: Standard kill zones
-        # Skip Monday Asian (day 0), Friday NY (day 4)
-        skip_monday_asian = weekday == 0 and current_time < self.ASIAN_END
-        skip_friday_ny = weekday == 4 and current_time >= self.NY_START
-
-        if skip_monday_asian or skip_friday_ny:
-            return {'active': False, 'zone': None, 'reason': 'skip_day'}
-
-        # Check London kill zone
+        # Determine zone label for logging
         if self.LONDON_START <= current_time < self.LONDON_END:
-            return {'active': True, 'zone': 'london'}
+            zone = 'london'
+        elif self.NY_START <= current_time < self.NY_END:
+            zone = 'ny'
+        elif self.ASIAN_START <= current_time < self.ASIAN_END:
+            zone = 'asian'
+        else:
+            zone = 'extended'
 
-        # Check NY kill zone
-        if self.NY_START <= current_time < self.NY_END:
-            return {'active': True, 'zone': 'ny'}
-
-        # Check Asian session (marking only, no trades for forex)
-        if self.ASIAN_START <= current_time < self.ASIAN_END:
-            return {'active': False, 'zone': 'asian', 'reason': 'marking_only'}
-
-        return {'active': False, 'zone': None}
+        return {'active': True, 'zone': zone}
 
     def check_power_of_three_phase(self) -> str:
         """
@@ -1526,10 +1474,8 @@ class ICTStrategy:
             self._last_reset_date = today
 
     def _can_trade_session(self, symbol: str, kill_zone: str) -> bool:
-        """Check if we can trade this symbol in this session."""
-        if symbol not in self._session_trades:
-            self._session_trades[symbol] = {'london': False, 'ny': False}
-        return not self._session_trades[symbol].get(kill_zone, False)
+        """Always allow trading - no session limits in aggressive mode."""
+        return True
 
     def _mark_session_traded(self, symbol: str, kill_zone: str):
         """Mark that we've traded this symbol in this session."""

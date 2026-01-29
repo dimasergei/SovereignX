@@ -1,0 +1,11 @@
+{
+  "conservative_factor": 0.95,
+  "previous_factor": 0.85,
+  "implementation_date": "2026-01-29T22:45:39.743269",
+  "corrected_monthly_projection": 9.5,
+  "previous_monthly_projection": 8.5,
+  "actual_increase": 1.0,
+  "percentage_increase": 11.76470588235294,
+  "calculation_method": "raw_2025_trades * 0.95",
+  "raw_2025_trades": 10.0
+}

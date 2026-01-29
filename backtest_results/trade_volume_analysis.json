@@ -1,0 +1,252 @@
+{
+  "EURJPY.x": {
+    "conditions_2023_24": {
+      "avg_daily_volatility": 0.1258432456884551,
+      "avg_daily_range": 1.4009960707269156,
+      "trend_frequency": 36.54223968565815,
+      "avg_asian_volatility": 0.11657711198428282,
+      "avg_london_volatility": 0.15078385930309046,
+      "avg_ny_volatility": 0.1601803359683794,
+      "volatility_trend": NaN,
+      "total_days": 509,
+      "high_volatility_days": "127",
+      "low_volatility_days": "127"
+    },
+    "conditions_2025": {
+      "avg_daily_volatility": 0.12579482220011556,
+      "avg_daily_range": 1.2829922779922787,
+      "trend_frequency": 35.907335907335906,
+      "avg_asian_volatility": 0.12259321106821092,
+      "avg_london_volatility": 0.1418173202614379,
+      "avg_ny_volatility": 0.1493958333333334,
+      "volatility_trend": NaN,
+      "total_days": 259,
+      "high_volatility_days": "65",
+      "low_volatility_days": "65"
+    },
+    "setups_2023_24": {
+      "volatile_asian_sessions": "204",
+      "volatile_london_sessions": "203",
+      "volatile_ny_sessions": "202",
+      "large_range_days": "153",
+      "trending_days": "186",
+      "total_potential_days": 509
+    },
+    "setups_2025": {
+      "volatile_asian_sessions": "104",
+      "volatile_london_sessions": "102",
+      "volatile_ny_sessions": "102",
+      "large_range_days": "78",
+      "trending_days": "93",
+      "total_potential_days": 260
+    },
+    "changes": {
+      "volatility_change_pct": -0.038479211239839106,
+      "trend_frequency_change_pct": -1.737451737451745,
+      "potential_days_change_pct": -48.919449901768175,
+      "asian_vol_change_pct": 5.160617707478643,
+      "london_vol_change_pct": -5.946617285891942,
+      "ny_vol_change_pct": -6.732725693105646
+    }
+  },
+  "GBPJPY.x": {
+    "conditions_2023_24": {
+      "avg_daily_volatility": 0.15404501499099996,
+      "avg_daily_range": 1.7026267190569742,
+      "trend_frequency": 33.79174852652259,
+      "avg_asian_volatility": 0.13680943025540301,
+      "avg_london_volatility": 0.18281278763971054,
+      "avg_ny_volatility": 0.1984828722002634,
+      "volatility_trend": NaN,
+      "total_days": 509,
+      "high_volatility_days": "127",
+      "low_volatility_days": "127"
+    },
+    "conditions_2025": {
+      "avg_daily_volatility": 0.15871468605099884,
+      "avg_daily_range": 1.563143410852713,
+      "trend_frequency": 30.620155038759687,
+      "avg_asian_volatility": 0.14820252918287938,
+      "avg_london_volatility": 0.176476797385621,
+      "avg_ny_volatility": 0.19193880208333342,
+      "volatility_trend": NaN,
+      "total_days": 258,
+      "high_volatility_days": "65",
+      "low_volatility_days": "65"
+    },
+    "setups_2023_24": {
+      "volatile_asian_sessions": "204",
+      "volatile_london_sessions": "203",
+      "volatile_ny_sessions": "202",
+      "large_range_days": "153",
+      "trending_days": "172",
+      "total_potential_days": 509
+    },
+    "setups_2025": {
+      "volatile_asian_sessions": "103",
+      "volatile_london_sessions": "102",
+      "volatile_ny_sessions": "102",
+      "large_range_days": "78",
+      "trending_days": "79",
+      "total_potential_days": 258
+    },
+    "changes": {
+      "volatility_change_pct": 3.0313678506712405,
+      "trend_frequency_change_pct": -9.385703984135564,
+      "potential_days_change_pct": -49.312377210216106,
+      "asian_vol_change_pct": 8.327714621870097,
+      "london_vol_change_pct": -3.4658353695566357,
+      "ny_vol_change_pct": -3.297045253520514
+    }
+  },
+  "XAUUSD.x": {
+    "conditions_2023_24": {
+      "avg_daily_volatility": 2.4898133585838202,
+      "avg_daily_range": 28.100865191146873,
+      "trend_frequency": 33.400402414486926,
+      "avg_asian_volatility": 1.9707724673399245,
+      "avg_london_volatility": 2.398023138832999,
+      "avg_ny_volatility": 3.850840053763441,
+      "volatility_trend": NaN,
+      "total_days": 497,
+      "high_volatility_days": "124",
+      "low_volatility_days": "124"
+    },
+    "conditions_2025": {
+      "avg_daily_volatility": 5.628317148966336,
+      "avg_daily_range": 60.4820703125,
+      "trend_frequency": 34.765625,
+      "avg_asian_volatility": 5.71911764705882,
+      "avg_london_volatility": 5.56060248150799,
+      "avg_ny_volatility": 7.30882352941177,
+      "volatility_trend": NaN,
+      "total_days": 256,
+      "high_volatility_days": "64",
+      "low_volatility_days": "64"
+    },
+    "setups_2023_24": {
+      "volatile_asian_sessions": "199",
+      "volatile_london_sessions": "199",
+      "volatile_ny_sessions": "198",
+      "large_range_days": "149",
+      "trending_days": "166",
+      "total_potential_days": 497
+    },
+    "setups_2025": {
+      "volatile_asian_sessions": "102",
+      "volatile_london_sessions": "102",
+      "volatile_ny_sessions": "102",
+      "large_range_days": "77",
+      "trending_days": "89",
+      "total_potential_days": 256
+    },
+    "changes": {
+      "volatility_change_pct": 126.05377746738671,
+      "trend_frequency_change_pct": 4.087443524096379,
+      "potential_days_change_pct": -48.49094567404426,
+      "asian_vol_change_pct": 190.1967498449109,
+      "london_vol_change_pct": 131.88277008094525,
+      "ny_vol_change_pct": 89.79815903464565
+    }
+  },
+  "USDCAD.x": {
+    "conditions_2023_24": {
+      "avg_daily_volatility": 0.0006576959010333985,
+      "avg_daily_range": 0.007286679764243614,
+      "trend_frequency": 30.451866404715126,
+      "avg_asian_volatility": 0.00046163555992141523,
+      "avg_london_volatility": 0.0006185880999342529,
+      "avg_ny_volatility": 0.0010141271409749666,
+      "volatility_trend": NaN,
+      "total_days": 509,
+      "high_volatility_days": "127",
+      "low_volatility_days": "127"
+    },
+    "conditions_2025": {
+      "avg_daily_volatility": 0.0006958899250711039,
+      "avg_daily_range": 0.0074745559845559835,
+      "trend_frequency": 32.04633204633205,
+      "avg_asian_volatility": 0.0005335006459948355,
+      "avg_london_volatility": 0.0006334967320261431,
+      "avg_ny_volatility": 0.0009670377604166667,
+      "volatility_trend": NaN,
+      "total_days": 259,
+      "high_volatility_days": "65",
+      "low_volatility_days": "65"
+    },
+    "setups_2023_24": {
+      "volatile_asian_sessions": "204",
+      "volatile_london_sessions": "203",
+      "volatile_ny_sessions": "202",
+      "large_range_days": "153",
+      "trending_days": "155",
+      "total_potential_days": 509
+    },
+    "setups_2025": {
+      "volatile_asian_sessions": "103",
+      "volatile_london_sessions": "102",
+      "volatile_ny_sessions": "102",
+      "large_range_days": "78",
+      "trending_days": "83",
+      "total_potential_days": 259
+    },
+    "changes": {
+      "volatility_change_pct": 5.807246780418329,
+      "trend_frequency_change_pct": 5.2360194295678175,
+      "potential_days_change_pct": -49.115913555992144,
+      "asian_vol_change_pct": 15.567493562595992,
+      "london_vol_change_pct": 2.4101065140882616,
+      "ny_vol_change_pct": -4.643340924001782
+    }
+  },
+  "USDJPY.x": {
+    "conditions_2023_24": {
+      "avg_daily_volatility": 0.11651261578613537,
+      "avg_daily_range": 1.354220039292731,
+      "trend_frequency": 34.577603143418465,
+      "avg_asian_volatility": 0.10812131630648332,
+      "avg_london_volatility": 0.13268934911242614,
+      "avg_ny_volatility": 0.15865859683794464,
+      "volatility_trend": NaN,
+      "total_days": 509,
+      "high_volatility_days": "127",
+      "low_volatility_days": "127"
+    },
+    "conditions_2025": {
+      "avg_daily_volatility": 0.12195061173600717,
+      "avg_daily_range": 1.3442895752895747,
+      "trend_frequency": 38.996138996138995,
+      "avg_asian_volatility": 0.11879993564993574,
+      "avg_london_volatility": 0.13586437908496696,
+      "avg_ny_volatility": 0.15075000000000033,
+      "volatility_trend": NaN,
+      "total_days": 259,
+      "high_volatility_days": "65",
+      "low_volatility_days": "65"
+    },
+    "setups_2023_24": {
+      "volatile_asian_sessions": "204",
+      "volatile_london_sessions": "203",
+      "volatile_ny_sessions": "202",
+      "large_range_days": "152",
+      "trending_days": "176",
+      "total_potential_days": 509
+    },
+    "setups_2025": {
+      "volatile_asian_sessions": "104",
+      "volatile_london_sessions": "102",
+      "volatile_ny_sessions": "102",
+      "large_range_days": "78",
+      "trending_days": "102",
+      "total_potential_days": 260
+    },
+    "changes": {
+      "volatility_change_pct": 4.667302260086159,
+      "trend_frequency_change_pct": 12.77860652860654,
+      "potential_days_change_pct": -48.919449901768175,
+      "asian_vol_change_pct": 9.87651622107757,
+      "london_vol_change_pct": 2.3928295630198937,
+      "ny_vol_change_pct": -4.984663293109937
+    }
+  }
+}

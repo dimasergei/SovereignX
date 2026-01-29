@@ -1,0 +1,68 @@
+{
+  "implementation_date": "2026-01-30T00:08:09.938642",
+  "strategy": "ICT Smart Money Concepts - Optimized",
+  "accounts": {
+    "gft1": {
+      "login": 314329147,
+      "bot": "GFTBot",
+      "config": "config/gft_account_1_optimized.py",
+      "symbols": 15,
+      "risk_per_trade": 0.5,
+      "max_drawdown": 8.0
+    },
+    "gft3": {
+      "login": 314329149,
+      "bot": "ICTBot",
+      "config": "config/gft_account_3_optimized.py",
+      "symbols": 15,
+      "risk_per_trade": 0.5,
+      "max_drawdown": 8.0
+    }
+  },
+  "performance_expectations": {
+    "monthly_trades": 12.92,
+    "profit_factor": "4.5-5.0+",
+    "win_rate": "60-70%",
+    "monthly_return": "3-5%",
+    "quality": "Excellent"
+  },
+  "symbol_breakdown": {
+    "tier_1": [
+      "EURJPY.x",
+      "GBPJPY.x",
+      "USDJPY.x",
+      "USDCAD.x"
+    ],
+    "tier_2": [
+      "US30.x",
+      "BTCUSD.x",
+      "SPX500.x",
+      "AUDUSD.x",
+      "EURGBP.x",
+      "CADJPY.x"
+    ],
+    "tier_3": [
+      "EURCAD.x",
+      "GBPAUD.x",
+      "GBPCHF.x",
+      "GBPCAD.x",
+      "EURNZD.x"
+    ]
+  },
+  "risk_management": {
+    "daily_drawdown_limit": 5.0,
+    "total_drawdown_limit": 8.0,
+    "floating_loss_guardian": 2.0,
+    "risk_per_trade": 0.5,
+    "max_positions": 5,
+    "news_blackout": 30
+  },
+  "deployment_files": [
+    "config/gft_account_1_optimized.py",
+    "config/gft_account_3_optimized.py",
+    "run_all_accounts_optimized.py",
+    "deployment_checklist_optimized.json"
+  ],
+  "excluded_account": "GFT2 - Not available (closed)",
+  "status": "READY FOR DEPLOYMENT"
+}

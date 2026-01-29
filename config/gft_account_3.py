@@ -59,40 +59,39 @@ SCAN_INTERVAL = 15      # Scan every 15 seconds during kill zones
 # - Skip Monday Asian, Friday NY
 # - Asian range 10-50 pips
 # - One trade per symbol per kill zone
-STRATEGY = 'multi'
-RISK_PER_TRADE = 0.5        # 0.5% risk per trade
-MAX_TRADES_PER_SESSION = 1  # One per symbol per kill zone
+STRATEGY = 'ict'
+RISK_PER_TRADE = 0.5            # 0.5% risk per trade
+MAX_TRADES_PER_SESSION = 1      # One per symbol per kill zone
 
 # ICT Strategy Parameters
 MIN_ASIAN_RANGE_PIPS = 10
 MAX_ASIAN_RANGE_PIPS = 50
-MIN_RR_RATIO = 2.0          # Minimum risk:reward ratio
-SWEEP_BUFFER_PIPS = 5       # Buffer beyond liquidity level
-FVG_MIN_SIZE_PIPS = 3       # Minimum Fair Value Gap size
-EQUAL_HL_TOLERANCE_PIPS = 3 # Tolerance for equal highs/lows detection
+MIN_RR_RATIO = 2.0
+SWEEP_BUFFER_PIPS = 5
+FVG_MIN_SIZE_PIPS = 3
+EQUAL_HL_TOLERANCE_PIPS = 3
 
 # ============================================================================
-# GFT COMPLIANCE LIMITS - DISABLED FOR CLEAN MODEL TESTING
+# ALL PROTECTIONS DISABLED - AGGRESSIVE TEST MODE
 # ============================================================================
-# CLEAN TESTING MODE: All filters disabled except model confidence >= 60%
-MAX_DAILY_DD_PCT = 100.0        # DISABLED
-MAX_TOTAL_DD_PCT = 100.0        # DISABLED
-MAX_FLOATING_LOSS_PCT = 100.0   # DISABLED
-MAX_RISK_PER_TRADE_PCT = 100.0  # DISABLED
-DAILY_PROFIT_CAP = 1000000      # DISABLED
-GUARDIAN_DAILY_DD_PCT = 100.0   # DISABLED
-GUARDIAN_TOTAL_DD_PCT = 100.0   # DISABLED
-GUARDIAN_FLOATING_PCT = 100.0   # DISABLED
-NEWS_BLACKOUT_MINUTES = 0       # DISABLED
-LEVERAGE = {"forex": 30, "indices": 10, "commodities": 10}
+MAX_DAILY_DD_PCT = 100.0
+MAX_TOTAL_DD_PCT = 100.0
+MAX_FLOATING_LOSS_PCT = 100.0
+MAX_RISK_PER_TRADE_PCT = 100.0
+DAILY_PROFIT_CAP = 1000000
+GUARDIAN_DAILY_DD_PCT = 100.0
+GUARDIAN_TOTAL_DD_PCT = 100.0
+GUARDIAN_FLOATING_PCT = 100.0
+NEWS_BLACKOUT_MINUTES = 0
+LEVERAGE = {"forex": 50, "indices": 50, "commodities": 50, "crypto": 50, "metals": 50, "stocks": 50}
 
 # ============================================================================
-# TRADING PARAMETERS - CLEAN TESTING MODE
+# TRADING PARAMETERS - AGGRESSIVE TEST MODE
 # ============================================================================
-MAX_DRAWDOWN_PERCENT = 100.0    # DISABLED
-DAILY_LOSS_PERCENT = 100.0      # DISABLED
-MAX_POSITIONS = 10              # Allow many positions
-MAX_RISK_PER_TRADE = 0.1        # Fixed 0.1% per trade ($10)
+MAX_DRAWDOWN_PERCENT = 100.0
+DAILY_LOSS_PERCENT = 100.0
+MAX_POSITIONS = 10
+MAX_RISK_PER_TRADE = 0.5        # 0.5% per trade
 DEFAULT_EXECUTION_STYLE = "MARKET"
-SLIPPAGE_TOLERANCE = 0.001
+SLIPPAGE_TOLERANCE = 0.002
 MAX_RETRIES = 3

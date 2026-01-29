@@ -1,0 +1,35 @@
+{
+  "retail_standard": {
+    "name": "Retail Standard Account",
+    "total_cost_usd": 457.09056000000004,
+    "total_cost_r": 4.570905600000001,
+    "adjusted_return_r": 1064.8590944,
+    "cost_drop_pct": 0.4274151276848415,
+    "adjusted_pf": 233.96457804772862,
+    "cost_acceptable": true,
+    "pf_acceptable": true,
+    "overall_pass": true
+  },
+  "retail_ecn": {
+    "name": "Retail ECN Account",
+    "total_cost_usd": 322.61628,
+    "total_cost_r": 3.2261628,
+    "adjusted_return_r": 1066.2038372,
+    "cost_drop_pct": 0.3016712454298084,
+    "adjusted_pf": 331.4866813292869,
+    "cost_acceptable": true,
+    "pf_acceptable": true,
+    "overall_pass": true
+  },
+  "professional": {
+    "name": "Professional Account",
+    "total_cost_usd": 1948.34468,
+    "total_cost_r": 194.834468,
+    "adjusted_return_r": 874.595532,
+    "cost_drop_pct": 18.218533985394085,
+    "adjusted_pf": 5.4889158524045145,
+    "cost_acceptable": true,
+    "pf_acceptable": true,
+    "overall_pass": true
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "tier_1": [
+    "EURJPY",
+    "GBPJPY",
+    "USDJPY",
+    "USDCAD"
+  ],
+  "tier_2": [
+    "US30",
+    "BTCUSD",
+    "SPX500",
+    "AUDUSD",
+    "EURGBP",
+    "CADJPY"
+  ],
+  "tier_3": [
+    "EURCAD",
+    "GBPAUD",
+    "CADJPY",
+    "GBPCAD",
+    "GBPCHF"
+  ],
+  "total_symbols": 15,
+  "implementation_date": "2026-01-29T23:34:23.906870"
+}
